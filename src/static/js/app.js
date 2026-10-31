@@ -417,6 +417,8 @@ async function loadDoctors() {
     const res = await fetch('/api/doctors');
     const data = await res.json();
     const tbody = document.getElementById('doctors-table-body');
+    const canManageDoctors = ['Admin', 'Hospital Manager', 'HR Manager'].includes(activeUserRole) ||
+                             (currentPermissions && currentPermissions['people'] && currentPermissions['people'].includes('create'));
     tbody.innerHTML = data.map(d => `
         <tr>
             <td><strong>#${d.doctor_id}</strong></td>
@@ -425,8 +427,12 @@ async function loadDoctors() {
             <td>${d.phone}</td>
             <td>${d.created_at}</td>
             <td>
-                <button class="btn btn-secondary btn-sm" onclick='editDoctor(${JSON.stringify(d)})'>Edit</button>
-                <button class="btn btn-danger btn-sm" onclick="confirmDeleteDoctor(${d.doctor_id}, '${d.full_name}')">Del</button>
+                ${canManageDoctors ? `
+                    <button class="btn btn-secondary btn-sm" onclick='editDoctor(${JSON.stringify(d)})'>Edit</button>
+                    <button class="btn btn-danger btn-sm" onclick="confirmDeleteDoctor(${d.doctor_id}, '${d.full_name}')">Del</button>
+                ` : `
+                    <span style="font-size:12px; color:var(--text-muted);">Read Only</span>
+                `}
             </td>
         </tr>
     `).join('');
@@ -1226,6 +1232,14 @@ function applyRolePermissions(role, permissions) {
     const backupCard = document.getElementById('dashboardBackupCard');
     if (backupCard) {
         backupCard.style.display = (role === 'Admin') ? 'block' : 'none';
+    }
+
+    // Gate doctor add/edit form: strictly Admin, Hospital Manager, HR Manager or users with people.create
+    const doctorFormCard = document.getElementById('doctor-form-card');
+    if (doctorFormCard) {
+        const canManageDoctors = ['Admin', 'Hospital Manager', 'HR Manager'].includes(role) ||
+                                 (permissions && permissions['people'] && permissions['people'].includes('create'));
+        doctorFormCard.style.display = canManageDoctors ? 'block' : 'none';
     }
 }
 
