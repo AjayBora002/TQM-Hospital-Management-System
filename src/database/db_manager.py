@@ -289,23 +289,59 @@ CREATE TABLE IF NOT EXISTS nurse_profiles (
     FOREIGN KEY (ward_id) REFERENCES wards(ward_id) ON DELETE SET NULL
 );
 
+-- Read-Only Drug Formulary (Prescription Autocomplete without stock lookup)
+CREATE TABLE IF NOT EXISTS formulary (
+    formulary_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    name           TEXT NOT NULL,
+    form           TEXT NOT NULL,
+    strength       TEXT NOT NULL,
+    category       TEXT NOT NULL,
+    allergy_class  TEXT,
+    created_at     TEXT NOT NULL
+);
+
+-- User Department Assignments (Department-Level Scoping for OPD Desks & Doctors)
+CREATE TABLE IF NOT EXISTS user_departments (
+    user_id        INTEGER NOT NULL,
+    department_id  INTEGER NOT NULL,
+    PRIMARY KEY (user_id, department_id),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE CASCADE
+);
+
+-- User Ward Assignments (Ward-Level Scoping for Nurses & Ward Managers)
+CREATE TABLE IF NOT EXISTS user_wards (
+    user_id        INTEGER NOT NULL,
+    ward_id        INTEGER NOT NULL,
+    PRIMARY KEY (user_id, ward_id),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (ward_id) REFERENCES wards(ward_id) ON DELETE CASCADE
+);
+
 -- OPD Queue & Token Desk
 CREATE TABLE IF NOT EXISTS opd_queue (
-    queue_id        INTEGER PRIMARY KEY AUTOINCREMENT,
-    appointment_id  INTEGER,
-    patient_id      INTEGER NOT NULL,
-    doctor_id       INTEGER NOT NULL,
-    token_number    INTEGER NOT NULL,
-    queue_date      TEXT NOT NULL,
-    status          TEXT NOT NULL DEFAULT 'Waiting' CHECK(status IN ('Waiting','Called','In Consultation','Completed','Skipped')),
-    check_in_time   TEXT NOT NULL,
-    call_time       TEXT,
-    complete_time   TEXT,
-    vital_id        INTEGER,
-    priority        TEXT NOT NULL DEFAULT 'Normal' CHECK(priority IN ('Normal','Urgent','Emergency')),
+    queue_id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    appointment_id     INTEGER,
+    patient_id         INTEGER NOT NULL,
+    doctor_id          INTEGER NOT NULL,
+    department_id      INTEGER,
+    token_number       INTEGER NOT NULL,
+    token_display      TEXT NOT NULL DEFAULT '',
+    queue_date         TEXT NOT NULL,
+    status             TEXT NOT NULL DEFAULT 'Waiting' CHECK(status IN ('Waiting','Called','In Consultation','Completed','Skipped','Recalled','No-Show')),
+    check_in_time      TEXT NOT NULL,
+    call_time          TEXT,
+    consult_start_time TEXT,
+    consult_end_time   TEXT,
+    complete_time      TEXT,
+    vital_id           INTEGER,
+    priority           TEXT NOT NULL DEFAULT 'Normal' CHECK(priority IN ('Normal','Urgent','Emergency')),
     FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
-    FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE
+    FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE,
+    FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE SET NULL
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_opd_queue_appt_day ON opd_queue (appointment_id, queue_date) WHERE appointment_id IS NOT NULL;
 
 -- Clinical Orders (Doctor -> Nurse Clinical Workflow)
 CREATE TABLE IF NOT EXISTS clinical_orders (
@@ -1052,6 +1088,41 @@ def init_db():
     if "ward_id" not in room_cols:
         conn.execute("ALTER TABLE rooms ADD COLUMN ward_id INTEGER")
 
+    # 4b. Backward compatibility migration for opd_queue columns
+    q_cols = [r["name"] for r in conn.execute("PRAGMA table_info(opd_queue)").fetchall()]
+    if "department_id" not in q_cols:
+        conn.execute("ALTER TABLE opd_queue ADD COLUMN department_id INTEGER")
+    if "token_display" not in q_cols:
+        conn.execute("ALTER TABLE opd_queue ADD COLUMN token_display TEXT NOT NULL DEFAULT ''")
+    if "consult_start_time" not in q_cols:
+        conn.execute("ALTER TABLE opd_queue ADD COLUMN consult_start_time TEXT")
+    if "consult_end_time" not in q_cols:
+        conn.execute("ALTER TABLE opd_queue ADD COLUMN consult_end_time TEXT")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_opd_queue_appt_day ON opd_queue (appointment_id, queue_date) WHERE appointment_id IS NOT NULL")
+
+    # 4c. Seed Read-Only Drug Formulary if table empty
+    form_count = conn.execute("SELECT COUNT(*) as c FROM formulary").fetchone()["c"]
+    if form_count == 0:
+        now_ts = datetime.now().isoformat(timespec="seconds")
+        seed_formulary = [
+            ("Amoxicillin", "Capsule", "500mg", "Antibiotic", "Penicillins"),
+            ("Paracetamol", "Tablet", "650mg", "Analgesic / Antipyretic", "None"),
+            ("Azithromycin", "Tablet", "500mg", "Macrolide Antibiotic", "Macrolides"),
+            ("Metformin", "Tablet", "500mg", "Antidiabetic", "Biguanides"),
+            ("Atorvastatin", "Tablet", "20mg", "Lipid-Lowering", "Statins"),
+            ("Pantoprazole", "Tablet", "40mg", "Proton Pump Inhibitor", "PPIs"),
+            ("Cetirizine", "Tablet", "10mg", "Antihistamine", "Antihistamines"),
+            ("Ibuprofen", "Tablet", "400mg", "NSAID Analgesic", "NSAIDs"),
+            ("Salbutamol Inhaler", "Inhaler", "100mcg", "Bronchodilator", "Beta-2 Agonists"),
+            ("Insulin Glargine", "Injection", "100IU/ml", "Long-Acting Insulin", "Insulins"),
+            ("Ciprofloxacin", "Tablet", "500mg", "Fluoroquinolone", "Fluoroquinolones"),
+            ("Telmisartan", "Tablet", "40mg", "Antihypertensive (ARB)", "ARBs"),
+        ]
+        conn.executemany(
+            "INSERT INTO formulary (name, form, strength, category, allergy_class, created_at) VALUES (?,?,?,?,?,?)",
+            [(f[0], f[1], f[2], f[3], f[4], now_ts) for f in seed_formulary]
+        )
+
     # 5. Seed initial medicines if table empty
     med_count = conn.execute("SELECT COUNT(*) as c FROM medicines").fetchone()["c"]
     if med_count == 0:
@@ -1081,7 +1152,10 @@ def init_db():
         ("nurse", _hash_pw("nurse123"), "Nurse", "Sister Sunita Patel (In-Charge Nurse)", "nurse@hospital.local"),
         ("ward_manager", _hash_pw("ward123"), "Ward Manager", "Vikram Joshi (Central Ward Supervisor)", "ward@hospital.local"),
         ("lab_tech", _hash_pw("lab123"), "Lab Technician", "Anil Kumar (Senior Medical Lab Tech)", "lab@hospital.local"),
-        ("pharmacist", _hash_pw("pharma123"), "Pharmacist", "Meena Iyer (Chief Pharmacist)", "pharma@hospital.local"),
+        ("desk_ent", _hash_pw("desk123"), "OPD Desk Attendant", "Rajesh Kumar (ENT OPD Desk)", "desk.ent@hospital.local"),
+        ("desk_eye", _hash_pw("desk123"), "OPD Desk Attendant", "Sunil Varma (Eye OPD Desk)", "desk.eye@hospital.local"),
+        ("desk_ortho", _hash_pw("desk123"), "OPD Desk Attendant", "Amit Shah (Ortho OPD Desk)", "desk.ortho@hospital.local"),
+        ("desk_derma", _hash_pw("desk123"), "OPD Desk Attendant", "Neha Gupta (Derma OPD Desk)", "desk.derma@hospital.local"),
         ("cashier", _hash_pw("cash123"), "Cashier", "Ramesh Gupta (Senior Billing Officer)", "cashier@hospital.local"),
         ("hospital_manager", _hash_pw("hosp123"), "Hospital Manager", "Dr. Sunita Rao (Medical Superintendent)", "manager@hospital.local"),
         ("patient", _hash_pw("patient123"), "Patient", "Rohan Sharma (Patient Portal)", "rohan.patient@example.com"),
@@ -1282,6 +1356,34 @@ def init_db():
                 "VALUES (NULL, ?, ?, 'Cardiology', 'Morning', 'B.Sc Nursing, Critical Care Certified', 'Bed 101, Bed 102')",
                 (nurse_user["user_id"], w_id)
             )
+
+    # 11b. Seed user_departments mappings (Department Scoping)
+    dept_mappings = [
+        ("desk_ent", "ENT"),
+        ("desk_eye", "OPHT"),
+        ("desk_ortho", "ORTH"),
+        ("desk_derma", "DERM"),
+        ("doctor", "CARD"),
+    ]
+    for username, dept_code in dept_mappings:
+        u = conn.execute("SELECT user_id FROM users WHERE username = ?", (username,)).fetchone()
+        d = conn.execute("SELECT department_id FROM departments WHERE code = ?", (dept_code,)).fetchone()
+        if u and d:
+            exists = conn.execute("SELECT 1 FROM user_departments WHERE user_id = ? AND department_id = ?", (u["user_id"], d["department_id"])).fetchone()
+            if not exists:
+                conn.execute("INSERT INTO user_departments (user_id, department_id) VALUES (?,?)", (u["user_id"], d["department_id"]))
+
+    # 11c. Seed user_wards mappings (Ward Scoping for Nurses & Ward Managers)
+    ward_mappings = [
+        ("nurse", 1),         # Cardiac Care Ward
+        ("ward_manager", 1),  # Cardiac Care Ward
+    ]
+    for username, ward_id in ward_mappings:
+        u = conn.execute("SELECT user_id FROM users WHERE username = ?", (username,)).fetchone()
+        if u:
+            exists = conn.execute("SELECT 1 FROM user_wards WHERE user_id = ? AND ward_id = ?", (u["user_id"], ward_id)).fetchone()
+            if not exists:
+                conn.execute("INSERT INTO user_wards (user_id, ward_id) VALUES (?,?)", (u["user_id"], ward_id))
 
     # 12. Seed initial rooms/beds if empty
     room_count = conn.execute("SELECT COUNT(*) as c FROM rooms").fetchone()["c"]
