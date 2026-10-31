@@ -11,7 +11,7 @@ inventory_bp = Blueprint("inventory", __name__)
 
 
 @inventory_bp.route("/inventory/items", methods=["GET"])
-@require_permission("pharmacy", "view")
+@require_permission("support_services", "view")
 def list_inventory_items():
     conn = get_connection()
     try:
@@ -22,7 +22,7 @@ def list_inventory_items():
 
 
 @inventory_bp.route("/inventory/items", methods=["POST"])
-@require_permission("pharmacy", "create")
+@require_permission("support_services", "create")
 def add_inventory_item():
     data = request.get_json() or {}
     item_code = data.get("item_code", "").strip()
@@ -57,7 +57,7 @@ def add_inventory_item():
 
 
 @inventory_bp.route("/inventory/issue-ward", methods=["POST"])
-@require_permission("pharmacy", "edit")
+@require_permission("support_services", "edit")
 def issue_consumables_to_ward():
     data = request.get_json() or {}
     item_id = data.get("item_id")
