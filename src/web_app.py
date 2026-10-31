@@ -72,6 +72,12 @@ def about_page():
     return render_template("about.html", title=APP_TITLE)
 
 
+@app.route("/display/<dept_code>")
+def display_board(dept_code):
+    """Public department digital waiting board, no login required."""
+    return render_template("display.html", dept_code=dept_code.upper())
+
+
 @app.route("/login")
 def login_page():
     # If already logged in, go straight to the app
