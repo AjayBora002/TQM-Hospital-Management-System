@@ -131,9 +131,9 @@ body.hms-app-body {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: 8px 12px;
   border-radius: var(--radius-md);
-  color: #cbd5e1; /* Slate 300 */
+  color: #94a3b8; /* Flat light text */
   text-decoration: none;
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-medium);
@@ -141,11 +141,17 @@ body.hms-app-body {
   margin-bottom: 2px;
   transition: background 0.15s, color 0.15s;
   white-space: nowrap;
+  background: transparent;
+  border: none;
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
 }
 
 .nav-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
 }
 
 .nav-item.active {
@@ -269,6 +275,10 @@ body.hms-app-body {
   color: var(--color-text-muted);
   cursor: pointer;
   transition: all 0.15s;
+  width: 220px;
+  max-width: 240px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .global-search-btn:hover {
@@ -357,18 +367,29 @@ body.hms-app-body {
   display: flex;
   flex-direction: column;
   line-height: 1.2;
+  min-width: 0;
+  max-width: 160px;
+  overflow: hidden;
 }
 
 .user-name {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
 }
 
 .user-role-badge {
   font-size: 11px;
   color: var(--color-primary);
   font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
 }
 
 /* User Profile Dropdown Menu */
@@ -558,11 +579,15 @@ body.hms-app-body {
   flex: 1;
   overflow-y: auto;
   padding: var(--space-6);
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .module-container {
-  max-width: 1400px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
 }
 
 .module-header {

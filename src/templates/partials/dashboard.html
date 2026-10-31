@@ -19,8 +19,8 @@
                     <span class="stat-value" id="stat-rooms">0</span>
                 </div>
                 <div class="stat-card">
-                    <span class="stat-label">Low Stock Meds</span>
-                    <span class="stat-value" id="stat-low-stock" style="color: var(--danger);">0</span>
+                    <span class="stat-label">OPD Waiting Queue</span>
+                    <span class="stat-value" id="stat-opd-waiting" style="color: var(--primary);">0</span>
                 </div>
                 <div class="stat-card green">
                     <span class="stat-label">Revenue Collected</span>
@@ -94,8 +94,8 @@
                 </div>
             </div>
 
-            <!-- Database Automated Backup Management Card -->
-            <div style="margin-top: 20px; background: #ffffff; border-radius: 10px; padding: 20px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-color);">
+            <!-- Database Automated Backup Management Card (Admin Only) -->
+            <div id="dashboardBackupCard" style="display: none; margin-top: 20px; background: #ffffff; border-radius: 10px; padding: 20px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-color);">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
                     <div>
                         <h3 style="font-size: 1.05rem; color: var(--text-dark);">💾 System Administration & Automated Database Backup</h3>
