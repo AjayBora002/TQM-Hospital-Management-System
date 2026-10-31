@@ -11,6 +11,20 @@ def list_all():
     return rows
 
 
+def list_formulary(query: str = None):
+    conn = get_connection()
+    try:
+        sql = "SELECT * FROM formulary "
+        params = []
+        if query:
+            sql += "WHERE name LIKE ? OR category LIKE ? OR allergy_class LIKE ? "
+            params.extend([f"%{query}%", f"%{query}%", f"%{query}%"])
+        sql += "ORDER BY name ASC"
+        return conn.execute(sql, tuple(params)).fetchall()
+    finally:
+        conn.close()
+
+
 def low_stock():
     conn = get_connection()
     rows = conn.execute("SELECT * FROM medicines WHERE stock_qty <= reorder_level").fetchall()

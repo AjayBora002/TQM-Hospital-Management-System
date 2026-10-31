@@ -61,25 +61,14 @@ def create_prescription(
         if not d:
             raise ValidationError(f"Doctor #{doctor_id} not found", field="doctor_id")
 
-        # 3. Fetch medicine
-        m = conn.execute("SELECT * FROM medicines WHERE medicine_id = ?", (medicine_id,)).fetchone()
+        # 3. Fetch drug from formulary (with medicines fallback)
+        m = conn.execute("SELECT formulary_id, name, form, strength, category, allergy_class FROM formulary WHERE formulary_id = ?", (medicine_id,)).fetchone()
         if not m:
-            raise ValidationError(f"Medicine #{medicine_id} not found", field="medicine_id")
+            m = conn.execute("SELECT medicine_id as formulary_id, name, category as form, '' as strength, category, '' as allergy_class FROM medicines WHERE medicine_id = ?", (medicine_id,)).fetchone()
+        if not m:
+            raise ValidationError(f"Medicine #{medicine_id} not found in formulary", field="medicine_id")
 
-        # 4. Clinical Poka-Yoke: Expiry Date Safeguard
-        med_dict = dict(m)
-        med_expiry = med_dict.get("expiry_date")
-        if med_expiry:
-            from datetime import date
-            if med_expiry < date.today().isoformat():
-                raise ValidationError(
-                    f"CLINICAL SAFETY ALERT (Poka-Yoke): Cannot prescribe expired medicine '{m['name']}' "
-                    f"(Batch: {med_dict.get('batch_no', 'N/A')}, Expired on: {med_expiry}). "
-                    f"Dispensing expired medication is blocked.",
-                    field="medicine_id"
-                )
-
-        # 5. Clinical Poka-Yoke Safety Contraindication Check
+        # 4. Clinical Poka-Yoke Safety Contraindication Check
         patient_allergy = p["allergies"] or "None"
         contraindication = check_drug_allergy_contraindication(patient_allergy, m["name"], m["category"])
         if contraindication["contraindicated"]:
@@ -113,16 +102,18 @@ def create_prescription(
         conn.close()
 
 
-def dispense_prescription(prescription_id: int, qty_dispensed: int = None, performed_by: str = "pharmacist_user"):
+def dispense_prescription(prescription_id: int, qty_dispensed: int = None, performed_by: str = "clinical_staff"):
     """
-    Dispenses an active prescription, deducting the medicine inventory stock.
+    Fulfills an active prescription. Since internal pharmacy dispensing is out of scope,
+    this marks the prescription as completed/issued for outside fulfillment without stock lookup.
     """
     conn = get_connection()
     try:
         rx = conn.execute(
-            "SELECT rx.*, m.name as medicine_name, m.stock_qty, m.batch_no, m.expiry_date, p.full_name as patient_name "
+            "SELECT rx.*, COALESCE(f.name, m.name) as medicine_name, p.full_name as patient_name "
             "FROM prescriptions rx "
-            "JOIN medicines m ON rx.medicine_id = m.medicine_id "
+            "LEFT JOIN formulary f ON rx.medicine_id = f.formulary_id "
+            "LEFT JOIN medicines m ON rx.medicine_id = m.medicine_id "
             "JOIN patients p ON rx.patient_id = p.patient_id "
             "WHERE rx.prescription_id = ?",
             (prescription_id,)
@@ -133,37 +124,14 @@ def dispense_prescription(prescription_id: int, qty_dispensed: int = None, perfo
         if rx["status"] != "Active":
             raise ValidationError(f"Cannot dispense prescription with status '{rx['status']}' (only 'Active' prescriptions can be dispensed)", field="prescription_id")
 
-        qty = qty_dispensed if qty_dispensed is not None else rx["duration_days"]
-        try:
-            qty = int(qty)
-            if qty <= 0:
-                raise ValueError()
-        except (TypeError, ValueError):
-            raise ValidationError("Dispensed quantity must be an integer >= 1", field="qty_dispensed")
-
-        if "expiry_date" in rx.keys() and rx["expiry_date"]:
-            from datetime import date
-            if rx["expiry_date"] < date.today().isoformat():
-                raise ValidationError(
-                    f"CLINICAL SAFETY ALERT (Poka-Yoke): Medicine '{rx['medicine_name']}' in stock has expired on {rx['expiry_date']} (Batch: {rx['batch_no']}). Dispense blocked.",
-                    field="medicine_id"
-                )
-
-        if rx["stock_qty"] < qty:
-            raise ValidationError(f"Insufficient inventory for '{rx['medicine_name']}'. In stock: {rx['stock_qty']}, required: {qty}", field="stock_qty")
-
         cursor = conn.cursor()
-        # Deduct inventory
-        cursor.execute("UPDATE medicines SET stock_qty = stock_qty - ? WHERE medicine_id = ?", (qty, rx["medicine_id"]))
-        # Update prescription status
-        cursor.execute("UPDATE prescriptions SET status = 'Dispensed' WHERE prescription_id = ?", (prescription_id,))
-
+        cursor.execute("UPDATE prescriptions SET status = 'Completed' WHERE prescription_id = ?", (prescription_id,))
         log_audit(
             conn,
             "prescriptions",
             prescription_id,
             "UPDATE",
-            f"Dispensed prescription #{prescription_id} ({qty} units of '{rx['medicine_name']}') to patient '{rx['patient_name']}'",
+            f"Prescription #{prescription_id} ('{rx['medicine_name']}') marked Completed for patient '{rx['patient_name']}'",
             performed_by
         )
         conn.commit()
@@ -178,11 +146,16 @@ def list_prescriptions(patient_id: int = None, active_only: bool = False):
         query = (
             "SELECT rx.*, p.full_name as patient_name, p.allergies as patient_allergies, "
             "d.full_name as doctor_name, d.department, "
-            "m.name as medicine_name, m.category as medicine_category, m.unit_price, m.stock_qty "
+            "COALESCE(f.name, m.name) as medicine_name, "
+            "COALESCE(f.category, m.category) as medicine_category, "
+            "COALESCE(f.form, '') as medicine_form, "
+            "COALESCE(f.strength, '') as medicine_strength, "
+            "COALESCE(f.allergy_class, '') as allergy_class "
             "FROM prescriptions rx "
             "JOIN patients p ON rx.patient_id = p.patient_id "
             "JOIN doctors d ON rx.doctor_id = d.doctor_id "
-            "JOIN medicines m ON rx.medicine_id = m.medicine_id "
+            "LEFT JOIN formulary f ON rx.medicine_id = f.formulary_id "
+            "LEFT JOIN medicines m ON rx.medicine_id = m.medicine_id "
         )
         params = []
         conditions = []
@@ -198,5 +171,14 @@ def list_prescriptions(patient_id: int = None, active_only: bool = False):
 
         rows = conn.execute(query, tuple(params)).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_by_id(prescription_id: int):
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM prescriptions WHERE prescription_id = ?", (prescription_id,)).fetchone()
+        return dict(row) if row else None
     finally:
         conn.close()

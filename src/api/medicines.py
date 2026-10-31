@@ -9,8 +9,16 @@ from .helpers import rows_to_list
 medicines_bp = Blueprint("medicines", __name__)
 
 
+@medicines_bp.route("/formulary", methods=["GET"])
+@require_permission("clinical", "view")
+def get_formulary():
+    q = request.args.get("q")
+    rows = medicine_model.list_formulary(query=q)
+    return jsonify(rows_to_list(rows)), 200
+
+
 @medicines_bp.route("/medicines", methods=["GET"])
-@require_permission("pharmacy", "view")
+@require_permission("clinical", "view")
 def get_medicines():
     low_stock = request.args.get("low_stock", "0") == "1"
     expired = request.args.get("expired", "0") == "1"
@@ -19,7 +27,10 @@ def get_medicines():
     elif low_stock:
         rows = medicine_model.low_stock()
     else:
+        # Fallback to formulary if medicines empty, or list medicines
         rows = medicine_model.list_all()
+        if not rows:
+            rows = medicine_model.list_formulary()
     return jsonify(rows_to_list(rows))
 
 

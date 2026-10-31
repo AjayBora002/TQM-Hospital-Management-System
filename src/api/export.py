@@ -92,15 +92,16 @@ def export_appointments():
         conn.close()
 
 
+@export_bp.route("/export/formulary", methods=["GET"])
 @export_bp.route("/export/medicines", methods=["GET"])
-@require_permission("pharmacy", "view")
+@require_permission("clinical", "view")
 def export_medicines():
     conn = get_connection()
     try:
-        rows = conn.execute("SELECT * FROM medicines ORDER BY name").fetchall()
-        fieldnames = ["medicine_id", "name", "category", "stock_qty", "unit_price", "reorder_level", "batch_no", "expiry_date"]
+        rows = conn.execute("SELECT * FROM formulary ORDER BY name").fetchall()
+        fieldnames = ["formulary_id", "name", "form", "strength", "category", "allergy_class", "created_at"]
         csv_data = _generate_csv(rows, fieldnames)
-        filename = f"hms_inventory_{datetime.now().strftime('%Y%m%d')}.csv"
+        filename = f"hms_formulary_{datetime.now().strftime('%Y%m%d')}.csv"
         return Response(
             csv_data,
             mimetype="text/csv",
