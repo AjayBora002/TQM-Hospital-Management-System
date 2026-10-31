@@ -1081,3 +1081,4 @@ window.hmsSaveMmReview = async function(e) {
 window.hmsUpdateMmReviewStatus = function(revId, status) {
     updateModuleStatus(`/api/mm-reviews/${revId}/status`, { status }, window.hmsLoadMmReviews);
 };
+

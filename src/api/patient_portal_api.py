@@ -87,9 +87,11 @@ def get_my_prescriptions():
     conn = get_connection()
     try:
         rows = conn.execute("""
-            SELECT pr.*, m.name as medicine_name, m.category, d.full_name as doctor_name
+            SELECT pr.*, COALESCE(f.name, m.name) as medicine_name, COALESCE(f.category, m.category) as category,
+                   COALESCE(f.strength, '') as strength, COALESCE(f.form, '') as form, d.full_name as doctor_name
             FROM prescriptions pr
-            JOIN medicines m ON pr.medicine_id = m.medicine_id
+            LEFT JOIN formulary f ON pr.medicine_id = f.formulary_id
+            LEFT JOIN medicines m ON pr.medicine_id = m.medicine_id
             JOIN doctors d ON pr.doctor_id = d.doctor_id
             WHERE pr.patient_id = ?
             ORDER BY pr.prescription_id DESC
@@ -115,7 +117,12 @@ def get_my_bills():
             WHERE b.patient_id = ?
             ORDER BY b.bill_id DESC
         """, (pid,)).fetchall()
-        return jsonify([dict(r) for r in rows]), 200
+        bill_dicts = []
+        for r in rows:
+            bd = dict(r)
+            bd.pop("medicine_charges", None)
+            bill_dicts.append(bd)
+        return jsonify(bill_dicts), 200
     finally:
         conn.close()
 
