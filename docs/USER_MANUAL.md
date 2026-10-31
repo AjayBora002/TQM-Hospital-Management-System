@@ -65,7 +65,7 @@ All demo accounts are pre-seeded in SQLite with default credentials:
 - **Ward Manager**: `ward_mgr` / `ward123`
 - **Receptionist**: `receptionist` / `rec123`
 - **Lab Technician**: `labtech` / `lab123`
-- **Pharmacist**: `pharmacist` / `pharm123`
+- **OPD Desk Attendant**: `desk_ent` / `desk123` (also `desk_eye`, `desk_ortho`, `desk_derma`)
 - **Cashier**: `cashier` / `cash123`
 - **Patient**: `patient` / `pat123`
 - **Quality Manager**: `quality_mgr` / `qual123`
@@ -171,11 +171,11 @@ Whenever a patient is selected from a table, appointment queue, bed board, or se
 - **Shift Handover (SBAR)**: Standardized Situation-Background-Assessment-Recommendation transition of patient care between duty shifts.
 - **Discharge Summaries**: Formulates clinical course summaries, discharge medications, follow-up advice, and bed turnover clearance.
 
-### 5.5 Pharmacy & Supply
-- **Prescription Dispensing**: Dispenses medications directly against active doctor prescriptions, auto-deducts inventory from the relevant batch, and posts charges to billing.
-- **Stock, Batches & Expiry Alerts**: Tracks inventory batch numbers and expiration dates. Highlights low-stock medicines below reorder thresholds.
-- **Purchase Orders**: Generates supplier procurement purchase orders with delivery date tracking and authorized approval workflows.
-- **Central Stores & Consumables**: Manages non-drug hospital supplies (gloves, syringes, surgical drapes, catheters) and issues stock requisitions to hospital wards.
+### 5.5 Drug Formulary & Department OPD Desks (Pharmacy Stock is Out of Scope; Future Phase)
+- **Scope Decision**: Internal pharmacy retail inventory, stock deduction, and dispensing are out of scope (future phase). Replaced by a standardized read-only hospital Drug Formulary.
+- **Allergy-Checked e-Prescriptions**: Doctors prescribe medications with automated allergy cross-checks and dosage guidelines. Prescriptions are printable for patients to purchase outside.
+- **Department OPD Token Counters**: Specialized desks in each OPD (ENT, Eye, Ortho, Dermatology, etc.) issue sequential tokens (`<DEPT>-NNN`), manage priority triage, and call waiting patients.
+- **Public Digital Waiting Displays**: Large-font, auto-refreshing public boards at `/display/<dept_code>` broadcasting current serving tokens and doctor rooms with strict patient privacy (no patient names).
 
 ### 5.6 Finance & Accounts
 - **Invoicing & Billing**: Consolidates consultation fees, room rent, pharmacy items, and lab investigations into itemized patient bills with GST breakdowns.

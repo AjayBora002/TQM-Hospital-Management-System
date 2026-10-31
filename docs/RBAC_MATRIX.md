@@ -42,7 +42,8 @@ Legend:
 | 5 | **Ward Manager** | V | V | - | **V, C, E, A** | V | V | V, E | V | V | - | - |
 | 6 | **Receptionist** | **V, C, E** | - | - | V, C | - | V, C | V | - | - | - | - |
 | 7 | **Lab Technician** | - | V | **V, C, E, A** | - | - | - | - | - | V | - | - |
-| 8 | **Pharmacist** | - | V | - | - | **V, C, E, A** | V, C | - | - | V | - | - |
+| 8 | **OPD Desk Attendant** | V (Search) | - | - | - | - | - | - | - | - | - | - |
+*(Note: Pharmacy retail inventory & stock dispensing is out of scope; future phase. Replaced by a read-only Drug Formulary and department OPD token counters).*
 | 9 | **Cashier** | V | - | - | V | V | **V, C, E** | - | - | - | - | - |
 | 10 | **Patient** | V, C | - | - | - | - | V | - | - | - | - | **V, C** |
 | 11 | **Quality Manager** | V | V | V | V | V | V | V | V | **V, C, E, A** | V | - |

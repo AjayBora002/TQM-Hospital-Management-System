@@ -8,12 +8,13 @@ The Hospital Management System is a software application for managing hospital r
 
 ### In Scope
 
-- Patient registration and records
-- Doctor roster and specialties
-- Appointment scheduling
+- Patient registration and records (institutional UHID)
+- Doctor roster, specialties, and department directory
+- Appointment scheduling linking patients and doctors
+- Department-level OPD desks (token counters) with sequential token generation (<DEPT>-NNN), department scoping, call-next patient queue, and public digital waiting room display boards
 - Room and ward management
 - Staff administration
-- Pharmacy and medicine inventory
+- Read-only Drug Formulary and allergy-checked e-Prescriptions (printable for outside retail fulfillment)
 - Billing and invoicing
 - Input masking
 - Dropdown validation
@@ -22,13 +23,12 @@ The Hospital Management System is a software application for managing hospital r
 - Audit logging
 - Defect checksheet
 
-### Out of Scope for the Initial Version
+### Out of Scope / Future Phase
 
-- Online patient portal
-- Biometric integration
-- Insurance and third-party billing gateway
-- Mobile application
-- Medical imaging systems
+- **Pharmacy dispensing and retail medicine inventory stock**: Pharmacy/inventory is out of scope; future phase. Replaced by a standardized read-only hospital Drug Formulary for electronic prescriptions. Prescriptions are printable so patients purchase medications externally.
+- Biometric hardware integration
+- Direct bank payment gateways (simulated via Cashier ledger)
+- Native mobile application
 
 These may be considered separately only if required later.
 

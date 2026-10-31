@@ -213,6 +213,11 @@ class TestRBACMatrix(unittest.TestCase):
                 ("POST", "/api/bills", {"patient_id": 1, "room_charges": 100}),
                 ("POST", "/api/auth/users", {"username": "hackuser", "password": "password123", "role": "Doctor", "full_name": "Hacker"}),
                 ("POST", "/api/system/backup", {}),
+            ],
+            "OPD Desk Attendant": [
+                ("POST", "/api/bills", {"patient_id": 1, "room_charges": 100}),
+                ("POST", "/api/auth/users", {"username": "hackuser", "password": "password123", "role": "Doctor", "full_name": "Hacker"}),
+                ("POST", "/api/prescriptions", {"patient_id": 1, "doctor_id": 1, "medicine_id": 1, "dosage": "x"}),
             ]
         }
 
@@ -224,8 +229,8 @@ class TestRBACMatrix(unittest.TestCase):
             "Nurse": ("GET", "/api/nursing/inpatients", None),
             "Ward Manager": ("GET", "/api/wards/bed-board", None),
             "Receptionist": ("GET", "/api/appointments", None),
+            "OPD Desk Attendant": ("GET", "/api/opd-desk/departments", None),
             "Lab Technician": ("GET", "/api/lab-tests", None),
-            "Pharmacist": ("GET", "/api/medicines", None),
             "Cashier": ("GET", "/api/bills", None),
             "Patient": ("GET", "/api/patient-portal/appointments", None),
             "Quality Manager": ("GET", "/api/quality-audits", None),

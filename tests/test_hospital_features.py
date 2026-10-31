@@ -119,36 +119,36 @@ class TestHospitalFeatures(unittest.TestCase):
         self.assertIsNone(p_after["room_id"])
 
     def test_03_prescription_and_clinical_poka_yoke(self):
-        """Test prescription creation with allergy cross-check and inventory deduction on dispense."""
+        """Test prescription creation with allergy cross-check and external fulfillment completion."""
         # Setup: patient allergic to Penicillin
         p_allergic_id = patient_model.add("Karan Verma", "Male", "1992-05-14", "O+", "9876543211", "Delhi", room_id=None, allergies="Penicillin")
         doc_id = doctor_model.add("Dr. Neha Gupta", "General Medicine", "9876543212")
 
-        # Medicines
-        amox_id = medicine_model.add("Amoxicillin 500mg", "Tablet", 100, 5.0, 20)
-        para_id = medicine_model.add("Paracetamol 650mg", "Tablet", 50, 2.0, 10)
+        # Read-only hospital formulary lookup
+        from models.medicine import list_formulary
+        formulary = list_formulary()
+        amox = next(f for f in formulary if "Amoxicillin" in f["name"])
+        para = next(f for f in formulary if "Paracetamol" in f["name"])
 
         # 1. Attempt prescribing Amoxicillin to patient allergic to Penicillin -> MUST FAIL
         with self.assertRaises(ValidationError) as ctx:
             prescription_model.create_prescription(
-                p_allergic_id, doc_id, amox_id, "500mg", "Thrice daily", 5, "After meals"
+                p_allergic_id, doc_id, amox["formulary_id"], "500mg", "Thrice daily", 5, "After meals"
             )
         self.assertIn("CLINICAL SAFETY ALERT", ctx.exception.message)
         self.assertIn("Contraindication detected", ctx.exception.message)
 
         # 2. Prescribing safe medicine (Paracetamol) -> MUST SUCCEED
         rx_id = prescription_model.create_prescription(
-            p_allergic_id, doc_id, para_id, "650mg", "Twice daily", 5, "For fever relief"
+            p_allergic_id, doc_id, para["formulary_id"], "650mg", "Twice daily", 5, "For fever relief"
         )
         self.assertGreater(rx_id, 0)
 
-        # 3. Dispense prescription -> should deduct medicine stock
-        initial_stock = medicine_model.get_by_id(para_id)["stock_qty"]
-        dispense_res = prescription_model.dispense_prescription(rx_id, qty_dispensed=10)
+        # 3. Dispense/complete prescription -> marks Completed without stock lookup
+        dispense_res = prescription_model.dispense_prescription(rx_id)
         self.assertTrue(dispense_res)
-
-        new_stock = medicine_model.get_by_id(para_id)["stock_qty"]
-        self.assertEqual(new_stock, initial_stock - 10)
+        rx = prescription_model.get_by_id(rx_id)
+        self.assertEqual(rx["status"], "Completed")
 
     def test_04_automated_backup_service(self):
         """Test online backup engine generates snapshot and lists backups."""

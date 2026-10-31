@@ -240,3 +240,14 @@ timestamp,user_id,role,module,action,record_id,result,description
 2026-10-08T23:54:21,front_desk_user,Staff,rooms,UPDATE,5,SUCCESS,Automated bed clearance: Room freed (Available) due to deletion of patient 'Sunil Pant'
 2026-10-08T23:54:21,front_desk_user,Staff,patients,DELETE,4,SUCCESS,Patient record deleted
 2026-10-08T23:54:21,front_desk_user,Staff,TEST_MODULE,TEST_ACTION,999,SUCCESS,Unit test description
+2026-10-31T00:28:58,admin,Staff,users,UPDATE,1,SUCCESS,User 'admin' logged in successfully (Role: Admin)
+2026-10-31T00:29:37,admin,Staff,users,UPDATE,1,SUCCESS,User 'admin' logged out
+2026-10-31T00:30:02,receptionist,Staff,users,UPDATE,3,SUCCESS,User 'receptionist' logged in successfully (Role: Receptionist)
+2026-10-31T00:35:04,receptionist,Staff,users,UPDATE,3,SUCCESS,User 'receptionist' logged out
+2026-10-31T00:35:10,mrd_officer,Staff,users,UPDATE,91,SUCCESS,User 'mrd_officer' logged in successfully (Role: MRD Officer)
+2026-10-31T00:35:54,mrd_officer,Staff,users,UPDATE,91,SUCCESS,User 'mrd_officer' logged out
+2026-10-31T00:36:02,mortuary_attendant,Staff,users,UPDATE,92,SUCCESS,User 'mortuary_attendant' logged in successfully (Role: Mortuary Attendant)
+2026-10-31T20:14:46,admin,Staff,users,UPDATE,1,SUCCESS,User 'admin' logged in successfully (Role: Admin)
+2026-10-31T20:15:46,admin,Staff,users,UPDATE,1,SUCCESS,User 'admin' logged out
+2026-10-31T20:15:51,hospital_manager,Staff,users,UPDATE,11,SUCCESS,User 'hospital_manager' logged in successfully (Role: Hospital Manager)
+2026-10-31T20:27:56,136,Staff,opd_queue,FORBIDDEN_ACCESS,1,SUCCESS,[FORBIDDEN_ACCESS] Role 'OPD Desk Attendant' (User #136) attempted unauthorized view on department #1

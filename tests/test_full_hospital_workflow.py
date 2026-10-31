@@ -75,7 +75,7 @@ class TestFullHospitalWorkflow(unittest.TestCase):
             ("nurse", "nurse123", "Nurse"),
             ("ward_manager", "ward123", "Ward Manager"),
             ("lab_tech", "lab123", "Lab Technician"),
-            ("pharmacist", "pharma123", "Pharmacist"),
+            ("desk_ent", "desk123", "OPD Desk Attendant"),
             ("cashier", "cash123", "Cashier"),
             ("patient", "patient123", "Patient"),
         ]

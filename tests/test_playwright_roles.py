@@ -45,6 +45,7 @@ class TestPlaywrightRoles(unittest.TestCase):
             ("cashier", "cash123", "Cashier"),
             ("patient", "patient123", "Patient"),
             ("receptionist", "recep123", "Receptionist"),
+            ("desk_ent", "desk123", "OPD Desk Attendant"),
             ("lab_tech", "lab123", "Lab Technician"),
             ("quality_mgr", "quality123", "Quality Manager"),
             ("mrd_officer", "mrd123", "MRD Officer"),
@@ -142,6 +143,22 @@ class TestPlaywrightRoles(unittest.TestCase):
                 elif expected_role == "CSSD Technician":
                     cssd_btn = page.locator('.nav-item[data-tab="cssd"]')
                     self.assertTrue(cssd_btn.is_visible(), "CSSD technician must see CSSD tab")
+                elif expected_role == "OPD Desk Attendant":
+                    opd_btn = page.locator('.nav-item[data-tab="opd-desk"]')
+                    self.assertTrue(opd_btn.is_visible(), "OPD Desk Attendant must see OPD Token Desk tab")
+                    emr_btn = page.locator('.nav-item[data-tab="emr"]')
+                    if emr_btn.count() > 0:
+                        self.assertFalse(emr_btn.is_visible(), "OPD Desk Attendant must not see EMR tab")
+                elif expected_role == "Receptionist":
+                    nursing_btn = page.locator('.nav-item[data-tab="nursing"]')
+                    if nursing_btn.count() > 0:
+                        self.assertFalse(nursing_btn.is_visible(), "Receptionist must not see nursing tab")
+                    backup_card = page.locator('#dashboardBackupCard')
+                    if backup_card.count() > 0:
+                        self.assertFalse(backup_card.is_visible(), "Receptionist must not see database backup card")
+                elif expected_role == "Admin":
+                    backup_card = page.locator('#dashboardBackupCard')
+                    self.assertTrue(backup_card.is_visible(), "Admin must see database backup card")
 
                 # 6. Test Accordion expansion
                 first_header = page.locator(".sidebar-section-header").first

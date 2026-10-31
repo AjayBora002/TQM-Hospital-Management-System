@@ -72,3 +72,4 @@ All screens and navigation drawers have been verified in real headless Chromium 
 - **Desktop Monitor (1440 × 900 px)**: Full collapsible accordion sidebar with search filter, persistent patient banner, multi-column clinical cards.
 - **Tablet / iPad (820 × 900 px)**: Responsive adaptive sidebar, touch-friendly tab targets, condensed tabular views.
 - **Mobile Handset (390 × 844 px)**: Off-canvas navigation drawer with backdrop overlay, floating hamburger toggle button, full-width cards.
+

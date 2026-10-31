@@ -287,20 +287,15 @@ class TestExtendedHospitalModules(unittest.TestCase):
         res = self.client.put(f"/api/security-log/{log_id}/status", json={"status": "Exited"})
         self.assertEqual(res.status_code, 200)
 
-    def test_pharmacy_returns_workflow(self):
-        self._login("pharmacist", "pharma123")
-        res = self.client.get("/api/pharmacy-returns")
+    def test_opd_desk_departments_workflow(self):
+        self._login("desk_ent", "desk123")
+        res = self.client.get("/api/opd-desk/departments")
         self.assertEqual(res.status_code, 200)
-        res = self.client.post("/api/pharmacy-returns", json={
-            "uhid": "UHID-2026-000001",
-            "medicine_name": "Paracetamol 650mg",
-            "qty_returned": 10,
-            "refund_amount": 30.0
-        })
-        self.assertEqual(res.status_code, 201)
-        ret_id = res.get_json()["return_id"]
-        res = self.client.put(f"/api/pharmacy-returns/{ret_id}/status", json={"status": "Approved"})
-        self.assertEqual(res.status_code, 200)
+        depts = res.get_json()
+        self.assertGreaterEqual(len(depts), 1)
+        # Verify desk_ent has ENT assigned
+        dept_codes = [d["code"] for d in depts]
+        self.assertIn("ENT", dept_codes)
 
     def test_mm_reviews_workflow(self):
         self._login("quality_mgr", "quality123")
