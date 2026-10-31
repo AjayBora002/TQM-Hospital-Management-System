@@ -29,6 +29,7 @@ from .opd_queue import opd_queue_bp
 from .shift_handover import shift_handover_bp
 from .encounters import encounters_bp
 from .nursing_api import nursing_bp
+from .opd_desk_api import opd_desk_bp
 
 # Complete Modern Hospital Specialized Blueprints
 from .emergency_api import emergency_bp
@@ -74,6 +75,7 @@ def register_api(app):
     app.register_blueprint(clinical_orders_bp, url_prefix="/api")
     app.register_blueprint(communication_bp, url_prefix="/api")
     app.register_blueprint(opd_queue_bp, url_prefix="/api")
+    app.register_blueprint(opd_desk_bp, url_prefix="/api")
     app.register_blueprint(shift_handover_bp, url_prefix="/api")
     app.register_blueprint(encounters_bp, url_prefix="/api")
     app.register_blueprint(nursing_bp, url_prefix="/api")
