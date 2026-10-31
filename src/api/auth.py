@@ -21,7 +21,10 @@ DEMO_PERSONAS = [
     {"username": "ward_manager", "role": "Ward Manager", "name": "Vikram Joshi (Ward Supervisor)", "password": "ward123", "domain": "Inpatient Beds"},
     {"username": "receptionist", "role": "Receptionist", "name": "Priya Verma (Front Desk Lead)", "password": "recep123", "domain": "Front Office & Queue"},
     {"username": "lab_tech", "role": "Lab Technician", "name": "Anil Kumar (Sr. Lab Tech)", "password": "lab123", "domain": "Laboratory & LIS"},
-    {"username": "pharmacist", "role": "Pharmacist", "name": "Meena Iyer (Chief Pharmacist)", "password": "pharma123", "domain": "Pharmacy & Dispensing"},
+    {"username": "desk_ent", "role": "OPD Desk Attendant", "name": "Rajesh Kumar (ENT OPD Desk)", "password": "desk123", "domain": "ENT Token Counter"},
+    {"username": "desk_eye", "role": "OPD Desk Attendant", "name": "Sunil Varma (Eye OPD Desk)", "password": "desk123", "domain": "Eye Token Counter"},
+    {"username": "desk_ortho", "role": "OPD Desk Attendant", "name": "Amit Shah (Ortho OPD Desk)", "password": "desk123", "domain": "Ortho Token Counter"},
+    {"username": "desk_derma", "role": "OPD Desk Attendant", "name": "Neha Gupta (Derma OPD Desk)", "password": "desk123", "domain": "Derma Token Counter"},
     {"username": "cashier", "role": "Cashier", "name": "Ramesh Gupta (Billing Officer)", "password": "cash123", "domain": "Finance & Cashier"},
     {"username": "patient", "role": "Patient", "name": "Rohan Sharma (Patient)", "password": "patient123", "domain": "Patient Portal"},
     {"username": "quality_mgr", "role": "Quality Manager", "name": "Dr. Ananya Roy (NABH Lead)", "password": "quality123", "domain": "Quality & Governance"},
@@ -168,11 +171,39 @@ def get_current_session_info():
     role = user["role"]
     permissions = get_user_permissions(role)
 
+    # Scoped departments & wards
+    assigned_departments = []
+    assigned_wards = []
+    try:
+        conn = get_connection()
+        try:
+            d_rows = conn.execute("""
+                SELECT d.department_id, d.name, d.code
+                FROM user_departments ud
+                JOIN departments d ON d.department_id = ud.department_id
+                WHERE ud.user_id = ?
+            """, (user_id,)).fetchall()
+            assigned_departments = [dict(r) for r in d_rows]
+
+            w_rows = conn.execute("""
+                SELECT w.ward_id, w.name, w.ward_type
+                FROM user_wards uw
+                JOIN wards w ON w.ward_id = uw.ward_id
+                WHERE uw.user_id = ?
+            """, (user_id,)).fetchall()
+            assigned_wards = [dict(r) for r in w_rows]
+        finally:
+            conn.close()
+    except Exception:
+        pass
+
     return jsonify({
         "authenticated": True,
         "user": user,
         "role": role,
         "permissions": permissions,
+        "assigned_departments": assigned_departments,
+        "assigned_wards": assigned_wards,
         "idle_timeout_seconds": SESSION_IDLE_TIMEOUT_SECONDS,
         "expires_in_seconds": int(SESSION_IDLE_TIMEOUT_SECONDS - (time.time() - now))
     }), 200
@@ -188,7 +219,30 @@ def current_user():
     if user_id:
         user = user_model.get_by_id(user_id)
         if user:
-            return jsonify({"user": user, "authenticated": True}), 200
+            user_dict = dict(user)
+            try:
+                conn = get_connection()
+                try:
+                    d_rows = conn.execute("""
+                        SELECT d.department_id, d.name, d.code
+                        FROM user_departments ud
+                        JOIN departments d ON d.department_id = ud.department_id
+                        WHERE ud.user_id = ?
+                    """, (user_id,)).fetchall()
+                    user_dict["assigned_departments"] = [dict(r) for r in d_rows]
+
+                    w_rows = conn.execute("""
+                        SELECT w.ward_id, w.name, w.ward_type
+                        FROM user_wards uw
+                        JOIN wards w ON w.ward_id = uw.ward_id
+                        WHERE uw.user_id = ?
+                    """, (user_id,)).fetchall()
+                    user_dict["assigned_wards"] = [dict(r) for r in w_rows]
+                finally:
+                    conn.close()
+            except Exception:
+                pass
+            return jsonify({"user": user_dict, "authenticated": True}), 200
 
     return jsonify({"user": None, "authenticated": False}), 200
 

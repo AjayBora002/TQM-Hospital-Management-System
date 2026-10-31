@@ -55,7 +55,7 @@ ROOM_TYPES = ["General Ward", "Semi-Private", "Private", "ICU", "Operation Theat
 ROOM_STATUS = ["Available", "Occupied", "Under Maintenance", "Cleaning / Sanitizing", "Reserved", "Blocked"]
 LAB_ORDER_STATUS = ["Ordered", "Billing Pending", "Paid", "Sample Pending", "Collected", "Processing", "Verified", "Released", "Completed", "Cancelled"]
 STAFF_ROLES = [
-    "Nurse", "Head Nurse", "Ward Manager", "Receptionist", "Pharmacist",
+    "Nurse", "Head Nurse", "Ward Manager", "Receptionist", "OPD Desk Attendant",
     "Lab Technician", "Radiology Technician", "Cashier", "Ward Boy", "Administrator"
 ]
 SHIFTS = ["Morning", "Evening", "Night"]
@@ -117,8 +117,8 @@ USER_ROLES = [
     "Nurse",
     "Ward Manager",
     "Receptionist",
+    "OPD Desk Attendant",
     "Lab Technician",
-    "Pharmacist",
     "Cashier",
     "Patient",
     "Quality Manager",

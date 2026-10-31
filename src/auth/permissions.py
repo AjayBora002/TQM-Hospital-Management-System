@@ -22,8 +22,8 @@ ALL_ROLES = [
     "Nurse",
     "Ward Manager",
     "Receptionist",
+    "OPD Desk Attendant",
     "Lab Technician",
-    "Pharmacist",
     "Cashier",
     "Patient",
     "Quality Manager",
@@ -54,7 +54,8 @@ ROLE_PERMISSIONS = {
         "clinical": ["view"],  # Admin can view for oversight, but CANNOT create/edit clinical records
         "diagnostics": ["view"],
         "inpatient": ["view", "create", "edit", "delete"],
-        "pharmacy": ["view", "create", "edit", "delete", "approve"],
+        "opd_desk": ["view", "create", "edit", "delete", "approve"],
+        "formulary": ["view", "create", "edit", "delete", "approve"],
         "finance": ["view", "create", "edit", "delete", "approve"],
         "support_services": ["view", "create", "edit", "delete", "approve"],
         "people": ["view", "create", "edit", "delete", "approve"],
@@ -75,7 +76,6 @@ ROLE_PERMISSIONS = {
         "feedback": ["view", "create", "edit", "delete", "approve"],
         "telemedicine": ["view", "create", "edit", "delete", "approve"],
         "security": ["view", "create", "edit", "delete", "approve"],
-        "pharmacy_returns": ["view", "create", "edit", "delete", "approve"],
         "mm_reviews": ["view", "create", "edit", "delete", "approve"],
         "safety_checklists": ["view", "create", "edit", "delete", "approve"]
     },
@@ -84,7 +84,8 @@ ROLE_PERMISSIONS = {
         "clinical": ["view"],  # Oversight view only, no editing
         "diagnostics": ["view"],
         "inpatient": ["view"],
-        "pharmacy": ["view", "approve"],
+        "opd_desk": ["view", "approve"],
+        "formulary": ["view", "approve"],
         "finance": ["view", "approve"],
         "support_services": ["view", "approve"],
         "people": ["view", "approve"],
@@ -105,7 +106,6 @@ ROLE_PERMISSIONS = {
         "feedback": ["view", "approve"],
         "telemedicine": ["view", "approve"],
         "security": ["view", "approve"],
-        "pharmacy_returns": ["view", "approve"],
         "mm_reviews": ["view", "approve"],
         "safety_checklists": ["view", "approve"]
     },
@@ -114,7 +114,8 @@ ROLE_PERMISSIONS = {
         "clinical": ["view", "create", "edit", "approve"],
         "diagnostics": ["view", "create"],  # Order tests, cannot modify lab results
         "inpatient": ["view", "create", "edit"],
-        "pharmacy": ["view", "create"],     # Write prescriptions
+        "opd_desk": ["view", "edit"],       # My department queue & consultation
+        "formulary": ["view"],              # Drug formulary lookup for e-prescriptions
         "quality": ["view", "create"],      # Incident reporting
         "people": ["view"],
         "reports": ["view"],
@@ -129,9 +130,10 @@ ROLE_PERMISSIONS = {
         "front_office": ["view"],
         "clinical": ["view", "edit"],  # Triage vitals review, orders acknowledgment/completion, MAR
         "diagnostics": ["view"],
-        "inpatient": ["view", "create", "edit"],  # Shift handovers, bed tracking, MAR
-        "pharmacy": ["view"],
-        "support_services": ["view", "create"],  # Housekeeping / meal requests
+        "inpatient": ["view", "create", "edit"],  # Shift handovers, bed tracking, MAR (scoped to assigned ward)
+        "opd_desk": ["view", "edit"],             # Pre-check / vitals
+        "formulary": ["view"],
+        "support_services": ["view", "create"],   # Housekeeping / meal requests
         "quality": ["view", "create"],
         "reports": ["view"],
         "maternity": ["view", "edit"],
@@ -143,29 +145,24 @@ ROLE_PERMISSIONS = {
     "Ward Manager": {
         "front_office": ["view"],
         "clinical": ["view"],
-        "inpatient": ["view", "create", "edit", "approve"],  # Bed allocations, transfers
-        "pharmacy": ["view", "create"],                      # Ward consumable indent
+        "inpatient": ["view", "create", "edit", "approve"],  # Bed allocations, transfers (scoped to assigned ward)
         "support_services": ["view", "create", "edit"],      # Ward housekeeping / maintenance
         "quality": ["view", "create"],
         "reports": ["view"]
     },
     "Receptionist": {
-        "front_office": ["view", "create", "edit"],  # Register patients, appointments, OPD queue, visitor passes
-        "finance": ["view"],                         # View bill summary for intake, but no edits
-        "inpatient": ["view"]                        # Bed availability lookup
+        "front_office": ["view", "create", "edit"],  # Register patients (UHID), appointments, consultation fee/slips, visitor passes
+        "finance": ["view"]                          # View bill summary for intake
+    },
+    "OPD Desk Attendant": {
+        "opd_desk": ["view", "create", "edit"],      # Scoped to own department(s): check-in, token issue (<DEPT>-NNN), call-next, skip, recall, no-show
+        "front_office": ["view"]                     # Search patient & appointment
     },
     "Lab Technician": {
         "front_office": ["view"],
         "clinical": ["view"],
         "diagnostics": ["view", "create", "edit", "approve"],  # Samples, results, validation, TAT
         "quality": ["view", "create"]
-    },
-    "Pharmacist": {
-        "front_office": ["view"],
-        "clinical": ["view"],  # Read prescriptions only
-        "pharmacy": ["view", "create", "edit", "approve"],  # Dispensing, stock, purchase orders
-        "pharmacy_returns": ["view", "create", "edit", "approve"],
-        "finance": ["view"]
     },
     "Cashier": {
         "front_office": ["view"],
@@ -222,8 +219,7 @@ ROLE_PERMISSIONS = {
         "reports": ["view"]
     },
     "Store/Inventory Manager": {
-        "pharmacy": ["view", "create", "edit", "approve"],  # General stores, consumables, POs
-        "support_services": ["view"],
+        "support_services": ["view", "create", "edit", "approve"],  # General stores, consumables, equipment
         "reports": ["view"]
     },
     "Insurance/TPA Desk": {
