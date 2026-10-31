@@ -128,6 +128,7 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'transfers') window.hmsLoadTransfers();
     if (tabId === 'handover') window.hmsLoadHandovers();
     if (tabId === 'discharge') window.hmsLoadDischarges();
+    if (tabId === 'opd-desk' && typeof window.hmsInitOpdDesk === 'function') window.hmsInitOpdDesk();
     if (tabId === 'dispensing') window.hmsLoadDispensaryQueue();
     if (tabId === 'purchase-orders') window.hmsLoadPurchaseOrders();
     if (tabId === 'store') window.hmsLoadStores();
@@ -272,7 +273,10 @@ async function loadDashboardData() {
         document.getElementById('stat-doctors').innerText = stats.total_doctors;
         document.getElementById('stat-appointments').innerText = stats.scheduled_appts;
         document.getElementById('stat-rooms').innerText = stats.available_rooms;
-        document.getElementById('stat-low-stock').innerText = stats.low_stock_meds;
+        const opdWaitingEl = document.getElementById('stat-opd-waiting');
+        if (opdWaitingEl) opdWaitingEl.innerText = stats.opd_queue_waiting !== undefined ? stats.opd_queue_waiting : 0;
+        const lowStockEl = document.getElementById('stat-low-stock');
+        if (lowStockEl) lowStockEl.innerText = stats.low_stock_meds || 0;
         document.getElementById('stat-revenue').innerText = `₹${stats.total_revenue.toLocaleString('en-IN')}`;
 
         const tbody = document.getElementById('dashboard-audit-body');
@@ -1166,7 +1170,7 @@ async function loadCurrentUser() {
 }
 
 function applyRolePermissions(role, permissions) {
-    const allNavItems = document.querySelectorAll('.nav-item.nav-tab');
+    const allNavItems = document.querySelectorAll('.nav-item');
 
     allNavItems.forEach(item => {
         const mod = item.getAttribute('data-module');
@@ -1192,6 +1196,11 @@ function applyRolePermissions(role, permissions) {
             isAllowed = false;
         }
 
+        // Hard restriction for Receptionist: only front office duties (no nursing, transfers, handover)
+        if (role === 'Receptionist' && ['nursing', 'transfers', 'handover', 'bedboard', 'admissions'].includes(tab)) {
+            isAllowed = false;
+        }
+
         item.style.display = isAllowed ? 'flex' : 'none';
     });
 
@@ -1211,6 +1220,12 @@ function applyRolePermissions(role, permissions) {
     if (auditCard) {
         const canViewAudit = ['Admin', 'Hospital Manager', 'Quality Manager'].includes(role);
         auditCard.style.display = canViewAudit ? 'block' : 'none';
+    }
+
+    // Gate backup card on dashboard: strictly Admin only
+    const backupCard = document.getElementById('dashboardBackupCard');
+    if (backupCard) {
+        backupCard.style.display = (role === 'Admin') ? 'block' : 'none';
     }
 }
 
@@ -2945,10 +2960,10 @@ function renderRoleWorkspace(user) {
                         <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Book Slot</div>
                         <div style="font-size:12px; color:#dbeafe;">Reserve doctor consultation slot →</div>
                     </div>
-                    <div class="workspace-action-card" onclick="switchTab('queue')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#bfdbfe; font-weight:700;">Queue Token</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Issue Token</div>
-                        <div style="font-size:12px; color:#dbeafe;">Generate OPD waitlist token →</div>
+                    <div class="workspace-action-card" onclick="switchTab('appointments')">
+                        <div style="font-size:11px; text-transform:uppercase; color:#bfdbfe; font-weight:700;">Consultation Fee</div>
+                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">OPD Slip</div>
+                        <div style="font-size:12px; color:#dbeafe;">Collect fee &amp; print patient slip →</div>
                     </div>
                     <div class="workspace-action-card" onclick="switchTab('visitors')">
                         <div style="font-size:11px; text-transform:uppercase; color:#bfdbfe; font-weight:700;">Visitor Passes</div>
@@ -2958,31 +2973,31 @@ function renderRoleWorkspace(user) {
                 </div>
             </div>
         `;
-    } else if (role === 'Pharmacist') {
+    } else if (role === 'OPD Desk Attendant') {
         container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #134e4a 0%, #0f766e 100%);">
+            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);">
                 <div class="role-workspace-header">
                     <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">Central Pharmacy &amp; Dispensing · ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#99f6e4; margin:4px 0 0;">Prescription Dispensing Queue · Batch Expiry · Stock Threshold Alerts</p>
+                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">OPD Token Counter · ${escapeHtml(user.full_name || user.username)}</h2>
+                        <p style="font-size:0.85rem; color:#bae6fd; margin:4px 0 0;">Department Check-In · Sequential Tokens (&lt;DEPT&gt;-NNN) · Call Next Patient</p>
                     </div>
-                    <span class="badge" style="background:#2dd4bf; color:#134e4a; font-size:12px; padding:6px 12px; font-weight:700;">Dispensary Open</span>
+                    <span class="badge" style="background:#38bdf8; color:#082f49; font-size:12px; padding:6px 12px; font-weight:700;">Counter Open</span>
                 </div>
                 <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('dispensing')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#99f6e4; font-weight:700;">Rx Queue</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Dispense Meds</div>
-                        <div style="font-size:12px; color:#ccfbf1;">Fulfill electronic prescriptions →</div>
+                    <div class="workspace-action-card" onclick="switchTab('opd-desk')">
+                        <div style="font-size:11px; text-transform:uppercase; color:#bae6fd; font-weight:700;">Check-In &amp; Token</div>
+                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Issue Token</div>
+                        <div style="font-size:12px; color:#e0f2fe;">Scan slip &amp; issue department token →</div>
                     </div>
-                    <div class="workspace-action-card" onclick="switchTab('pharmacy')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#99f6e4; font-weight:700;">Inventory</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Batches</div>
-                        <div style="font-size:12px; color:#ccfbf1;">Stock management &amp; reorders →</div>
+                    <div class="workspace-action-card" onclick="switchTab('opd-desk')">
+                        <div style="font-size:11px; text-transform:uppercase; color:#bae6fd; font-weight:700;">Queue Management</div>
+                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Call Next</div>
+                        <div style="font-size:12px; color:#e0f2fe;">Advance queue &amp; update display →</div>
                     </div>
-                    <div class="workspace-action-card" onclick="switchTab('purchase-orders')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#99f6e4; font-weight:700;">Purchase Orders</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">PO Orders</div>
-                        <div style="font-size:12px; color:#ccfbf1;">Procurement from pharma vendors →</div>
+                    <div class="workspace-action-card" onclick="window.open('/display/ENT', '_blank')">
+                        <div style="font-size:11px; text-transform:uppercase; color:#bae6fd; font-weight:700;">Waiting Room</div>
+                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Live Display</div>
+                        <div style="font-size:12px; color:#e0f2fe;">Open digital waiting display board →</div>
                     </div>
                 </div>
             </div>
