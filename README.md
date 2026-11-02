@@ -42,8 +42,8 @@ python run.py
 python run.py --web
 # Opens http://127.0.0.1:5000 in your browser
 
-# 4. Run automated test suite (176 automated tests across 31 test suites covering CRUD, Validators, TQM logging, Web API, Clinical Poka-Yoke, Lab, SPC, Admissions, PO Replenishment, UHID, and Quality Audits)
-python -m unittest discover tests
+# 4. Run automated test suite (172 automated unit tests across 31 test suites + multi-role Playwright browser verification)
+python -m unittest discover tests -p "test_[!p]*.py"
 
 # 5. Regenerate SQC Pareto & Fishbone charts
 python sqc/pareto_chart.py
@@ -83,8 +83,9 @@ python docs/build_fmea.py
 | Nursing Station & MAR | `api/nursing_api.py` | Medication Administration Records and vital monitoring flowsheets |
 | Shift Handover (SBAR)| `api/shift_handover.py` | Standardized nursing shift handover logs with critical watchlists |
 | Discharge Summaries | `api/admissions.py` | Hospital course summaries, discharge medications, and follow-up advice |
-| Pharmacy Dispensing | `api/medicines.py` | Dispensing against doctor prescriptions with automatic batch deduction |
-| Purchase Orders | `models/purchase_order.py` | Supplier procurement workflows with inventory auto-replenishment |
+| Drug Formulary & e-Prescriptions | `models/prescription.py` | Read-only formulary autocomplete with allergy checks; printable external Rx (pharmacy stock out of scope) |
+| Department OPD Desks | `models/opd_desk.py` | Dedicated token counters, sequential `<DEPT>-NNN` tokens, priority triage, and call-next queue control |
+| Waiting Room Display | `templates/display.html` | Public high-contrast digital board at `/display/<dept_code>` with patient privacy protection (token-only) |
 | Central Stores | `api/inventory_api.py` | Ward consumables catalog, bin locations, and stock issue requisitions |
 | Invoicing & Billing | `models/bill.py` | Itemized patient bills, GST calculations, and payment tracking |
 | Advance Deposits | `api/finance_ext_api.py` | IPD deposit collection, balance ledger, and receipt generation |
@@ -117,14 +118,14 @@ Quality is enforced through Poka-Yoke mistake-proofing across both Desktop GUI a
 | 6 | **Schedule Conflict Prevention** | `src/models/appointment.py` (`has_conflict`) | Real-time pre-flight checker + Slot Picker in `app.js` | Blocks doctor double-booking and patient time slot clashes with HTTP 409 conflict safeguards |
 | 7 | **Drug Allergy Safety (ADR)** | `src/utils/validators.py` | Patient allergy badges + Pre-flight contraindication API | Checks patient allergy history against prescribed medicine classes to prevent adverse drug reactions |
 | 8 | **Triage Vitals Validation** | `src/models/patient.py` (`record_vitals`) | Boundary checks in `validators.py` | Validates BP, pulse, temp, SpO2 against physiological limits and automatically flags critical triage severity |
-| 9 | **Medicine Expiry Poka-Yoke** | `src/models/medicine.py` (`is_expired`) | API `/api/medicines/expired` | Blocks dispensing, billing, and prescribing of expired batches automatically |
+| 9 | **Drug Formulary Poka-Yoke** | `src/models/prescription.py` | API `/api/formulary` | Enforces validated hospital formulary lookup (name, form, strength, category, allergy class) without inventory dependency |
 | 10 | **Diagnostic Lab Reference Flags** | `src/models/lab_test.py` (`record_result`) | API `/api/lab-tests` | Automatically flags abnormal lab results outside biological reference intervals ($0$ or $1$) |
 | 11 | **Emergency Priority Queue** | `src/models/triage.py` (`get_emergency_queue`) | API `/api/triage/queue` | Automatically prioritizes patients into Code Red, Yellow, Green based on vital boundaries |
 | 12 | **Patient 360° Timeline** | `src/models/patient.py` (`get_patient_360_timeline`) | API `/api/patients/<id>/timeline` | Aggregates all chronological hospital touchpoints into a unified electronic health journey |
 | 13 | **Printable Invoices & Summaries** | `src/utils/report_generator.py` | API `/api/bills/<id>/receipt` | Instant print-ready HTML & PDF receipts and clinical discharge summaries |
 | 14 | **Shewhart SPC Control Chart** | `sqc/spc_chart.py` (`spc_service.py`) | `sqc/spc_control_chart.png` | Analyzes daily defect rates against 3-sigma UCL/LCL and verifies process stabilization |
 | 15 | **Six Sigma DPMO Engine** | `src/utils/sigma_calculator.py` | API `/api/tqm/six-sigma` | Live DPMO and process sigma capability rating calculated on dashboard |
-| 16 | **Automated Pharmacy POs** | `src/models/purchase_order.py` | API `/api/purchase-orders` | Auto-detects inventory at/below reorder level and replenishes stock upon receipt |
+| 16 | **Department Token Scoping** | `src/models/opd_desk.py` | API `/api/opd-desk/queue` | Enforces `user_departments(user_id, department_id)` scoping with 403 audit logging and duplicate token blocks |
 | 17 | **NABH & ISO Quality Checklist** | `src/models/quality_audit.py` | API `/api/quality-audits` | Standardized hospital audit matrix with departmental compliance percentages |
 | 18 | **Startup Authentication & RBAC** | `src/views/login_dialog.py` | Top status bar in `main.py` | Desktop GUI login modal with 1-click Quick Login for Admin, Doctor, Receptionist |
 | 19 | **Multi-Tier Boundary Validation** | `src/utils/validators.py` | Global REST API handler + Model layers | Enforces non-negative billing charges, DOB boundaries, room tariffs, stock pricing, and dropdown categorizations |
