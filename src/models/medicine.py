@@ -1,4 +1,6 @@
-"""medicine.py -- Data-access functions for the medicines table (Pharmacy/Inventory module)."""
+"""medicine.py -- Compatibility module and formulary reference.
+Direct pharmacy/stock inventory is out of scope (future phase); e-prescriptions rely on the read-only Drug Formulary (see models/formulary.py).
+"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database.db_manager import get_connection, log_audit  # noqa: E402

@@ -53,7 +53,7 @@ class DashboardTab(ttk.Frame):
             ("Occupied Rooms", "SELECT COUNT(*) FROM rooms WHERE status='Occupied'"),
             ("Available Rooms", "SELECT COUNT(*) FROM rooms WHERE status='Available'"),
             ("Staff on Roll", "SELECT COUNT(*) FROM staff"),
-            ("Low-Stock Medicines", "SELECT COUNT(*) FROM medicines WHERE stock_qty <= reorder_level"),
+            ("OPD Waiting Queue", "SELECT COUNT(*) FROM opd_queue WHERE status='Waiting'"),
             ("Pending Bills", "SELECT COUNT(*) FROM bills WHERE payment_status != 'Paid'"),
             ("Open Defects", "SELECT COUNT(*) FROM defect_log WHERE status='Open'"),
             ("Audit Log Entries", "SELECT COUNT(*) FROM audit_log"),
