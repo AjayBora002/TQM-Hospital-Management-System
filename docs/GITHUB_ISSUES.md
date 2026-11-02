@@ -178,3 +178,37 @@ Each issue is systematically tracked, categorized, analyzed for root causes usin
 | — | **Total** | **15 Issues** | **33 Defects** | **100.00%** | — | — |
 
 > **Key 80/20 Finding:** The top 2 categories (Data Entry + Validation) account for **28 out of 33 defects (84.85%)**, crossing the 80% threshold at just 2 of 4 categories (50% of causes driving ~85% of defects).
+
+---
+
+## 3. Phase 2 Modernization & Poka-Yoke Enhancements
+
+To align with real-world hospital operational flows and stringent patient privacy governance, three Phase 2 engineering issues were logged, addressed, and verified:
+
+### Issue #16: Centralized token collisions and cross-department queuing ambiguity
+- **Log Date:** `2026-10-31` | **Module:** `OPD Management`
+- **Category:** `Business Logic / Poka-Yoke` | **Severity:** `Critical` | **Status:** `Closed`
+- **Description:** Central reception issued a single unstructured queue number that caused confusion across specialized outpatient clinics (ENT, Eye, Ortho, Derma). Patients arrived out of order, and doctors lacked department-specific queue visibility.
+- **Root Cause:** Single monolithic queue table lacking departmental scoping and sequential token generators.
+- **TQM Resolution:** Modeled department-level OPD desks with role `OPD Desk Attendant`. Designed `user_departments` relational table and atomic sequential token numbering (`<DEPT_CODE>-NNN`). Server returns HTTP 403 and records security audit log if an attendant attempts cross-department access.
+- **Commit:** `feat(opd-desk): implement department-level OPD desks, token counters, and public display boards`
+
+---
+
+### Issue #17: Public waiting room display exposing patient PII
+- **Log Date:** `2026-10-31` | **Module:** `Waiting Room Display`
+- **Category:** `Data Governance / Compliance` | **Severity:** `High` | **Status:** `Closed`
+- **Description:** Television monitors in clinic waiting areas risked displaying patient full names, violating NABH / HIPAA patient confidentiality.
+- **Root Cause:** Display view querying raw patient records without PII masking filters.
+- **TQM Resolution:** Built read-only `/display/<dept_code>` view broadcasting strictly token identifiers (`ENT-001`, `EYE-003`), consulting doctor, and room number with zero patient names or clinical notes.
+- **Commit:** `feat(display): add anonymous department waiting room live display board`
+
+---
+
+### Issue #18: Prescription issuance blocked by pharmacy stock-out errors
+- **Log Date:** `2026-10-31` | **Module:** `e-Prescriptions`
+- **Category:** `Operational Workflow` | **Severity:** `High` | **Status:** `Closed`
+- **Description:** Doctors could not prescribe critical medications if hospital internal inventory recorded zero stock, preventing patients from purchasing medicines externally.
+- **Root Cause:** Prescription workflow tightly coupled to internal pharmacy inventory and batch warehouse management.
+- **TQM Resolution:** Decommissioned internal pharmacy stock subsystem in favor of a hospital-wide, read-only Drug Formulary (`formulary` table). Prescriptions generate printable standard slips for external fulfillment while maintaining automated drug-allergy contraindication checks.
+- **Commit:** `refactor(formulary): replace internal pharmacy stock with read-only drug formulary and update e-prescriptions`
