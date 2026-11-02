@@ -7,6 +7,17 @@
 let activeOpdDeptId = null;
 let activeOpdDeptCode = 'ENT';
 
+function _escape(str) {
+    if (typeof window.escapeHtml === 'function') return window.escapeHtml(str);
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 window.hmsInitOpdDesk = async function() {
     try {
         const res = await fetch('/api/opd-desk/departments');
@@ -32,6 +43,23 @@ window.hmsInitOpdDesk = async function() {
 
         activeOpdDeptId = depts[0].department_id;
         activeOpdDeptCode = depts[0].code;
+
+        // Attach keyboard event listeners to search input
+        const searchInput = document.getElementById('opdDeskSearchInput');
+        if (searchInput && !searchInput.dataset.bound) {
+            searchInput.dataset.bound = 'true';
+            searchInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    window.hmsSearchApptForCheckin();
+                } else if (e.key === 'Escape') {
+                    searchInput.value = '';
+                    const container = document.getElementById('opdDeskSearchResults');
+                    if (container) container.innerHTML = '';
+                }
+            });
+        }
+
         window.hmsRefreshOpdQueue();
     } catch (err) {
         console.error('Failed to init OPD desk:', err);
@@ -75,8 +103,8 @@ window.hmsSearchApptForCheckin = async function() {
             <div style="background:#f8fafc; border:1px solid var(--border-color); border-radius:6px; padding:10px; margin-bottom:8px;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div>
-                        <strong>${escapeHtml(a.patient_name)}</strong> (${escapeHtml(a.gender)}, ${escapeHtml(a.blood_group)})<br>
-                        <span style="font-size:0.8rem; color:var(--text-muted);">Appt #${a.appointment_id} · Slot: ${escapeHtml(a.appt_time)} · Dr: ${escapeHtml(a.doctor_name)}</span>
+                        <strong>${_escape(a.patient_name)}</strong> (${_escape(a.gender)}, ${_escape(a.blood_group)})<br>
+                        <span style="font-size:0.8rem; color:var(--text-muted);">Appt #${a.appointment_id} · Slot: ${_escape(a.appt_time)} · Dr: ${_escape(a.doctor_name)}</span>
                     </div>
                     <div>
                         ${a.token_display ? `
@@ -88,7 +116,7 @@ window.hmsSearchApptForCheckin = async function() {
                                     <option value="Urgent">Urgent</option>
                                     <option value="Emergency">Emergency</option>
                                 </select>
-                                <button type="button" class="btn btn-primary btn-sm" onclick="window.hmsCheckinPatient(${a.appointment_id})">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="window.hmsCheckinPatient(${a.appointment_id}, this)">
                                     Issue Token
                                 </button>
                             </div>
@@ -98,13 +126,18 @@ window.hmsSearchApptForCheckin = async function() {
             </div>
         `).join('');
     } catch (err) {
-        container.innerHTML = `<p style="font-size:0.85rem; color:var(--danger);">Error searching: ${err.message}</p>`;
+        container.innerHTML = `<p style="font-size:0.85rem; color:var(--danger);">Error searching: ${_escape(err.message)}</p>`;
     }
 };
 
-window.hmsCheckinPatient = async function(apptId) {
+window.hmsCheckinPatient = async function(apptId, btnElement) {
     const prioEl = document.getElementById(`priority-${apptId}`);
     const priority = prioEl ? prioEl.value : 'Normal';
+
+    if (btnElement) {
+        btnElement.disabled = true;
+        btnElement.textContent = 'Issuing...';
+    }
 
     try {
         const res = await fetch('/api/opd-desk/check-in', {
@@ -115,6 +148,10 @@ window.hmsCheckinPatient = async function(apptId) {
         const data = await res.json();
         if (!res.ok) {
             alert(`Check-in failed: ${data.error || 'Server error'}`);
+            if (btnElement) {
+                btnElement.disabled = false;
+                btnElement.textContent = 'Issue Token';
+            }
             return;
         }
 
@@ -123,6 +160,10 @@ window.hmsCheckinPatient = async function(apptId) {
         window.hmsRefreshOpdQueue();
     } catch (err) {
         alert(`Failed to check in: ${err.message}`);
+        if (btnElement) {
+            btnElement.disabled = false;
+            btnElement.textContent = 'Issue Token';
+        }
     }
 };
 
@@ -149,8 +190,10 @@ window.hmsRefreshOpdQueue = async function() {
         if (completedCountEl) completedCountEl.textContent = completed.length;
 
         if (serving) {
-            document.getElementById('opdServingDoctor').textContent = serving.doctor_name || 'Dr. Assigned';
-            document.getElementById('opdServingRoom').textContent = serving.room_number || 'OPD Desk';
+            const docEl = document.getElementById('opdServingDoctor');
+            if (docEl) docEl.textContent = serving.doctor_name || 'Dr. Assigned';
+            const roomEl = document.getElementById('opdServingRoom');
+            if (roomEl) roomEl.textContent = serving.room_number || 'OPD Desk';
         }
 
         const tbody = document.getElementById('opdDeskQueueTableBody');
@@ -163,13 +206,13 @@ window.hmsRefreshOpdQueue = async function() {
 
         tbody.innerHTML = queue.map(q => `
             <tr>
-                <td><strong>${escapeHtml(q.token_display)}</strong></td>
-                <td>${escapeHtml(q.patient_name)}</td>
-                <td><span style="font-family:monospace; font-size:11px;">${escapeHtml(q.uhid || 'UHID-NA')}</span></td>
-                <td>${escapeHtml(q.doctor_name)}</td>
-                <td><span class="badge priority-${q.priority}">${escapeHtml(q.priority)}</span></td>
-                <td>${escapeHtml((q.check_in_time || '').substring(11, 16))}</td>
-                <td><span class="badge badge-outline">${escapeHtml(q.status)}</span></td>
+                <td><strong>${_escape(q.token_display)}</strong></td>
+                <td>${_escape(q.patient_name)}</td>
+                <td><span style="font-family:monospace; font-size:11px;">${_escape(q.uhid || 'UHID-NA')}</span></td>
+                <td>${_escape(q.doctor_name)}</td>
+                <td><span class="badge priority-${q.priority}">${_escape(q.priority)}</span></td>
+                <td>${_escape((q.check_in_time || '').substring(11, 16))}</td>
+                <td><span class="badge badge-outline">${_escape(q.status)}</span></td>
                 <td>
                     <div style="display:flex; gap:4px;">
                         ${q.status === 'Waiting' ? `
@@ -195,10 +238,15 @@ window.hmsRefreshOpdQueue = async function() {
     }
 };
 
-window.hmsCallNextPatient = async function() {
+window.hmsCallNextPatient = async function(btnElement) {
     if (!activeOpdDeptId) {
         alert('Please select a department first');
         return;
+    }
+
+    if (btnElement) {
+        btnElement.disabled = true;
+        btnElement.textContent = 'Calling...';
     }
 
     try {
@@ -217,6 +265,11 @@ window.hmsCallNextPatient = async function() {
         window.hmsRefreshOpdQueue();
     } catch (err) {
         alert(`Failed to call next patient: ${err.message}`);
+    } finally {
+        if (btnElement) {
+            btnElement.disabled = false;
+            btnElement.textContent = 'Call Next Patient';
+        }
     }
 };
 
