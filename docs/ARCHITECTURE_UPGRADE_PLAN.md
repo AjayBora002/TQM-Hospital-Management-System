@@ -172,3 +172,8 @@ src/
    - All 172 existing tests continue to pass.
    - Update `README.md`, `docs/USER_MANUAL.md`, and generate `docs/RBAC_MATRIX.md`.
 
+6. **Phase F — Department-Level OPD Desks & Drug Formulary Transition (Completed)**:
+   - **Pharmacy Scope Decision**: Retail pharmacy inventory, dispensing, and batch tracking decommissioned in favor of a hospital-wide, read-only Drug Formulary (`models/formulary.py`). e-Prescriptions generate printable outpatient slips for outside fulfillment while preserving automated allergy cross-referencing.
+   - **Department OPD Desks**: Created `OPD Desk Attendant` role scoped via `user_departments(user_id, department_id)`. Central reception registers UHID, schedules appointments, and collects consultation fees; patient arrives at department desk where attendant checks in patient and issues sequential token (`<DEPT>-NNN`).
+   - **Public Waiting Room Display**: Full-screen live display at `/display/<dept_code>` showing "Now Serving" token, consulting doctor, and upcoming 5 queue tokens with zero patient names (complete PII protection).
+   - **UI Shell Overhaul**: Full-width responsive app-shell grid, flat high-contrast navigation tabs, topbar truncation, and receptionist role card scoping.
