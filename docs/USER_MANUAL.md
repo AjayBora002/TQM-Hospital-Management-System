@@ -146,8 +146,7 @@ Whenever a patient is selected from a table, appointment queue, bed board, or se
 
 ### 5.1 Front Office
 - **Patient Registration & Duplicate Check**: Registers new patients with input masking (`+91-XXXXX-XXXXX`), mandatory blood group dropdown, and automated duplication check by phone number. Assigns standard institutional UHID (`UHID-YYYY-XXXX`).
-- **Appointments & Doctor Schedules**: Books appointments against standard 15-minute slot intervals, validating against double-booking.
-- **OPD Queue & Digital Tokens**: Generates OPD tokens for doctor consultations, tracks queue status (`Waiting`, `In Consultation`, `Completed`).
+- **Appointments & Doctor Schedules**: Books appointments against standard 15-minute slot intervals, validating against double-booking, collects consultation fees, and prints official OPD appointment slips.
 - **Visitor Passes**: Issues hospital visitor badges with relation to inpatient, contact phone, and room assignment. Tracks check-in and check-out times.
 
 ### 5.2 Clinical Care
@@ -212,6 +211,19 @@ Whenever a patient is selected from a table, appointment queue, bed board, or se
   - Released diagnostic lab reports.
   - Billing invoices and payment receipts.
 
+### 5.12 Department OPD Token Desk & Public Display Board
+- **Role Assignment & Department Scoping**: Attendants (`OPD Desk Attendant`) log in with departmental credentials (e.g., `desk_ent`, `desk_eye`, `desk_ortho`). Scoping tables (`user_departments`) ensure attendants only see and act on their assigned department queues; unauthorized cross-department access is strictly forbidden (HTTP 403) and logged to security audit trail.
+- **Patient Slip Search & Verification**: Attendants look up patients arriving at the department counter using their appointment slip UHID, contact phone number, or patient name.
+- **Triage Priority & Token Issuance**: Attendants select triage priority (`Normal`, `Urgent`, `Emergency`) and click **Issue Token** to generate a sequential departmental token (`<DEPT_CODE>-NNN`). Transaction locks prevent duplicate tokens for the same appointment.
+- **Queue Calling & Status Workflow**:
+  - Attendant clicks **Call Next Patient** to call the next waiting patient according to triage priority and check-in time.
+  - Manages status transitions: `Waiting` → `Called` → `In consultation` → `Completed`.
+  - Supports exception handling via `Skip`, `No-show`, and `Recall` controls.
+- **Real-Time Waiting Room Display (`/display/<dept_code>`)**:
+  - Full-screen responsive board accessible without authentication for wall monitors.
+  - Displays currently serving token, consulting doctor, and room/cabin number alongside the next 5 queue tokens.
+  - Full HIPAA / NABH PII compliance: strictly token numbers displayed, ensuring zero patient name leakage in public waiting areas.
+
 ---
 
 ## 6. Dedicated Clinical Print Views
@@ -237,7 +249,7 @@ The system includes standardized print templates that automatically strip away a
    - Emergency contact numbers and scheduled follow-up clinic date.
 4. **Tax Invoice & Bill**:
    - Invoice number, date, and hospital GSTIN.
-   - Itemized charge ledger categorized by department (Consultation, Pharmacy, Diagnostics, Bed charges).
+   - Itemized charge ledger categorized by department (Consultation, Diagnostics, Bed charges). Drug prescriptions are fulfilled via external pharmacy using standardized e-Prescription slips.
    - Subtotal, GST, advance deposits applied, and net balance due.
    - Cashier signature and payment QR code.
 
