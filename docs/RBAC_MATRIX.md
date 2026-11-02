@@ -17,7 +17,8 @@ The Hospital Management System implements a multi-tier, zero-trust security arch
 6. **Hard Clinical Restrictions**: Administrators have configuration and user management rights but are strictly barred from creating, editing, or deleting patient medical/clinical records (`create`, `edit`, `delete` on `clinical`).
 7. **Principle of Least Privilege**: 
    - Cashiers and Billing Officers cannot access clinical notes or medical histories.
-   - Receptionists cannot read or modify clinical consultations (SOAP notes).
+   - Receptionists cannot create doctor profiles or issue clinical consultation tokens; they handle front-office registration, appointment booking, fee collections, and slips.
+   - OPD Desk Attendants only access and control queues for their assigned departments (`user_departments`).
    - Lab Technicians and Radiologists can report and verify diagnostics but cannot modify doctor prescriptions.
    - Nurses can record vitals and execute administered clinical orders but cannot create new consultation encounters or physician diagnosis entries.
 
@@ -42,7 +43,7 @@ Legend:
 | 5 | **Ward Manager** | V | V | - | **V, C, E, A** | V | V | V, E | V | V | - | - |
 | 6 | **Receptionist** | **V, C, E** | - | - | V, C | - | V, C | V | - | - | - | - |
 | 7 | **Lab Technician** | - | V | **V, C, E, A** | - | - | - | - | - | V | - | - |
-| 8 | **OPD Desk Attendant** | V (Search) | - | - | - | - | - | - | - | - | - | - |
+| 8 | **OPD Desk Attendant** | V, C, E | - | - | - | - | - | - | - | - | - | - |
 *(Note: Pharmacy retail inventory & stock dispensing is out of scope; future phase. Replaced by a read-only Drug Formulary and department OPD token counters).*
 | 9 | **Cashier** | V | - | - | V | V | **V, C, E** | - | - | - | - | - |
 | 10 | **Patient** | V, C | - | - | - | - | V | - | - | - | - | **V, C** |
@@ -73,6 +74,10 @@ In addition to modular permissions, the following data-isolation rules are enfor
    - Nurses can only access bed boards, medication administration records (MAR), and clinical orders for patients admitted to their assigned clinical department or ward.
 4. **Cashier vs. Clinical Separation**:
    - Billing personnel can query line items, procedure codes, diagnostic billing amounts, and pharmacy pricing, but the API suppresses clinical SOAP notes, psychiatric evaluations, and sensitive diagnosis strings.
+5. **Department OPD Desk Scoping (`user_departments`)**:
+   - OPD Desk Attendants see and act exclusively on queues matching their assigned departments via `user_departments`. Cross-department queue queries or token actions return HTTP 403 and are audited as `[FORBIDDEN_ACCESS]`.
+6. **Doctor Department Scoping**:
+   - Doctors only see waiting queue patients checked in for their assigned department(s).
 
 ---
 
