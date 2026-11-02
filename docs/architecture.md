@@ -184,7 +184,8 @@ Each model file contains only SQL functions — no Tkinter imports.
 | `src/models/appointment.py` | `appointments` | `list_all()` with JOIN on `patients` + `doctors`, `add()`, `update()`, `delete()` |
 | `src/models/room.py` | `rooms` | `list_all()`, `choices_map(only_available)`, `add()`, `update()`, `delete()` |
 | `src/models/staff.py` | `staff` | `list_all()`, `add()`, `update()`, `delete()` |
-| `src/models/medicine.py` | `medicines` | `list_all()`, `low_stock()` — returns items where `stock_qty <= reorder_level`, `add()`, `update()`, `delete()` |
+| `src/models/formulary.py` | `formulary` | Read-only drug formulary: `list_all()`, `search(query)`, `get_by_id(item_id)`, allergy class tag checks |
+| `src/models/opd_desk.py` | `opd_queue`, `departments`, `user_departments` | Department queue, sequential token generation (`<DEPT>-NNN`), call next, doctor queue scoping |
 | `src/models/bill.py` | `bills` | `list_all()` with JOIN on `patients`, `add()` — auto-calculates `total = float(room) + float(consult) + float(medicine)`, `update_status()`, `delete()` |
 | `src/models/audit.py` | `audit_log`, `defect_log` | `list_audit(limit)`, `list_defects()`, `add_defect(category, desc, severity)`, `defect_counts_by_category()` → dict fed to Pareto chart |
 
@@ -207,25 +208,41 @@ Each view imports its model, relevant widgets, and validators — never raw SQL.
 
 ### Database Schema
 
-9 tables — all enforced through `db_manager.SCHEMA` (run once at startup via `init_db()`):
+Enforced through relational SQLite schema initialization and department scoping migrations:
 
 ```
-patients     — patient_id PK, full_name, gender CHECK, dob, blood_group CHECK,
-               phone, address, room_id FK→rooms, created_at, updated_at
-doctors      — doctor_id PK, full_name, department, phone, created_at
-appointments — appointment_id PK, patient_id FK→patients CASCADE,
-               doctor_id FK→doctors CASCADE, appt_date, appt_time,
-               status DEFAULT 'Scheduled', notes, created_at
-rooms        — room_id PK, room_number UNIQUE, room_type, status, rate_per_day
-staff        — staff_id PK, full_name, role, shift, phone, created_at
-medicines    — medicine_id PK, name, category, stock_qty, unit_price, reorder_level
-bills        — bill_id PK, patient_id FK→patients CASCADE, room_charges,
-               consultation_charges, medicine_charges, total_amount,
-               payment_method, payment_status, created_at
-audit_log    — log_id PK, table_name, record_id, action CHECK(INSERT/UPDATE/DELETE),
-               details, performed_by, timestamp
-defect_log   — defect_id PK, category, description, severity, status, logged_at
+patients         — patient_id PK, uhid UNIQUE, full_name, gender CHECK, dob, blood_group CHECK,
+                   phone, address, room_id FK→rooms, created_at, updated_at
+doctors          — doctor_id PK, full_name, department, phone, created_at
+departments      — department_id PK, code UNIQUE, name, location, is_active, created_at
+user_departments — user_id FK, department_id FK, PRIMARY KEY(user_id, department_id)
+user_wards       — user_id FK, ward_id FK, PRIMARY KEY(user_id, ward_id)
+appointments     — appointment_id PK, patient_id FK→patients CASCADE,
+                   doctor_id FK→doctors CASCADE, appt_date, appt_time,
+                   status DEFAULT 'Scheduled', notes, created_at
+opd_queue        — queue_id PK, department_id FK, patient_id FK, appointment_id FK UNIQUE,
+                   token_number, token_display, priority, status,
+                   check_in_time, call_time, consult_start_time, consult_end_time,
+                   doctor_id, room_no, created_at
+formulary        — item_id PK, drug_name, form, strength, category,
+                   allergy_class_tags, is_active, created_at
+rooms            — room_id PK, room_number UNIQUE, room_type, status, rate_per_day
+staff            — staff_id PK, full_name, role, shift, phone, created_at
+bills            — bill_id PK, patient_id FK→patients CASCADE, room_charges,
+                   consultation_charges, total_amount,
+                   payment_method, payment_status, created_at
+audit_log        — log_id PK, table_name, record_id, action CHECK(INSERT/UPDATE/DELETE),
+                   details, performed_by, timestamp
+defect_log       — defect_id PK, category, description, severity, status, logged_at
 ```
+
+### Department-Level OPD Desk Architecture & Scoping
+
+1. **Central Reception**: Registers patient (UHID), schedules consultation appointment, collects fee, and prints appointment slip.
+2. **Department OPD Desk**: Attendant scoped by `user_departments` table searches appointment slip, verifies triage priority (Normal / Urgent / Emergency), and issues sequential departmental token (`<DEPT>-NNN`).
+3. **Queue State Machine**: `WAITING` → `CALLED` → `IN_CONSULTATION` → `COMPLETED` (or `SKIPPED` / `NO_SHOW`).
+4. **Scoping & Poka-Yoke**: Desk attendants only access queues for their assigned departments; unauthorized access returns HTTP 403 and triggers an automated audit log entry.
+5. **Waiting Room Display**: Public board at `/display/<dept_code>` live-refreshes currently serving tokens, doctor, and room without exposing patient names or PII.
 
 ### SQC Scripts
 
