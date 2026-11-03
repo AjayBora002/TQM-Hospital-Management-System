@@ -35,7 +35,7 @@ class BillingTab(ttk.Frame):
         self.consult_var = tk.StringVar(value="0")
         ttk.Entry(form, textvariable=self.consult_var, width=26).grid(row=1, column=1, padx=5)
 
-        ttk.Label(form, text="Medicine Charges (Rs)").grid(row=1, column=2, sticky="w", padx=5)
+        ttk.Label(form, text="Other / Diagnostics (Rs)").grid(row=1, column=2, sticky="w", padx=5)
         self.med_var = tk.StringVar(value="0")
         ttk.Entry(form, textvariable=self.med_var, width=16).grid(row=1, column=3, padx=5)
 
@@ -60,7 +60,7 @@ class BillingTab(ttk.Frame):
     def _build_table(self):
         cols = ("id", "patient", "room", "consult", "med", "total", "method", "status")
         self.tree = ttk.Treeview(self, columns=cols, show="headings", height=13)
-        headers = ["ID", "Patient", "Room", "Consult", "Medicine", "Total", "Method", "Status"]
+        headers = ["ID", "Patient", "Room", "Consult", "Other/Diag", "Total", "Method", "Status"]
         widths = [40, 150, 70, 70, 80, 80, 80, 100]
         for c, h, w in zip(cols, headers, widths):
             self.tree.heading(c, text=h)
