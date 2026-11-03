@@ -69,7 +69,7 @@ python docs/build_fmea.py
 | Visitor Passes | `api/support_api.py` | Inpatient visitor logging, pass issuance, and badge check-in/out |
 | Triage & Vitals | `models/triage.py` | Standardized Emergency Severity Index (ESI Levels 1-5) & vital sign assessments |
 | EMR & Timeline | `api/encounters.py` | 360° Electronic Medical Record with SOAP consultation encounters |
-| e-Prescriptions | `models/medicine.py` | Prescriptions with Poka-Yoke drug allergy contraindication checks |
+| e-Prescriptions | `models/formulary.py`, `models/prescription.py` | Prescriptions with Poka-Yoke drug allergy contraindication checks & printable slips |
 | Clinical Orders | `api/clinical_orders.py` | STAT, Urgent, and Routine orders from doctors to nursing units |
 | Emergency / Trauma | `api/emergency_api.py` | Casualty trauma board auto-prioritizing Code Red, Yellow, Green cases |
 | ICU Vital Flowsheet | `api/emergency_api.py` | Hourly intensive care telemetry, arterial line, ventilator & GCS tracking |
@@ -234,7 +234,9 @@ HMS_Project/
 │   │   └── helpers.py             # API utilities & response helpers
 │   │
 │   ├── templates/                 # Jinja2 HTML templates for Web Application
-│   │   └── index.html             # Responsive Single-Page Application interface
+│   │   ├── index.html             # Responsive Single-Page Application interface
+│   │   ├── display.html           # Anonymous public waiting room display (/display/<dept>)
+│   │   └── partials/              # Modular Jinja2 domain cards & OPD desk partial
 │   │
 │   ├── static/                    # Responsive UI assets (Vanilla CSS & JS)
 │   │   ├── css/
@@ -249,6 +251,9 @@ HMS_Project/
 │   │   ├── patient.py
 │   │   ├── doctor.py
 │   │   ├── appointment.py
+│   │   ├── opd_desk.py            # Department queues, sequential tokens & call-next
+│   │   ├── formulary.py           # Read-only drug formulary & allergy-class tags
+│   │   ├── prescription.py        # e-Prescription orders & print slips
 │   │   ├── room.py
 │   │   ├── staff.py
 │   │   ├── medicine.py
