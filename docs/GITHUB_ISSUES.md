@@ -212,3 +212,11 @@ To align with real-world hospital operational flows and stringent patient privac
 - **Root Cause:** Prescription workflow tightly coupled to internal pharmacy inventory and batch warehouse management.
 - **TQM Resolution:** Decommissioned internal pharmacy stock subsystem in favor of a hospital-wide, read-only Drug Formulary (`formulary` table). Prescriptions generate printable standard slips for external fulfillment while maintaining automated drug-allergy contraindication checks.
 - **Commit:** `refactor(formulary): replace internal pharmacy stock with read-only drug formulary and update e-prescriptions`
+
+### Phase 2 Verification & Automated Test Traceability
+
+| Issue ID | Problem Addressed | Poka-Yoke & Architecture Guard | Automated Verification Test Case | Result |
+|:---:|---|---|---|:---:|
+| **#16** | Cross-department queue access & token collision | `user_departments` scoping + transaction lock on `(department_id, date, token_number)` | `tests/test_opd_desk.py::TestOpdDesk::test_unauthorized_department_access_403` & `test_sequential_token_numbering` | **PASS (100%)** |
+| **#17** | Patient PII exposure on public monitors | `/display/<dept_code>` response strips patient names, diagnoses, and contact numbers | `tests/test_opd_desk.py::TestOpdDesk::test_public_display_zero_pii` | **PASS (100%)** |
+| **#18** | Prescription blockage on inventory stock-out | Decoupled e-Prescriptions from stock table to read-only `formulary` + allergy check | `tests/test_prescriptions_formulary.py::TestPrescriptionsFormulary::test_prescription_without_stock` | **PASS (100%)** |
