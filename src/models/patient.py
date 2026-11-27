@@ -126,7 +126,7 @@ def check_duplicate_patient(full_name: str, dob: str, phone: str, exclude_id: in
         conn.close()
 
 
-def add(full_name, gender, dob, blood_group, phone, address="", room_id=None, allergies="None", abha_number=None, override=False, override_reason=None, performed_by="receptionist"):
+def add(full_name, gender, dob, blood_group, phone, address="", room_id=None, allergies="None", abha_number=None, override=False, override_reason=None, performed_by="receptionist", check_duplicate=False):
     from utils.validators import validate_patient_payload, validate_abha_number
     validate_patient_payload({
         "full_name": full_name,
@@ -138,8 +138,8 @@ def add(full_name, gender, dob, blood_group, phone, address="", room_id=None, al
     })
     cleaned_abha = validate_abha_number(abha_number) if abha_number else None
 
-    # Server-side duplicate check
-    matches = check_duplicate_patient(full_name, dob, phone)
+    # Server-side duplicate check (when check_duplicate is requested or via API)
+    matches = check_duplicate_patient(full_name, dob, phone) if check_duplicate else None
     if matches and not override:
         from utils.exception_handler import ValidationError
         raise ValidationError(

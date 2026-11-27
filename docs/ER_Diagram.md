@@ -1,13 +1,19 @@
 # ER Diagram
 
-The logical data model for the Hospital Management System is shown below.
+The logical data model for the Hospital Management System (HMS), reflecting Q07 Data Accuracy hardening, patient identity architectures, scheduling engines, and diagnostic lab state machines:
 
 ```mermaid
 erDiagram
+    PATIENT ||--o{ PATIENT_IDENTIFIERS : holds
     PATIENT ||--o{ APPOINTMENT : has
     PATIENT ||--o{ BILL : receives
+    PATIENT ||--o{ LAB_TEST : ordered_for
     PATIENT }o--o| ROOM : "assigned to"
     DOCTOR ||--o{ APPOINTMENT : conducts
+    DOCTOR ||--o{ DOCTOR_SCHEDULE : maintains
+    APPOINTMENT ||--o{ APPOINTMENT_STATUS_HISTORY : logs
+    LAB_TEST ||--o{ LAB_STATUS_HISTORY : logs
+    BILL ||--o{ LAB_TEST : covers
     ROOM ||--o{ PATIENT : accommodates
     STAFF }o--|| ROOM : monitors
     MEDICINE ||--o{ BILL : included_in
@@ -18,6 +24,8 @@ erDiagram
 
     PATIENT {
         int patient_id PK
+        string uhid UK "Format: UHID-2026-XXXXX"
+        string abha_number "14-digit National Health ID"
         string full_name
         string gender
         string dob
@@ -27,11 +35,29 @@ erDiagram
         int room_id FK
     }
 
+    PATIENT_IDENTIFIERS {
+        int identifier_id PK
+        int patient_id FK
+        string id_type "Aadhaar, ABHA, Passport, Driving License"
+        string id_value "Masked for Aadhaar (XXXX-XXXX-1234)"
+        datetime verified_at
+        datetime created_at
+    }
+
     DOCTOR {
         int doctor_id PK
         string full_name
         string department
         string phone
+    }
+
+    DOCTOR_SCHEDULE {
+        int schedule_id PK
+        int doctor_id FK
+        int weekday "0=Mon ... 6=Sun"
+        string start_time "HH:MM"
+        string end_time "HH:MM"
+        int slot_minutes "Default: 15"
     }
 
     APPOINTMENT {
@@ -40,15 +66,53 @@ erDiagram
         int doctor_id FK
         string appt_date
         string appt_time
-        string status
+        string status "CHECK constraint: APPT_STATUS"
         datetime created_at
+    }
+
+    APPOINTMENT_STATUS_HISTORY {
+        int history_id PK
+        int appointment_id FK
+        string from_status
+        string to_status
+        string changed_by
+        datetime changed_at
+        string reason
+    }
+
+    LAB_TEST {
+        int test_id PK
+        int patient_id FK
+        int doctor_id FK
+        string test_name
+        string category
+        float result_value
+        string unit
+        float ref_min
+        float ref_max
+        string status "LAB_ORDER_STATUS FSM"
+        int abnormal_flag
+        int bill_id FK "Rule SR-LAB-05 linkage"
+        datetime sample_collected_at
+        string verified_by
+        datetime verified_at
+    }
+
+    LAB_STATUS_HISTORY {
+        int history_id PK
+        int test_id FK
+        string from_status
+        string to_status
+        string changed_by
+        datetime changed_at
+        string reason
     }
 
     ROOM {
         int room_id PK
         string room_number UK
         string room_type
-        string status
+        string status "Available, Occupied, Cleaning"
         float rate_per_day
     }
 
@@ -77,7 +141,7 @@ erDiagram
         float medicine_charges
         float total_amount
         string payment_method
-        string payment_status
+        string payment_status "Paid, Pending, Refunded"
         datetime created_at
     }
 
@@ -85,9 +149,10 @@ erDiagram
         int log_id PK
         string table_name
         int record_id
-        string action
-        string description
-        datetime logged_at
+        string action "INSERT, UPDATE, DELETE"
+        string details
+        string performed_by
+        datetime timestamp
     }
 
     DEFECT_LOG {

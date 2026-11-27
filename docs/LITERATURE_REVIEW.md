@@ -192,3 +192,29 @@ $$\text{Voice of Patient} \longrightarrow \text{Poka-Yoke Intake} \longrightarro
 1. **Synthetic Patient Dataset:** In strict adherence to healthcare privacy ethics and the DPDP Act 2023, zero real-world Protected Health Information (PHI) is used. All clinical test cases utilize synthetic demographic and diagnostic records.
 2. **Interoperability Emulation:** ABDM national gateway exchange and FHIR message serialization are demonstrated conceptually through standardized data schemas and REST API endpoints rather than live national sandbox tokens.
 3. **Single-Facility Scope:** The current relational schema is optimized for a single community hospital or multispecialty clinic, with foreign keys enforcing relational integrity inside a unified SQLite database engine.
+
+---
+
+## 8. Bibliography, Statutory Authorities & Web References
+
+1. National Accreditation Board for Hospitals & Healthcare Providers (NABH) — Hospital Accreditation Standards (6th Edition):  
+   URL: https://www.nabh.co/ [Accessed: 27 November 2026]
+2. National Health Authority (NHA) — Ayushman Bharat Digital Mission (ABDM) Developer Sandbox & API Specifications:  
+   URL: https://sandbox.abdm.gov.in/ [Accessed: 27 November 2026]
+3. National Health Authority (NHA) — Ayushman Bharat Health Account (ABHA) Architecture & Verification Standards:  
+   URL: https://abha.abdm.gov.in/ [Accessed: 27 November 2026]
+4. HL7 International — Fast Healthcare Interoperability Resources (FHIR) Specification Release 5:  
+   URL: https://hl7.org/fhir/ [Accessed: 27 November 2026]
+5. World Health Organization (WHO) — Global Patient Safety Action Plan 2021–2030 (Eliminating Avoidable Harm in Healthcare):  
+   URL: https://www.who.int/initiatives/global-patient-safety-action-plan-2021-2030 [Accessed: 27 November 2026]
+6. Healthcare Information and Management Systems Society (HIMSS) — Electronic Medical Record Adoption Model (EMRAM):  
+   URL: https://www.himss.org/what-we-do-solutions/digital-health-transformation/maturity-models/electronic-medical-record-adoption-model-emram [Accessed: 27 November 2026]
+7. Ministry of Electronics and Information Technology (MeitY), Government of India — Digital Personal Data Protection Act 2023 (DPDP Act):  
+   URL: https://www.meity.gov.in/content/digital-personal-data-protection-act-2023 [Accessed: 27 November 2026]
+8. American Society for Quality (ASQ) — Failure Mode and Effects Analysis (FMEA) Quality Resources & Standards:  
+   URL: https://asq.org/quality-resources/fmea [Accessed: 27 November 2026]
+9. National Institute of Standards and Technology (NIST) — Role-Based Access Control (RBAC) Specification SP 800-162:  
+   URL: https://csrc.nist.gov/projects/role-based-access-control [Accessed: 27 November 2026]
+10. Institute for Healthcare Improvement (IHI) — Science of Improvement: Plan-Do-Study-Act (PDSA/PDCA) Cycles:  
+    URL: https://www.ihi.org/resources/tools/plan-do-study-act-pdsa-worksheet [Accessed: 27 November 2026]
+

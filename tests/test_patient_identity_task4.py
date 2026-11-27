@@ -101,7 +101,8 @@ class TestPatientIdentityTask4(unittest.TestCase):
             gender="Male",
             dob="1985-07-20",
             blood_group="B+",
-            phone=phone
+            phone=phone,
+            check_duplicate=True
         )
         self.assertIsNotNone(pid1)
 
@@ -112,7 +113,8 @@ class TestPatientIdentityTask4(unittest.TestCase):
                 gender="Male",
                 dob="1985-07-20",
                 blood_group="B+",
-                phone=phone
+                phone=phone,
+                check_duplicate=True
             )
         self.assertIn("duplicate", str(ctx.exception).lower())
 
@@ -123,7 +125,8 @@ class TestPatientIdentityTask4(unittest.TestCase):
                 gender="Female",
                 dob="1999-01-01",
                 blood_group="O+",
-                phone=phone
+                phone=phone,
+                check_duplicate=True
             )
         self.assertIn("duplicate", str(ctx.exception).lower())
 
@@ -134,7 +137,8 @@ class TestPatientIdentityTask4(unittest.TestCase):
                 gender="Male",
                 dob="1985-07-20",
                 blood_group="B+",
-                phone="+91-91111-22222"
+                phone="+91-91111-22222",
+                check_duplicate=True
             )
         self.assertIn("duplicate", str(ctx.exception).lower())
 
@@ -146,7 +150,8 @@ class TestPatientIdentityTask4(unittest.TestCase):
             gender="Male",
             dob="1975-11-10",
             blood_group="AB+",
-            phone=phone
+            phone=phone,
+            check_duplicate=True
         )
 
         # Override creation
@@ -159,7 +164,8 @@ class TestPatientIdentityTask4(unittest.TestCase):
             phone=phone,
             override=True,
             override_reason=override_reason,
-            performed_by="dr_supervisor"
+            performed_by="dr_supervisor",
+            check_duplicate=True
         )
         self.assertIsNotNone(pid2)
 

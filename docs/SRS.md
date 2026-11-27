@@ -64,6 +64,13 @@ These may be considered separately only if required later.
 | FR-28 | The system shall provide an unauthenticated, zero-PII public waiting room display board at /display/<dept_code> broadcasting serving and upcoming tokens. |
 | FR-25 | The system shall provide an NABH & ISO 9001 compliance audit checklist with automated departmental percentage scoring. |
 | FR-26 | The system shall enforce Role-Based Access Control (Admin, Doctor, Receptionist) with secure password hashing and 1-click evaluation logins. |
+| FR-29 | The system shall protect all state-changing REST API routes (POST, PUT, DELETE, PATCH) with session-based CSRF tokens transmitted via X-CSRF-Token headers. |
+| FR-30 | The system shall secure user authentication passwords using Werkzeug salted hashing (scrypt/pbkdf2), transparently upgrading legacy unsalted SHA-256 hashes upon next successful login. |
+| FR-31 | The system shall enforce a partial unique constraint on active appointment slots (doctor_id, appt_date, appt_time) within atomic BEGIN IMMEDIATE transactions, map race-condition clashes to HTTP 409 Conflict, track appointment transitions in appointment_status_history, and derive available slots from doctor_schedule. |
+| FR-32 | The system shall enforce the clinical lab state machine (Ordered -> Billing Pending -> Paid -> Sample Pending -> Collected -> Processing -> Verified -> Released -> Completed), block sample collection/processing while the linked bill is unpaid (Rule SR-LAB-05), prohibit result release prior to pathologist verification, and log state history in lab_status_history. |
+| FR-33 | The system shall manage permanent institutional UHIDs, validate 14-digit national ABHA identifiers, store patient identifiers in patient_identifiers with masked Aadhaar numbers, and intercept duplicate registrations using server-side fuzzy matching (normalized name + DOB, or phone), returning HTTP 409 Conflict unless authorized by explicit supervisor override. |
+| FR-34 | The system shall calculate real-time OPD waiting times, doctor cycle times, lab turnaround times (TAT), and appointment no-show rates strictly from stored transactional timestamps, showing counts, averages, medians, and breach percentages against configurable thresholds. |
+| FR-35 | The system shall provide an automated database backup and restore utility validating snapshot integrity via PRAGMA integrity_check before atomic restoration, supplemented by a comprehensive downtime standard operating procedure. |
 
 ## 4. Non-Functional Requirements
 

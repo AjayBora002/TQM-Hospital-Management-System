@@ -14,3 +14,9 @@ date,module,error_category,count,remarks
 2026-10-08,Staff,Data Entry,1,Staff shift entered as free text ('morning'); fixed by read-only Combobox binding
 2026-10-09,Appointments,Validation,2,Doctor double-booking not prevented; slot conflict checker implemented in appointment model
 2026-10-10,Patient Registration,Validation,1,Allergy field accepted free text; now restricted to predefined ALLERGIES list in config
+2026-11-20,Security,Security & Auth,3,Unsalted SHA-256 hashes and missing CSRF token protection on web API routes; upgraded to Werkzeug salted hashes and CSRF middleware
+2026-11-21,Appointments,Concurrency & Data Integrity,4,Doctor schedule double-booking possible in race condition; resolved with partial UNIQUE index and BEGIN IMMEDIATE
+2026-11-22,Lab Workflow,Business Logic & Compliance,3,Lab samples collected and processed prior to bill payment; enforced strict state machine and SR-LAB-05 poka-yoke
+2026-11-23,Lab Workflow,Clinical Safety,2,Lab test results released without pathologist verification; blocked release until verified_at and verified_by recorded
+2026-11-24,Patient Identity,Data Entry & Duplicate,3,Duplicate patients created without cross-check; implemented server-side fuzzy match (name+DOB/phone) with HTTP 409 and masked entries
+2026-11-25,Operational Reporting,Data Visibility & SLA,2,Absence of automated timestamp KPI tracking for OPD waiting times and Lab TAT; built timestamp-derived KPI engine

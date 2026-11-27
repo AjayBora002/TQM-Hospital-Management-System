@@ -42,7 +42,7 @@ python run.py
 python run.py --web
 # Opens http://127.0.0.1:5000 in your browser
 
-# 4. Run automated test suite (172 automated unit tests across 31 test suites + multi-role Playwright browser verification)
+# 4. Run automated test suite (199 automated unit tests across 36 test suites + multi-role Playwright browser verification)
 python -m unittest discover tests -p "test_[!p]*.py"
 
 # 5. Regenerate SQC Pareto & Fishbone charts
@@ -328,7 +328,13 @@ HMS_Project/
 │   ├── fishbone_diagram.py        # Ishikawa root-cause diagram generator
 │   └── fishbone_diagram.png       # Generated Fishbone diagram
 │
-└── tests/                         # 176 automated unit & integration tests across 30 test suites
+└── tests/                         # 199 automated unit & integration tests across 36 test suites
+    ├── test_security_task1.py     # Werkzeug salted password hashing, legacy upgrade, CSRF protection
+    ├── test_appointments_task2.py # Slot uniqueness, concurrency locks, doctor schedules, transitions
+    ├── test_lab_workflow_task3.py # LAB_ORDER_STATUS FSM, SR-LAB-05 billing lock, verification release lock
+    ├── test_patient_identity_task4.py # UHID uniqueness, ABHA 14-digit validation, duplicate 409 check, masking
+    ├── test_kpis_task5.py         # Timestamp-derived OPD wait time, cycle time, lab TAT, no-show rate
+    ├── test_backup_restore_task7.py # PRAGMA integrity_check validation and disaster recovery database restore
     ├── test_institutional_uhid.py # Institutional UHID generation and padding tests
     ├── test_extended_process_states.py # Extended appointment and room state machine tests
     ├── test_db.py                 # Data access layer & CRUD tests

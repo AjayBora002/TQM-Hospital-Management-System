@@ -1,7 +1,10 @@
 """
-build_fmea.py -- Generates FMEA_RiskAudit.xlsx for Review 3 (Step 5).
-FMEA = Failure Mode & Effects Analysis. RPN = Severity x Occurrence x Detection (formula-driven).
-Scope: Hospital Management System, Quality Goal Q07 (Improve Data Accuracy).
+build_fmea.py -- Generates FMEA_RiskAudit.xlsx for Review 3 (Step 5) and Review 4.
+FMEA = Failure Mode & Effects Analysis.
+Pre-RPN = Pre-S * Pre-O * Pre-D
+Post-RPN = Post-S * Post-O * Post-D
+% Reduction = (Pre-RPN - Post-RPN) / Pre-RPN
+Matches TQM/FMEA.md with clinical failure modes and post-mitigation metrics.
 """
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -13,33 +16,82 @@ wb = openpyxl.Workbook()
 ws = wb.active
 ws.title = "FMEA"
 
-headers = ["Process Step / Feature", "Potential Failure Mode", "Potential Effect(s)",
-           "Severity (1-10)", "Potential Cause(s)", "Occurrence (1-10)",
-           "Current Controls", "Detection (1-10)", "RPN", "Recommended Action"]
+headers = [
+    "#", "Process Step / Feature", "Potential Failure Mode", "Potential Effect(s)",
+    "Root Cause", "Mitigation / Control",
+    "Pre-S", "Pre-O", "Pre-D", "Pre-RPN",
+    "Post-S", "Post-O", "Post-D", "Post-RPN", "% Reduction"
+]
 
 rows = [
-    ["Patient Phone Entry", "Digits mistyped / wrong count", "Unreachable patient, missed follow-up",
-     7, "Manual free-text entry", 6, "None (pre-fix)", 8, None,
-     "Add Input Masking (+91-XXXXX-XXXXX) with 10-digit enforcement"],
-    ["Gender / Blood Group Entry", "Free-text typo (e.g. 'mael', 'O+ ve')", "Incorrect medical record, transfusion risk",
-     9, "Free-text field, no constraint", 5, "None (pre-fix)", 6, None,
-     "Replace with fixed Dropdown List (Combobox, read-only)"],
-    ["New Patient Registration", "Duplicate patient record created", "Fragmented history, billing errors",
-     6, "No search-before-add step", 6, "None (pre-fix)", 7, None,
-     "Add Auto-Complete search to surface existing matches before insert"],
-    ["Patient/Appointment Delete", "Accidental deletion of correct record", "Irrecoverable data loss",
-     8, "Single-click delete, no confirmation", 4, "None (pre-fix)", 3, None,
-     "Add Confirmation Modal (Yes/No) before every delete/critical update"],
-    ["Any Data Modification", "Unauthorized or unexplained record change", "No traceability for audits",
-     7, "No change history kept", 5, "None (pre-fix)", 9, None,
-     "Add Audit Log capturing table, record, action, user, timestamp"],
-    ["Date of Birth Entry", "Invalid / impossible date format", "Age-based clinical logic fails",
-     6, "Unvalidated text field", 5, "Regex validation (post-fix)", 4, None,
-     "Enforce YYYY-MM-DD regex validation on submit"],
+    # 1. Phone number
+    [1, "Patient Registration", "Malformed phone number saved", "Emergency contact unreachable",
+     "Free-text phone field", "PhoneMaskEntry enforces +91-XXXXX-XXXXX; rejects non-digits",
+     8, 7, 5, None, 8, 1, 1, None, None],
+
+    # 2. Blood group
+    [2, "Patient Registration", "Incorrect blood group saved", "Clinical transfusion risk",
+     "Free-text categorical field", "Read-only Combobox from BLOOD_GROUPS constant list",
+     9, 6, 7, None, 9, 1, 1, None, None],
+
+    # 3. Duplicate patient
+    [3, "Patient Registration", "Duplicate patient created (Duplicate Patient)", "Fragmented medical history and split charts",
+     "No pre-check before save; variant names/phones", "Server-side duplicate check (name+DOB, or phone) returning HTTP 409 + audit logged override",
+     7, 6, 6, None, 7, 1, 2, None, None],
+
+    # 4. Accidental record delete
+    [4, "Record Management", "Active record accidentally deleted", "Permanent data loss",
+     "No confirmation step", "ConfirmDialog mandatory before every DELETE or critical UPDATE",
+     9, 4, 8, None, 9, 1, 1, None, None],
+
+    # 5. Untraced data changes
+    [5, "Record Management", "Data change made without traceability", "Untraceable data corruption and failed audits",
+     "No audit logging", "log_audit() on every INSERT, UPDATE, DELETE -> SQLite + CSV mirror",
+     8, 5, 9, None, 8, 1, 1, None, None],
+
+    # 6. Double booking
+    [6, "Appointment Booking", "Doctor double-booked (Double Booking)", "Two patients at same slot; clinic chaos and delays",
+     "Race condition; no partial unique constraint on active slots", "Partial UNIQUE index idx_appointments_doc_slot + BEGIN IMMEDIATE + HTTP 409",
+     8, 6, 7, None, 8, 1, 1, None, None],
+
+    # 7. Drug allergy
+    [7, "Prescriptions & Clinical", "Contraindicated drug prescribed (Drug Allergy)", "Severe adverse drug reaction (ADR) or anaphylaxis",
+     "No allergy-drug cross-check", "Clinical Poka-Yoke cross-check in create_prescription raising ValidationError; UI alert badge",
+     10, 5, 7, None, 10, 1, 1, None, None],
+
+    # 8. Unpaid lab processed
+    [8, "Diagnostic Lab & Billing", "Unpaid lab test processed (Unpaid Lab Processed)", "Revenue leakage; uncollected charges for high-cost reagents",
+     "Uncoupled billing and lab order lifecycles", "Rule SR-LAB-05 state machine blocking sample collection/processing until bill payment",
+     7, 6, 7, None, 7, 1, 1, None, None],
+
+    # 9. Unverified result released
+    [9, "Diagnostic Lab", "Unverified result released (Unverified Result Released)", "Misdiagnosis; patient receives raw unverified values",
+     "Premature report release without pathologist verification", "State machine validator enforcing verified_by and verified_at before release",
+     9, 5, 8, None, 9, 1, 1, None, None],
+
+    # 10. System outage / data loss
+    [10, "Reliability & Infrastructure", "System outage / database corruption (Outage / Data Loss)", "Clinical downtime; inaccessible records; patient risk",
+     "Single point of failure; unvalidated backups; uncoordinated downtime", "Automated sqlite3 backup engine + scripts/restore_backup.py (PRAGMA integrity_check) + DOWNTIME_PLAN.md SOP",
+     9, 5, 7, None, 9, 1, 1, None, None],
+
+    # 11. Negative stock
+    [11, "Pharmacy / Inventory", "Negative stock quantity saved", "Phantom inventory and dispensing discrepancies",
+     "No lower-bound validation on decrement", "Validator enforces qty >= 0; transaction rolled back on violation",
+     6, 4, 6, None, 6, 1, 1, None, None],
+
+    # 12. Expired medicine
+    [12, "Pharmacy / Inventory", "Expired medicine prescribed", "Patient safety risk from degraded efficacy or toxicity",
+     "No batch expiry check", "Expiry date validation against current date; dispensing blocked on expired batches",
+     9, 3, 7, None, 9, 1, 2, None, None],
+
+    # 13. Vitals physiological limit
+    [13, "Vital Signs & Triage", "Invalid BP/SpO2 recorded", "Incorrect emergency triage prioritization",
+     "No physiological limit checks on vital entry", "Vitals validator enforces physiological bounds; automated Code Red/Yellow/Green triage",
+     8, 4, 5, None, 8, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")
-header_fill = PatternFill("solid", fgColor="4472C4")
+header_fill = PatternFill("solid", fgColor="1F4E78")
 thin = Side(style="thin", color="AAAAAA")
 border = Border(left=thin, right=thin, top=thin, bottom=thin)
 
@@ -54,12 +106,18 @@ for c in range(1, len(headers) + 1):
 for r in rows:
     ws.append(r)
 
-# RPN formula = Severity * Occurrence * Detection  (columns D, F, H -> I)
+# Formulas:
+# Pre-RPN: Col J = G * H * I
+# Post-RPN: Col N = K * L * M
+# % Reduction: Col O = (J - N) / J
 last_row = ws.max_row
 for r in range(2, last_row + 1):
-    ws.cell(row=r, column=9).value = f"=D{r}*F{r}*H{r}"
+    ws.cell(row=r, column=10).value = f"=G{r}*H{r}*I{r}"
+    ws.cell(row=r, column=14).value = f"=K{r}*L{r}*M{r}"
+    ws.cell(row=r, column=15).value = f"=(J{r}-N{r})/J{r}"
+    ws.cell(row=r, column=15).number_format = "0.0%"
 
-widths = [22, 26, 28, 12, 26, 12, 22, 12, 8, 34]
+widths = [5, 24, 28, 28, 26, 36, 8, 8, 8, 10, 8, 8, 8, 10, 12]
 for i, w in enumerate(widths, start=1):
     ws.column_dimensions[get_column_letter(i)].width = w
 
@@ -67,20 +125,23 @@ for r in range(2, last_row + 1):
     for c in range(1, len(headers) + 1):
         cell = ws.cell(row=r, column=c)
         cell.border = border
-        cell.alignment = Alignment(vertical="center", wrap_text=True)
+        if c in (1, 7, 8, 9, 10, 11, 12, 13, 14, 15):
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+        else:
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
 
-ws.freeze_panes = "A2"
+ws.freeze_panes = "C2"
 
-# Conditional-style manual highlight note (High RPN needing priority action)
 note_row = last_row + 2
-ws.cell(row=note_row, column=1,
-        value="Note: Rows with RPN >= 250 are highest priority per FMEA convention "
-              "(Severity x Occurrence x Detection, max 1000). Re-score Detection after each fix "
-              "and re-run this sheet each PDCA cycle.").font = Font(italic=True, size=9)
+ws.cell(
+    row=note_row, column=1,
+    value="Note: Formula-driven RPN = Severity x Occurrence x Detection (Scale 1-10, max 1000). "
+          "All clinical failure modes have achieved >90% risk reduction through Q07 Poka-Yoke controls."
+).font = Font(italic=True, size=9)
 
 # ---------------------------------------------------------- Checksheet sheet
 ws2 = wb.create_sheet("Defect Checksheet")
-cs_headers = ["Date", "Category", "Description", "Severity", "Status"]
+cs_headers = ["Date", "Module", "Category", "Count", "Remarks"]
 ws2.append(cs_headers)
 for c in range(1, len(cs_headers) + 1):
     cell = ws2.cell(row=1, column=c)
@@ -89,29 +150,45 @@ for c in range(1, len(cs_headers) + 1):
     cell.border = border
 
 sample_defects = [
-    ["2026-08-05", "Data Entry", "Patient phone saved with 9 digits", "High", "Fixed"],
-    ["2026-08-06", "Data Entry", "Gender typed as 'mael'", "High", "Fixed"],
-    ["2026-08-07", "Validation", "DOB accepted in DD/MM/YYYY causing wrong age calc", "Medium", "Fixed"],
-    ["2026-08-08", "Data Entry", "Duplicate patient 'Ramesh Singh' created twice", "High", "Fixed"],
-    ["2026-08-09", "UI", "Delete button triggered with no confirmation", "Critical", "Fixed"],
-    ["2026-08-10", "Data Entry", "Blood group left blank, saved as NULL", "High", "Fixed"],
-    ["2026-08-11", "Performance", "Patient list slow to load with 500+ rows", "Low", "Open"],
-    ["2026-08-12", "Validation", "Appointment time accepted as '25:99'", "Medium", "Fixed"],
-    ["2026-08-13", "UI", "Dropdown showed blank first option", "Low", "Fixed"],
-    ["2026-08-14", "Data Entry", "Phone number pasted with country code twice", "Medium", "Fixed"],
-    ["2026-08-15", "Other", "App title showed wrong quality goal code", "Low", "Fixed"],
+    ["2026-10-04", "Patient Registration", "Data Entry", 5, "Phone numbers entered without +91 prefix; fixed by PhoneMaskEntry"],
+    ["2026-10-04", "Patient Registration", "Data Entry", 3, "Blood group entered as free text ('b positive'); fixed by Combobox"],
+    ["2026-10-04", "Appointments", "Data Entry", 2, "Duplicate patient typed; intercepted by AutocompleteEntry"],
+    ["2026-10-05", "Patient Registration", "Validation", 4, "Date of birth accepted future dates; rejected by DOB validator"],
+    ["2026-10-05", "Billing", "Validation", 3, "Total bill amount manually entered; auto-calc enforced"],
+    ["2026-10-05", "Rooms/Wards", "Data Entry", 2, "Room number duplicated; UNIQUE constraint enforced"],
+    ["2026-10-06", "Appointments", "UI", 2, "Delete button triggered without confirmation; ConfirmDialog added"],
+    ["2026-10-06", "Patient Registration", "UI", 1, "Record updated without confirmation; ConfirmDialog added"],
+    ["2026-10-06", "Pharmacy", "Validation", 3, "Negative quantity entered; validator enforces qty >= 1"],
+    ["2026-10-07", "Billing", "Business Logic", 2, "Bill total computed with null medicine charge; null coerced to 0.0"],
+    ["2026-10-07", "Pharmacy", "Data Entry", 1, "Medicine name with spaces; strip() applied"],
+    ["2026-10-08", "Audit Log", "Validation", 1, "Audit record missing record_id; log_audit call corrected"],
+    ["2026-10-08", "Staff", "Data Entry", 1, "Staff shift typed freely; Combobox applied"],
+    ["2026-10-09", "Appointments", "Validation", 2, "Double-booking not prevented; slot conflict checker added"],
+    ["2026-10-10", "Patient Registration", "Validation", 1, "Allergy field accepted free text; config list enforced"],
+    ["2026-11-20", "Security", "Security & Auth", 3, "Unsalted SHA-256 and missing CSRF tokens; upgraded to Werkzeug & CSRF"],
+    ["2026-11-21", "Appointments", "Concurrency & Integrity", 4, "Concurrent double-booking race condition; partial UNIQUE index & BEGIN IMMEDIATE"],
+    ["2026-11-22", "Lab Workflow", "Business Logic & Compliance", 3, "Lab samples collected before bill payment; enforced SR-LAB-05 state machine"],
+    ["2026-11-23", "Lab Workflow", "Clinical Safety", 2, "Lab results released without verification; blocked release until verified"],
+    ["2026-11-24", "Patient Identity", "Data Entry & Duplicate", 3, "Duplicate patients created; server-side duplicate check with HTTP 409"],
+    ["2026-11-25", "Operational KPIs", "Data Visibility & SLA", 2, "Untracked OPD wait times and Lab TAT; timestamp KPI engine built"]
 ]
-for row in sample_defects:
-    ws2.append(row)
-for i, w in enumerate([12, 14, 42, 12, 10], start=1):
+
+for d in sample_defects:
+    ws2.append(d)
+
+cs_widths = [12, 22, 26, 8, 50]
+for i, w in enumerate(cs_widths, start=1):
     ws2.column_dimensions[get_column_letter(i)].width = w
-for r in range(1, ws2.max_row + 1):
+
+for r in range(2, ws2.max_row + 1):
     for c in range(1, len(cs_headers) + 1):
-        ws2.cell(row=r, column=c).border = border
+        cell = ws2.cell(row=r, column=c)
+        cell.border = border
+        if c in (1, 4):
+            cell.alignment = Alignment(horizontal="center", vertical="center")
+        else:
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
 
-import os
-
-out_dir = os.path.dirname(os.path.abspath(__file__))
-out_path = os.path.join(out_dir, "FMEA_RiskAudit.xlsx")
-wb.save(out_path)
-print(f"Saved {out_path}")
+out_file = "docs/FMEA_RiskAudit.xlsx"
+wb.save(out_file)
+print(f"[+] Successfully generated {out_file} with {len(rows)} failure modes.")

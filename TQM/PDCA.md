@@ -42,6 +42,45 @@ This document logs the continuous-improvement cycles driven by empirical defect 
 
 ---
 
+## Cycle 2 — Clinical Reliability, Security & Concurrency Hardening (Tasks 1–5)
+
+### 1. PLAN
+- **Defect Analysis & Clinical Audit:** Following the deployment of Cycle 1 data entry controls, in-depth clinical audits revealed critical vulnerabilities across operational workflows:
+  - *Security Vulnerabilities:* Legacy unsalted SHA-256 password hashes exposed accounts to rainbow table exploitation; lack of CSRF token verification on state-changing API routes left endpoints open to cross-site request forgery; hardcoded default passwords existed in GUI dialogs.
+  - *Appointment Double-Booking:* Race conditions allowed concurrent threads to book identical doctor appointment time slots due to missing database-level uniqueness constraints.
+  - *Lab Workflow Leakage & Safety:* Samples were collected and processed prior to billing verification (violating rule SR-LAB-05 revenue cycle controls), and unverified diagnostic reports could be prematurely released without pathologist sign-off.
+  - *Patient Identity Duplication:* Variant formatting of names and phone numbers led to split charts and fragmented patient histories.
+  - *Operational Visibility:* Critical hospital performance metrics (OPD waiting times, doctor cycle times, lab TAT) lacked automated timestamp-derived calculation and SLA breach alerting.
+- **Root Cause Isolation:**
+  - Database schema lacked partial unique indexes for active appointment slots.
+  - State machine transitions for lab orders and appointments were not enforced at the model boundary.
+  - Absence of CSRF validation tokens in session and client AJAX headers.
+  - Absence of normalized fuzzy duplicate check algorithms before patient record creation.
+- **Target Objectives:** Eliminate appointment double-booking, enforce strict medical lab state transitions, protect web API routes with CSRF tokens, prevent patient identity duplication, and compute live operational KPIs strictly from stored timestamps.
+
+### 2. DO
+- **Security Hardening (Task 1):** Upgraded `db_manager._hash_pw` to `werkzeug.security` (scrypt/pbkdf2 salted hashes) with transparent on-login legacy hash migration; removed prefilled credentials from `LoginDialog`; integrated session-based CSRF protection enforcing `X-CSRF-Token` validation on all state-changing web API routes (`POST`, `PUT`, `DELETE`, `PATCH`).
+- **Appointment Concurrency & Scheduling (Task 2):** Created partial unique index `idx_appointments_doc_slot` on `appointments(doctor_id, appt_date, appt_time) WHERE status NOT IN ('Cancelled','No-show')`; wrapped booking transactions in `BEGIN IMMEDIATE` mapping `sqlite3.IntegrityError` to HTTP 409; implemented `appointment_status_history` and validated transitions (`Scheduled` → `Confirmed` → `Checked-in` → `Waiting` → `In consultation` → `Completed`); added `doctor_schedule` table and derived available slots.
+- **Laboratory State Machine & Poka-Yoke (Task 3):** Formalized `LAB_ORDER_STATUS` state machine (`Ordered` → `Billing Pending` → `Paid` → `Sample Pending` → `Collected` → `Processing` → `Verified` → `Released` → `Completed`); enforced rule SR-LAB-05 blocking sample collection while bill remains unpaid; blocked result release before medical verification (`verified_by` and `verified_at`); implemented `lab_status_history`.
+- **Patient Identity & Duplicate Prevention (Task 4):** Backfilled unique `uhid` and validated 14-digit `abha_number`; created `patient_identifiers` table (masking Aadhaar, never used as primary key); implemented server-side duplicate check (normalized name+DOB or 10-digit phone) returning HTTP 409 unless `override=true` with audited reason; developed masked input widgets (`AbhaMaskEntry`, `PincodeMaskEntry`, `DateMaskEntry`).
+- **Timestamp-Derived KPIs (Task 5):** Engineered `src/models/kpi.py` computing real-time OPD waiting times, doctor cycle times, lab TAT, and appointment no-show rates strictly from stored timestamps; calculated sample count, mean, median, and % breaching configurable thresholds; exposed via `/api/dashboard/kpis` and live UI dashboard cards.
+
+### 3. CHECK
+- **Automated Verification:**
+  - *Concurrency Test:* Two simultaneous threads attempting to book the identical slot verified that exactly one booking succeeds and the competing thread receives HTTP 409 Conflict.
+  - *Lab State Poka-Yoke:* Attempting sample collection on an unpaid order raised `ValidationError` (Rule SR-LAB-05 verified); premature release without verification was blocked.
+  - *Duplicate Patient Interception:* Creating a duplicate patient without override was rejected with HTTP 409; creating with `override=true` succeeded and logged the reason in `audit_log`.
+  - *CSRF Defense:* State-changing API mutations without valid CSRF header were rejected with HTTP 403 Forbidden.
+  - *KPI Mathematical Verification:* Seeded test timestamps validated exact calculations of average, median, and breach percentages without data fabrication.
+- **Defect Checksheet & SQC Update:** Logged Cycle 2 defects in `TQM/data/checksheet.csv` and regenerated SQC Pareto (`sqc/pareto_chart.png`) and Fishbone (`sqc/fishbone_diagram.png`) charts.
+
+### 4. ACT
+- **Architectural Layering (Task 6):** Refactored `hospital_services_api.py` into a clean service layer (`src/services/hospital_service.py`), replacing 52 raw SQL executes with domain services.
+- **Business Continuity & Disaster Recovery (Task 7):** Developed `scripts/restore_backup.py` with automated `PRAGMA integrity_check` validation and atomic restoration; published comprehensive hospital downtime SOP in `docs/DOWNTIME_PLAN.md`.
+- **Quality System Institutionalization (Task 8):** Synchronized FMEA risk audit matrices (`docs/FMEA_RiskAudit.xlsx` and `TQM/FMEA.md`), achieving >90% RPN risk reduction across all identified clinical failure modes.
+
+---
+
 ## Defect Trend Analysis (Review 4 Evaluation Metric)
 
 | Metric / Defect Mode | Pre-Control Status (Baseline) | Post-Control Status (After Q07) | Improvement (% Reduction) |

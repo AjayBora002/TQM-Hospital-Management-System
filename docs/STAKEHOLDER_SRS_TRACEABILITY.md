@@ -101,6 +101,16 @@ graph LR
 | **SR-SEC-001** | The system shall enforce Role-Based Access Control (Admin, Doctor, Receptionist) with secure password hashing (SHA-256). | P0 | Automated Test |
 | **SR-SEC-002** | The system shall maintain an immutable, dual-tier audit log capturing every INSERT, UPDATE, and DELETE across SQLite and CSV trails. | P0 | Automated Test |
 | **SR-SEC-003** | The system shall require explicit, two-step confirmation modals before executing any database UPDATE or DELETE mutation. | P0 | GUI / DOM Test |
+| **SR-SEC-004** | The system shall enforce CSRF protection on state-changing API endpoints validating session tokens via X-CSRF-Token. | P0 | Automated Test |
+| **SR-SEC-005** | The system shall salt password hashes with Werkzeug scrypt/pbkdf2 and transparently upgrade legacy hashes on successful login. | P0 | Automated Test |
+| **SR-APT-003** | The system shall enforce partial unique index on active appointment slots and atomic BEGIN IMMEDIATE concurrency locking. | P0 | Automated Test |
+| **SR-APT-004** | The system shall derive available slots from doctor_schedule and record appointment transitions in appointment_status_history. | P1 | Automated Test |
+| **SR-LAB-003** | The system shall enforce LAB_ORDER_STATUS state machine and block sample collection while linked bill is unpaid (SR-LAB-05). | P0 | Automated Test |
+| **SR-LAB-004** | The system shall block diagnostic test report release until verified_by and verified_at are recorded. | P0 | Automated Test |
+| **SR-PAT-005** | The system shall enforce unique UHID format, validate 14-digit ABHA numbers, and record masked patient identifiers. | P0 | Automated Test |
+| **SR-PAT-006** | The system shall intercept duplicate patient registrations with HTTP 409 unless authorized by audited override. | P0 | Automated Test |
+| **SR-KPI-001** | The system shall compute real-time OPD waiting times, cycle times, lab TAT, and no-show rates strictly from stored timestamps. | P1 | Automated Test |
+| **SR-DRP-001** | The system shall validate database backup integrity via PRAGMA integrity_check and support atomic disaster recovery restore. | P0 | Automated Test |
 
 ---
 
@@ -114,8 +124,12 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-PAT-002** | Receptionist, IT Admin | Phone Keystroke Validation | `patients.phone` (TEXT NOT NULL) | `src/widgets/phone_mask_entry.py`, `app.js` | `tests/test_validators.py::test_phone` | **PASS** |
 | **SR-PAT-003** | Doctor, Nurse | Dropdown Categorical Locking | `patients.gender`, `patients.blood_group` | `ttk.Combobox(state="readonly")`, HTML `<select>` | `tests/test_patient_boundaries.py::test_03` | **PASS** |
 | **SR-PAT-004** | Receptionist, Doctor | Duplicate Prevention Search | `patients.full_name` (INDEX) | `src/widgets/autocomplete_entry.py`, API `/search` | `tests/test_db.py::test_04_patient_name_candidates` | **PASS** |
+| **SR-PAT-005** | Patient, Receptionist | ABDM Identifiers & UHID | `patients.uhid`, `patients.abha_number`, `patient_identifiers` | `AbhaMaskEntry`, `PincodeMaskEntry` | `tests/test_patient_identity_task4.py::test_01` | **PASS** |
+| **SR-PAT-006** | Receptionist, Supervisor | Duplicate Check & Override | `patients`, `audit_log` | API `POST /api/patients` (HTTP 409) | `tests/test_patient_identity_task4.py::test_03` | **PASS** |
 | **SR-APT-001** | Patient, Doctor | Appointment Booking | `appointments`, `doctors` | `src/views/appointment_view.py`, Web Slot Picker | `tests/test_appointment_boundaries.py::test_valid` | **PASS** |
 | **SR-APT-002** | Doctor, Patient | Conflict Pre-Flight Check | `appointments (doctor_id, appt_date, appt_time)` | `has_conflict()` in `models/appointment.py` | `tests/test_appointment_boundaries.py::test_conflict` | **PASS** |
+| **SR-APT-003** | IT Admin, Doctor | Concurrency & Slot Uniqueness | `idx_appointments_doc_slot` | `BEGIN IMMEDIATE` transaction, HTTP 409 | `tests/test_appointments_task2.py::test_04_concurrency` | **PASS** |
+| **SR-APT-004** | Receptionist, Doctor | Doctor Schedules & History | `doctor_schedule`, `appointment_status_history` | Schedule Slot Engine, History View | `tests/test_appointments_task2.py::test_01` | **PASS** |
 | **SR-TRG-001** | Triage Nurse, Doctor | Emergency Vitals Intake | `vitals_log (systolic, pulse, spo2)` | Vitals Dialog, Web Triage Modal | `tests/test_triage_boundaries.py::test_bounds` | **PASS** |
 | **SR-TRG-002** | Doctor, Triage Nurse | Emergency Priority Queue | `vitals_log.triage_status`, `patients` | `src/views/dashboard_view.py`, API `/triage/queue` | `tests/test_triage_queue.py::test_queue_sorting` | **PASS** |
 | **SR-CLN-001** | Doctor, Patient | Longitudinal Health Journey | `patients`, `vitals`, `prescriptions`, `bills` | `get_patient_360_timeline()`, Web Timeline Drawer | `tests/test_patient_timeline.py::test_aggregation` | **PASS** |
@@ -123,6 +137,8 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-CLN-003** | Pharmacist, Doctor | Expiry Date Poka-Yoke | `medicines.expiry_date`, `medicines.batch_no` | Pharmacy View, API `/medicines/expired` | `tests/test_pharmacy_expiry.py::test_expiry` | **PASS** |
 | **SR-LAB-001** | Doctor, Lab Tech | Diagnostic Test Requisition | `lab_tests (test_name, category)` | Lab Diagnostics View, API `/lab-tests` | `tests/test_lab_module.py::test_create_order` | **PASS** |
 | **SR-LAB-002** | Lab Tech, Doctor | Reference Interval Check | `lab_tests (ref_min, ref_max, abnormal_flag)`| `record_result()`, Automated Red Flag Icon | `tests/test_lab_module.py::test_abnormal_flag` | **PASS** |
+| **SR-LAB-003** | Cashier, Lab Tech | Billing Prerequisite (SR-LAB-05) | `lab_tests.bill_id`, `bills.payment_status` | `/lab-tests/<id>/collect` | `tests/test_lab_workflow_task3.py::test_02` | **PASS** |
+| **SR-LAB-004** | Pathologist, Patient | Result Verification Lock | `lab_tests.verified_by`, `verified_at` | `/lab-tests/<id>/release` | `tests/test_lab_workflow_task3.py::test_04` | **PASS** |
 | **SR-BIL-001** | Billing, Patient | Tariff Auto-Calculation | `bills (room, consult, med, total)` | Billing View, Auto-Calculating Total Entry | `tests/test_billing_validation.py::test_calc` | **PASS** |
 | **SR-BIL-002** | Patient, Cashier | Printable Invoices | `bills`, `report_generator.py` | `generate_bill_receipt_html()`, Web Print Button | `tests/test_report_generator.py::test_receipt` | **PASS** |
 | **SR-BED-001** | Bed Manager, Nurse | Ward Inventory & State | `rooms.room_number`, `rooms.status` | Rooms & Wards Grid, API `/rooms` | `tests/test_room_boundaries.py::test_room_crud` | **PASS** |
@@ -131,9 +147,13 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-QI-002** | Quality Manager | Shewhart c-Chart SPC Engine | `TQM/data/checksheet.csv`, `spc_service.py` | `sqc/spc_chart.py`, Dashboard SPC Widget | `tests/test_spc_chart.py::test_spc_limits` | **PASS** |
 | **SR-QI-003** | Quality Manager | Six Sigma DPMO Rating | `sigma_calculator.py` | Dashboard Live Metric Cards | `tests/test_six_sigma.py::test_dpmo_math` | **PASS** |
 | **SR-QI-004** | Quality Manager | NABH Compliance Checklist | `quality_audits (standard_code, score)` | Quality Audits View, API `/quality-audits` | `tests/test_quality_audits.py::test_scoring` | **PASS** |
-| **SR-SEC-001** | IT Admin, All Roles | RBAC & Password Hashing | `users.password_hash`, `users.role` | `src/views/login_dialog.py`, Top Status Bar | `tests/test_login_dialog.py::test_quick_login` | **PASS** |
+| **SR-KPI-001** | Hospital Manager, QA | Timestamp Operational KPIs | `opd_queue`, `lab_tests`, `appointments` | Live KPI Cards, API `/dashboard/kpis` | `tests/test_kpis_task5.py::test_opd_waiting` | **PASS** |
+| **SR-SEC-001** | IT Admin, All Roles | RBAC & Password Hashing | `users.password_hash`, `users.role` | `src/views/login_dialog.py`, Top Status Bar | `tests/test_security_task1.py::test_hash` | **PASS** |
 | **SR-SEC-002** | IT Admin, Auditor | Dual-Tier Audit Logging | `audit_log`, `TQM/data/audit_logs.csv` | Audit Log View, API `/audit` | `tests/test_audit_sync.py::test_dual_logging` | **PASS** |
 | **SR-SEC-003** | Receptionist, Billing | Accidental Deletion Shield | Application Business Logic | `src/widgets/confirm_dialog.py`, JS Modals | Verified in UI & API error handlers | **PASS** |
+| **SR-SEC-004** | Security Officer, IT | CSRF Protection Middleware | Flask Session, `X-CSRF-Token` | `api.js`, CSRF Header Middleware | `tests/test_security_task1.py::test_csrf` | **PASS** |
+| **SR-SEC-005** | IT Admin, Users | Transparent Password Migration | `users.password_hash` (Werkzeug format) | Authentication Engine | `tests/test_security_task1.py::test_upgrade` | **PASS** |
+| **SR-DRP-001** | IT Admin, Hospital Supt | Disaster Recovery & Backup | `scripts/restore_backup.py`, SQLite snapshot | CLI Restore Utility, `DOWNTIME_PLAN.md` | `tests/test_backup_restore_task7.py::test_01` | **PASS** |
 
 ---
 
