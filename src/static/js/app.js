@@ -18,6 +18,33 @@ function escapeHtml(str) {
 }
 window.escapeHtml = escapeHtml;
 
+// Global CSRF Header Injector for state-changing fetch calls
+(function() {
+    const originalFetch = window.fetch;
+    window.fetch = function(resource, init = {}) {
+        const method = (init.method || 'GET').toUpperCase();
+        if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            const token = (meta && meta.content) || window.HMS_CSRF_TOKEN;
+            if (token) {
+                init.headers = init.headers || {};
+                if (init.headers instanceof Headers) {
+                    if (!init.headers.has('X-CSRF-Token')) {
+                        init.headers.set('X-CSRF-Token', token);
+                    }
+                } else if (Array.isArray(init.headers)) {
+                    init.headers.push(['X-CSRF-Token', token]);
+                } else {
+                    if (!init.headers['X-CSRF-Token']) {
+                        init.headers['X-CSRF-Token'] = token;
+                    }
+                }
+            }
+        }
+        return originalFetch.call(this, resource, init);
+    };
+})();
+
 // Toast notification handler
 function showToast(msg, isError = false) {
     const toast = document.getElementById('toast');

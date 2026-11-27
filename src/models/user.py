@@ -157,6 +157,11 @@ def authenticate(username: str, password: str):
 
         if verify_password(password, stored_hash):
             clear_failed_attempts(u)
+            # Transparently upgrade legacy sha256 hash to secure werkzeug hash
+            if not (stored_hash.startswith("scrypt:") or stored_hash.startswith("pbkdf2:")):
+                new_hash = generate_password_hash(password)
+                conn.execute("UPDATE users SET password_hash = ? WHERE user_id = ?", (new_hash, user["user_id"]))
+                conn.commit()
             return user
         else:
             is_now_locked = record_failed_attempt(u)

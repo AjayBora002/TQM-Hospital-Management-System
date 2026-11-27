@@ -1,16 +1,29 @@
 /**
  * api.js -- Unified HTTP Client for HMS REST APIs
- * Handles JSON serialization, 401 unauthenticated redirect, 403 permission alerts, and toast errors.
+ * Handles JSON serialization, CSRF protection, 401 unauthenticated redirect, 403 permission alerts, and toast errors.
  */
+
+export function getCsrfToken() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  if (meta && meta.content) return meta.content;
+  if (window.HMS_CSRF_TOKEN) return window.HMS_CSRF_TOKEN;
+  return null;
+}
 
 export async function apiRequest(endpoint, options = {}) {
   const url = endpoint.startsWith("/api/") ? endpoint : (endpoint.startsWith("/") ? `/api${endpoint}` : `/api/${endpoint}`);
+  const method = (options.method || "GET").toUpperCase();
   
   const headers = {
     "Content-Type": "application/json",
     "Accept": "application/json",
     ...(options.headers || {})
   };
+
+  const csrfToken = getCsrfToken();
+  if (csrfToken && ["POST", "PUT", "DELETE", "PATCH"].includes(method)) {
+    headers["X-CSRF-Token"] = csrfToken;
+  }
 
   const config = {
     ...options,

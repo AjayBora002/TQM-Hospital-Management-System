@@ -1040,8 +1040,20 @@ CREATE TABLE IF NOT EXISTS facility_safety_checklists (
 
 
 def _hash_pw(password: str) -> str:
+    from werkzeug.security import generate_password_hash
+    return generate_password_hash(password)
+
+
+def _check_pw(stored_hash: str, plain_password: str) -> bool:
+    from werkzeug.security import check_password_hash
     import hashlib
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+    if stored_hash.startswith("scrypt:") or stored_hash.startswith("pbkdf2:"):
+        try:
+            return check_password_hash(stored_hash, plain_password)
+        except Exception:
+            return False
+    # Legacy SHA-256 fallback
+    return hashlib.sha256(plain_password.encode("utf-8")).hexdigest() == stored_hash
 
 
 def init_db():

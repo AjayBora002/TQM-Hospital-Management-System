@@ -99,6 +99,7 @@ def login():
         "message": "Login successful",
         "user": user,
         "permissions": permissions,
+        "csrf_token": session.get("csrf_token"),
         "timeout_seconds": SESSION_IDLE_TIMEOUT_SECONDS
     }), 200
 
@@ -277,6 +278,15 @@ def admin_reset_password():
         return jsonify({"message": f"Password reset successfully for user '{target_username}'"}), 200
     except ValidationError as err:
         return jsonify({"error": err.message, "field": err.field}), 400
+
+
+@auth_bp.route("/auth/csrf-token", methods=["GET"])
+def get_csrf_token():
+    """Returns the active CSRF token for the current session."""
+    import secrets
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(32)
+    return jsonify({"csrf_token": session["csrf_token"]}), 200
 
 
 @auth_bp.route("/auth/demo-accounts", methods=["GET"])

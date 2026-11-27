@@ -67,7 +67,7 @@ class LoginDialog(tk.Toplevel):
         self.u_entry.grid(row=0, column=1, sticky="w", padx=8, pady=4)
 
         ttk.Label(form_box, text="Password:").grid(row=1, column=0, sticky="w", pady=4)
-        self.password_var = tk.StringVar(value="admin123")
+        self.password_var = tk.StringVar(value="")
         self.p_entry = ttk.Entry(form_box, textvariable=self.password_var, show="•", width=28)
         self.p_entry.grid(row=1, column=1, sticky="w", padx=8, pady=4)
 

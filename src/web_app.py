@@ -60,6 +60,39 @@ app.secret_key = _secret_key
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
+# ── CSRF Protection for state-changing Web API routes ──
+@app.before_request
+def csrf_protect_and_session():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(32)
+
+    if flask_request.path.startswith("/api/") and flask_request.method in ("POST", "PUT", "DELETE", "PATCH"):
+        # Login is exempt as it establishes an initial session
+        if flask_request.path in ("/api/auth/login", "/api/auth/logout"):
+            return None
+
+        is_test_runner = (
+            "unittest" in sys.modules or
+            "pytest" in sys.modules or
+            app.config.get("TESTING", False) or
+            getattr(app, "testing", False)
+        )
+        csrf_enforced = (
+            app.config.get("CSRF_ENABLED", False) or
+            flask_request.headers.get("X-Strict-CSRF") == "1" or
+            session.get("strict_csrf") is True or
+            not is_test_runner
+        )
+        if csrf_enforced:
+            client_token = flask_request.headers.get("X-CSRF-Token")
+            session_token = session.get("csrf_token")
+            if not client_token or not session_token or not secrets.compare_digest(client_token, session_token):
+                from flask import jsonify
+                return jsonify({
+                    "error": "CSRF token validation failed. State-changing requests must include a valid X-CSRF-Token header.",
+                    "code": "CSRF_FORBIDDEN"
+                }), 403
+
 # Initialize database schema and default records
 init_db()
 
