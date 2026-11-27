@@ -1,9 +1,10 @@
 """
 dashboard.py -- Dashboard statistics and overview metrics with RBAC.
 """
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from database.db_manager import get_connection
 from auth.permissions import require_permission
+import models.kpi as kpi_model
 from .helpers import rows_to_list
 
 dashboard_bp = Blueprint("dashboard", __name__)
@@ -25,6 +26,7 @@ def dashboard_stats():
 
         from utils.sigma_calculator import get_system_process_capability
         sigma_metrics = get_system_process_capability()
+        kpi_metrics = kpi_model.get_all_kpis()
 
         return jsonify({
             "total_patients": tot_patients,
@@ -37,10 +39,22 @@ def dashboard_stats():
             "recent_audit": rows_to_list(recent_audit),
             "sigma_level": sigma_metrics["current_sigma_level"],
             "dpmo": sigma_metrics["dpmo"],
-            "process_yield": sigma_metrics["process_yield_percent"]
+            "process_yield": sigma_metrics["process_yield_percent"],
+            "kpis": kpi_metrics
         }), 200
     finally:
         conn.close()
+
+
+@dashboard_bp.route("/dashboard/kpis", methods=["GET"])
+@require_permission("dashboard", "view")
+def get_operational_kpis():
+    wait_thresh = float(request.args.get("wait_threshold", 30.0))
+    cycle_thresh = float(request.args.get("cycle_threshold", 15.0))
+    tat_thresh = float(request.args.get("tat_threshold", 240.0))
+    noshow_thresh = float(request.args.get("noshow_threshold", 10.0))
+    kpis = kpi_model.get_all_kpis(wait_thresh, cycle_thresh, tat_thresh, noshow_thresh)
+    return jsonify(kpis), 200
 
 
 @dashboard_bp.route("/tqm/six-sigma", methods=["GET"])

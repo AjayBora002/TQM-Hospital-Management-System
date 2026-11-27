@@ -306,6 +306,29 @@ async function loadDashboardData() {
         if (lowStockEl) lowStockEl.innerText = stats.low_stock_meds || 0;
         document.getElementById('stat-revenue').innerText = `₹${stats.total_revenue.toLocaleString('en-IN')}`;
 
+        if (stats.kpis) {
+            const waitEl = document.getElementById('stat-kpi-opd-wait');
+            if (waitEl && stats.kpis.opd_waiting_time) {
+                waitEl.innerText = `${stats.kpis.opd_waiting_time.average}m`;
+                waitEl.title = `Median: ${stats.kpis.opd_waiting_time.median}m, Breached >${stats.kpis.opd_waiting_time.threshold}m: ${stats.kpis.opd_waiting_time.breach_percentage}%`;
+            }
+            const cycleEl = document.getElementById('stat-kpi-doctor-cycle');
+            if (cycleEl && stats.kpis.doctor_cycle_time) {
+                cycleEl.innerText = `${stats.kpis.doctor_cycle_time.average}m`;
+                cycleEl.title = `Median: ${stats.kpis.doctor_cycle_time.median}m, Breached >${stats.kpis.doctor_cycle_time.threshold}m: ${stats.kpis.doctor_cycle_time.breach_percentage}%`;
+            }
+            const tatEl = document.getElementById('stat-kpi-lab-tat');
+            if (tatEl && stats.kpis.lab_tat) {
+                tatEl.innerText = `${stats.kpis.lab_tat.average}m`;
+                tatEl.title = `Median: ${stats.kpis.lab_tat.median}m, Breached >${stats.kpis.lab_tat.threshold}m: ${stats.kpis.lab_tat.breach_percentage}%`;
+            }
+            const noshowEl = document.getElementById('stat-kpi-no-show');
+            if (noshowEl && stats.kpis.no_show_rate) {
+                noshowEl.innerText = `${stats.kpis.no_show_rate.noshow_rate_pct}%`;
+                noshowEl.title = `Total: ${stats.kpis.no_show_rate.total_appointments}, No-shows: ${stats.kpis.no_show_rate.noshow_count}, Threshold: ${stats.kpis.no_show_rate.threshold_pct}%`;
+            }
+        }
+
         const tbody = document.getElementById('dashboard-audit-body');
         if (stats.recent_audit.length === 0) {
             tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No audit records found</td></tr>';
