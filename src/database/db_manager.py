@@ -22,6 +22,8 @@ def get_connection():
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS patients (
     patient_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    uhid           TEXT UNIQUE,
+    abha_number    TEXT,
     full_name      TEXT NOT NULL,
     gender         TEXT NOT NULL CHECK(gender IN ('Male','Female','Other')),
     dob            TEXT NOT NULL,
@@ -33,6 +35,16 @@ CREATE TABLE IF NOT EXISTS patients (
     created_at     TEXT NOT NULL,
     updated_at     TEXT NOT NULL,
     FOREIGN KEY (room_id) REFERENCES rooms(room_id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS patient_identifiers (
+    identifier_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id     INTEGER NOT NULL,
+    id_type        TEXT NOT NULL,
+    id_value       TEXT NOT NULL,
+    verified_at    TEXT,
+    created_at     TEXT NOT NULL,
+    FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS doctors (
@@ -1219,6 +1231,82 @@ def init_db():
             FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id) ON DELETE CASCADE
         )""")
 
+    # Ensure prescriptions references appointments (not appointments_old)
+    rx_sql_row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='prescriptions'").fetchone()
+    rx_sql = rx_sql_row[0] if rx_sql_row else ""
+    if "appointments_old" in rx_sql:
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("PRAGMA legacy_alter_table = ON")
+        conn.execute("ALTER TABLE prescriptions RENAME TO _rx_old")
+        conn.execute("""
+        CREATE TABLE prescriptions (
+            prescription_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            patient_id      INTEGER NOT NULL,
+            doctor_id       INTEGER NOT NULL,
+            appointment_id  INTEGER,
+            medicine_id     INTEGER NOT NULL,
+            dosage          TEXT NOT NULL,
+            frequency       TEXT NOT NULL,
+            duration_days   INTEGER NOT NULL DEFAULT 5,
+            instructions    TEXT,
+            prescribed_date TEXT NOT NULL,
+            status          TEXT NOT NULL DEFAULT 'Active' CHECK(status IN ('Active','Dispensed','Completed','Discontinued')),
+            FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
+            FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE,
+            FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id) ON DELETE SET NULL,
+            FOREIGN KEY (medicine_id) REFERENCES medicines(medicine_id) ON DELETE RESTRICT
+        )""")
+        conn.execute("""
+        INSERT INTO prescriptions (
+            prescription_id, patient_id, doctor_id, appointment_id, medicine_id,
+            dosage, frequency, duration_days, instructions, prescribed_date, status
+        )
+        SELECT 
+            prescription_id, patient_id, doctor_id, appointment_id, medicine_id,
+            dosage, frequency, duration_days, instructions, prescribed_date, status
+        FROM _rx_old
+        """)
+        conn.execute("DROP TABLE _rx_old")
+        conn.execute("PRAGMA legacy_alter_table = OFF")
+        conn.execute("PRAGMA foreign_keys = ON")
+
+    # Ensure nursing_mar references prescriptions (not _rx_old)
+    mar_sql_row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='nursing_mar'").fetchone()
+    mar_sql = mar_sql_row[0] if mar_sql_row else ""
+    if "_rx_old" in mar_sql:
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("ALTER TABLE nursing_mar RENAME TO _mar_old")
+        conn.execute("""
+        CREATE TABLE nursing_mar (
+            mar_id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            admission_id      INTEGER,
+            patient_id        INTEGER NOT NULL,
+            prescription_id   INTEGER,
+            medicine_name     TEXT NOT NULL,
+            dosage            TEXT NOT NULL,
+            route             TEXT NOT NULL DEFAULT 'Oral',
+            scheduled_time    TEXT NOT NULL,
+            administered_time TEXT,
+            administered_by   TEXT,
+            status            TEXT NOT NULL DEFAULT 'Scheduled' CHECK(status IN ('Scheduled','Given','Refused','Held','Missed')),
+            vital_check       TEXT,
+            notes             TEXT,
+            FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
+            FOREIGN KEY (prescription_id) REFERENCES prescriptions(prescription_id) ON DELETE SET NULL
+        )""")
+        conn.execute("""
+        INSERT INTO nursing_mar (
+            mar_id, admission_id, patient_id, prescription_id, medicine_name, dosage,
+            route, scheduled_time, administered_time, administered_by, status, vital_check, notes
+        )
+        SELECT 
+            mar_id, admission_id, patient_id, prescription_id, medicine_name, dosage,
+            route, scheduled_time, administered_time, administered_by, status, vital_check, notes
+        FROM _mar_old
+        """)
+        conn.execute("DROP TABLE _mar_old")
+        conn.execute("PRAGMA foreign_keys = ON")
+
     # 4b-3. Seed doctor_schedule for existing doctors if table is empty
     sched_count = conn.execute("SELECT COUNT(*) as c FROM doctor_schedule").fetchone()["c"]
     if sched_count == 0:
@@ -1307,6 +1395,22 @@ def init_db():
             reason       TEXT,
             FOREIGN KEY (test_id) REFERENCES lab_tests(test_id) ON DELETE CASCADE
         )""")
+
+    # 4e. Backward compatibility migration for patients.uhid & abha_number
+    pat_cols = [r["name"] for r in conn.execute("PRAGMA table_info(patients)").fetchall()]
+    if "uhid" not in pat_cols:
+        conn.execute("ALTER TABLE patients ADD COLUMN uhid TEXT")
+    if "abha_number" not in pat_cols:
+        conn.execute("ALTER TABLE patients ADD COLUMN abha_number TEXT")
+
+    # Backfill uhid for existing patients
+    unfilled = conn.execute("SELECT patient_id FROM patients WHERE uhid IS NULL OR uhid = ''").fetchall()
+    for row in unfilled:
+        pid = row["patient_id"]
+        uhid_str = f"{config.UHID_PREFIX}{int(pid):05d}"
+        conn.execute("UPDATE patients SET uhid = ? WHERE patient_id = ?", (uhid_str, pid))
+
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_patients_uhid ON patients(uhid) WHERE uhid IS NOT NULL")
 
     # 4c. Seed Read-Only Drug Formulary if table empty
     form_count = conn.execute("SELECT COUNT(*) as c FROM formulary").fetchone()["c"]

@@ -55,17 +55,66 @@ def create_patient():
     if room_id:
         room_id = int(room_id)
 
+    override = data.get("override", False)
+    if isinstance(override, str):
+        override = override.lower() in ("true", "1", "yes")
+    override_reason = data.get("override_reason") or data.get("reason")
+
+    dob = data.get("dob", "")
+    phone = data.get("phone", "")
+
+    # Server-side duplicate check
+    matches = patient_model.check_duplicate_patient(name, dob, phone)
+    if matches and not override:
+        return jsonify({
+            "error": "Duplicate Patient Conflict",
+            "message": "Potential duplicate patient records found with matching demographic or contact details.",
+            "candidates": matches
+        }), 409
+
+    if matches and override and not override_reason:
+        return jsonify({
+            "error": "Missing Override Reason",
+            "message": "An override reason must be provided to create a duplicate patient record."
+        }), 400
+
     new_id = patient_model.add(
         full_name=name,
         gender=data.get("gender", "Other"),
-        dob=data.get("dob", ""),
+        dob=dob,
         blood_group=data.get("blood_group", "O+"),
-        phone=data.get("phone", ""),
+        phone=phone,
         address=data.get("address", ""),
         room_id=room_id,
-        allergies=data.get("allergies", "None")
+        allergies=data.get("allergies", "None"),
+        abha_number=data.get("abha_number"),
+        override=override,
+        override_reason=override_reason,
+        performed_by=session.get("username", "receptionist")
     )
-    return jsonify({"patient_id": new_id, "status": "created"}), 201
+    p = patient_model.get_by_id(new_id)
+    uhid = p["uhid"] if p and p.get("uhid") else patient_model.format_uhid(new_id)
+    return jsonify({"patient_id": new_id, "uhid": uhid, "status": "created"}), 201
+
+
+@patients_bp.route("/patients/<int:patient_id>/identifiers", methods=["GET"])
+@require_permission("front_office", "view")
+def get_patient_identifiers(patient_id):
+    identifiers = patient_model.get_identifiers(patient_id)
+    return jsonify(identifiers), 200
+
+
+@patients_bp.route("/patients/<int:patient_id>/identifiers", methods=["POST"])
+@require_permission("front_office", "edit")
+def add_patient_identifier(patient_id):
+    data = request.json or {}
+    id_type = data.get("id_type")
+    id_value = data.get("id_value")
+    verified_at = data.get("verified_at")
+    if not id_type or not id_value:
+        return jsonify({"error": "id_type and id_value are required"}), 400
+    ident_id = patient_model.add_identifier(patient_id, id_type, id_value, verified_at)
+    return jsonify({"identifier_id": ident_id, "status": "created"}), 201
 
 
 @patients_bp.route("/patients/<int:patient_id>", methods=["PUT"])

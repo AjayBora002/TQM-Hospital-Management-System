@@ -66,33 +66,158 @@ def get_by_id(patient_id):
         (patient_id,)
     ).fetchone()
     conn.close()
-    return row
+    return dict(row) if row else None
 
 
-def add(full_name, gender, dob, blood_group, phone, address, room_id=None, allergies="None"):
-    from utils.validators import validate_patient_payload
+import re
+
+
+def normalize_name(name: str) -> str:
+    if not name:
+        return ""
+    cleaned = re.sub(r'^(dr|mr|mrs|ms|prof)\.?\s+', '', name.strip(), flags=re.IGNORECASE)
+    return " ".join(cleaned.lower().split())
+
+
+def normalize_phone(phone: str) -> str:
+    if not phone:
+        return ""
+    digits = re.sub(r'\D', '', phone)
+    return digits[-10:] if len(digits) >= 10 else digits
+
+
+def check_duplicate_patient(full_name: str, dob: str, phone: str, exclude_id: int = None):
+    """
+    Server-side duplicate check (Poka-Yoke):
+    Matches normalized name + dob, OR 10-digit phone number.
+    Returns list of candidate match dicts.
+    """
+    conn = get_connection()
+    try:
+        norm_name = normalize_name(full_name)
+        norm_ph = normalize_phone(phone)
+        rows = conn.execute("SELECT patient_id, full_name, dob, phone, uhid FROM patients").fetchall()
+        matches = []
+        for r in rows:
+            if exclude_id and r["patient_id"] == exclude_id:
+                continue
+            r_norm_name = normalize_name(r["full_name"])
+            r_norm_ph = normalize_phone(r["phone"])
+
+            name_dob_match = bool(norm_name and norm_name == r_norm_name and dob and dob == r["dob"])
+            phone_match = bool(norm_ph and len(norm_ph) == 10 and norm_ph == r_norm_ph)
+
+            if name_dob_match or phone_match:
+                reasons = []
+                if name_dob_match:
+                    reasons.append("Matching name and date of birth")
+                if phone_match:
+                    reasons.append("Matching phone number")
+                matches.append({
+                    "patient_id": r["patient_id"],
+                    "full_name": r["full_name"],
+                    "dob": r["dob"],
+                    "phone": r["phone"],
+                    "uhid": r["uhid"],
+                    "match_reason": " & ".join(reasons)
+                })
+        return matches
+    finally:
+        conn.close()
+
+
+def add(full_name, gender, dob, blood_group, phone, address="", room_id=None, allergies="None", abha_number=None, override=False, override_reason=None, performed_by="receptionist"):
+    from utils.validators import validate_patient_payload, validate_abha_number
     validate_patient_payload({
         "full_name": full_name,
         "gender": gender,
         "dob": dob,
         "blood_group": blood_group,
-        "phone": phone
+        "phone": phone,
+        "abha_number": abha_number
     })
+    cleaned_abha = validate_abha_number(abha_number) if abha_number else None
+
+    # Server-side duplicate check
+    matches = check_duplicate_patient(full_name, dob, phone)
+    if matches and not override:
+        from utils.exception_handler import ValidationError
+        raise ValidationError(
+            f"Duplicate patient detected: matches existing record #{matches[0]['patient_id']} ({matches[0]['full_name']}, {matches[0]['match_reason']}). Set override=true with reason to proceed.",
+            field="full_name"
+        )
+
     conn = get_connection()
     cur = conn.cursor()
+    now_ts = now()
     cur.execute(
         "INSERT INTO patients (full_name, gender, dob, blood_group, phone, address, allergies, room_id, "
-        "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-        (full_name, gender, dob, blood_group, phone, address, allergies or "None", room_id, now(), now())
+        "abha_number, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (full_name, gender, dob, blood_group, phone, address or "", allergies or "None", room_id, cleaned_abha, now_ts, now_ts)
     )
     new_id = cur.lastrowid
-    log_audit(conn, "patients", new_id, "INSERT", f"Added patient '{full_name}' (Allergies: {allergies or 'None'})")
+    uhid_val = format_uhid(new_id)
+    cur.execute("UPDATE patients SET uhid = ? WHERE patient_id = ?", (uhid_val, new_id))
+
+    if cleaned_abha:
+        cur.execute(
+            "INSERT INTO patient_identifiers (patient_id, id_type, id_value, created_at) VALUES (?, 'ABHA', ?, ?)",
+            (new_id, cleaned_abha, now_ts)
+        )
+
+    if matches and override:
+        log_audit(conn, "patients", new_id, "OVERRIDE", f"Duplicate patient check overridden: {override_reason or 'No reason provided'}", performed_by)
+    else:
+        log_audit(conn, "patients", new_id, "INSERT", f"Added patient '{full_name}' ({uhid_val}, Allergies: {allergies or 'None'})", performed_by)
+
     if room_id:
         cur.execute("UPDATE rooms SET status='Occupied' WHERE room_id=?", (room_id,))
-        log_audit(conn, "rooms", room_id, "UPDATE", f"Bed allocated (Occupied) for admitted patient '{full_name}'")
+        log_audit(conn, "rooms", room_id, "UPDATE", f"Bed allocated (Occupied) for admitted patient '{full_name}'", performed_by)
     conn.commit()
     conn.close()
     return new_id
+
+
+def add_identifier(patient_id: int, id_type: str, id_value: str, verified_at: str = None):
+    """
+    Store patient identification document.
+    Rule: Never use Aadhaar as a primary key; always mask raw Aadhaar to protect privacy.
+    """
+    clean_val = str(id_value or "").strip()
+    if id_type.lower() == "aadhaar":
+        # Mask all but last 4 digits
+        digits = re.sub(r"\D", "", clean_val)
+        if len(digits) >= 4:
+            clean_val = f"XXXX-XXXX-{digits[-4:]}"
+        else:
+            clean_val = "XXXX-XXXX-XXXX"
+
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO patient_identifiers (patient_id, id_type, id_value, verified_at, created_at) "
+            "VALUES (?,?,?,?,?)",
+            (patient_id, id_type, clean_val, verified_at, now())
+        )
+        ident_id = cur.lastrowid
+        conn.commit()
+        return ident_id
+    finally:
+        conn.close()
+
+
+def get_identifiers(patient_id: int):
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT identifier_id, patient_id, id_type, id_value, verified_at, created_at "
+            "FROM patient_identifiers WHERE patient_id = ? ORDER BY identifier_id ASC",
+            (patient_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
 
 
 def update(patient_id, full_name, gender, dob, blood_group, phone, address, room_id=None, allergies="None"):

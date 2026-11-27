@@ -74,7 +74,47 @@ def validate_patient_payload(data: dict):
     phone = data.get("phone", "")
     if not is_valid_phone_digits(phone):
         raise ValidationError("Phone number must contain exactly 10 digits.", field="phone")
+    if data.get("abha_number"):
+        validate_abha_number(data.get("abha_number"))
+    if data.get("pincode"):
+        validate_pincode(data.get("pincode"))
     return True
+
+
+def validate_abha_number(abha) -> str:
+    """
+    Validates Indian Ayushman Bharat Health Account (ABHA) number.
+    Must be nullable, but if provided, must contain exactly 14 numeric digits.
+    Can be formatted as 14 digits or XX-XXXX-XXXX-XXXX.
+    """
+    if abha is None:
+        return None
+    val = str(abha).strip()
+    if not val:
+        return None
+    digits = re.sub(r"\D", "", val)
+    if len(digits) != 14:
+        raise ValidationError(
+            f"Invalid ABHA number '{abha}'. ABHA must contain exactly 14 numeric digits (e.g., 14 digits or XX-XXXX-XXXX-XXXX).",
+            field="abha_number"
+        )
+    return f"{digits[:2]}-{digits[2:6]}-{digits[6:10]}-{digits[10:14]}"
+
+
+def validate_pincode(pincode) -> str:
+    """Validates 6-digit Indian PIN code."""
+    if pincode is None:
+        return None
+    val = str(pincode).strip()
+    if not val:
+        return None
+    digits = re.sub(r"\D", "", val)
+    if len(digits) != 6:
+        raise ValidationError(
+            f"Invalid PIN code '{pincode}'. Pincode must contain exactly 6 numeric digits.",
+            field="pincode"
+        )
+    return digits
 
 
 def validate_appointment_payload(data: dict):
