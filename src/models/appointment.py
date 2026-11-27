@@ -1,5 +1,6 @@
 """appointment.py -- Data-access functions for the appointments table."""
-from datetime import datetime
+import sqlite3
+from datetime import datetime, timedelta
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database.db_manager import get_connection, log_audit  # noqa: E402
@@ -23,7 +24,16 @@ def list_all():
     return rows
 
 
-def add(patient_id, doctor_id, appt_date, appt_time, status="Scheduled"):
+def get_by_id(appointment_id: int):
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM appointments WHERE appointment_id = ?", (appointment_id,)).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def add(patient_id, doctor_id, appt_date, appt_time, status="Scheduled", changed_by="system", reason=None):
     from utils.validators import validate_appointment_payload
     validate_appointment_payload({
         "patient_id": patient_id,
@@ -33,21 +43,34 @@ def add(patient_id, doctor_id, appt_date, appt_time, status="Scheduled"):
         "status": status
     })
     conn = get_connection()
-    cur = conn.cursor()
-    cur.execute(
-        "INSERT INTO appointments (patient_id, doctor_id, appt_date, appt_time, status, created_at) "
-        "VALUES (?,?,?,?,?,?)",
-        (patient_id, doctor_id, appt_date, appt_time, status, now())
-    )
-    new_id = cur.lastrowid
-    log_audit(conn, "appointments", new_id, "INSERT", "Appointment booked")
-    conn.commit()
-    conn.close()
-    return new_id
+    try:
+        # Wrap booking in BEGIN IMMEDIATE to lock table and prevent double-booking races
+        conn.execute("BEGIN IMMEDIATE")
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO appointments (patient_id, doctor_id, appt_date, appt_time, status, created_at) "
+            "VALUES (?,?,?,?,?,?)",
+            (patient_id, doctor_id, appt_date, appt_time, status, now())
+        )
+        new_id = cur.lastrowid
+        # Write initial state to status history
+        cur.execute(
+            "INSERT INTO appointment_status_history (appointment_id, from_status, to_status, changed_by, changed_at, reason) "
+            "VALUES (?, NULL, ?, ?, ?, ?)",
+            (new_id, status, changed_by or "system", now(), reason or "Initial booking")
+        )
+        log_audit(conn, "appointments", new_id, "INSERT", f"Appointment booked (Doctor: {doctor_id}, Slot: {appt_time} on {appt_date})")
+        conn.commit()
+        return new_id
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
-def update(appointment_id, patient_id, doctor_id, appt_date, appt_time, status):
-    from utils.validators import validate_appointment_payload
+def update(appointment_id, patient_id, doctor_id, appt_date, appt_time, status, changed_by="system", reason=None, validate_transition=False):
+    from utils.validators import validate_appointment_payload, validate_appointment_transition
     validate_appointment_payload({
         "patient_id": patient_id,
         "doctor_id": doctor_id,
@@ -56,14 +79,74 @@ def update(appointment_id, patient_id, doctor_id, appt_date, appt_time, status):
         "status": status
     })
     conn = get_connection()
-    conn.execute(
-        "UPDATE appointments SET patient_id=?, doctor_id=?, appt_date=?, appt_time=?, status=? "
-        "WHERE appointment_id=?",
-        (patient_id, doctor_id, appt_date, appt_time, status, appointment_id)
-    )
-    log_audit(conn, "appointments", appointment_id, "UPDATE", "Appointment updated")
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        current = conn.execute("SELECT status FROM appointments WHERE appointment_id = ?", (appointment_id,)).fetchone()
+        from_status = current["status"] if current else None
+
+        if from_status and from_status != status and validate_transition:
+            validate_appointment_transition(from_status, status)
+
+        conn.execute(
+            "UPDATE appointments SET patient_id=?, doctor_id=?, appt_date=?, appt_time=?, status=? "
+            "WHERE appointment_id=?",
+            (patient_id, doctor_id, appt_date, appt_time, status, appointment_id)
+        )
+        if from_status and from_status != status:
+            conn.execute(
+                "INSERT INTO appointment_status_history (appointment_id, from_status, to_status, changed_by, changed_at, reason) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (appointment_id, from_status, status, changed_by or "system", now(), reason or f"Status changed to {status}")
+            )
+        log_audit(conn, "appointments", appointment_id, "UPDATE", f"Appointment updated (Status: {status})")
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def update_status(appointment_id, new_status, changed_by="system", reason=None, validate_transition=True):
+    from utils.validators import validate_appointment_transition
+    from utils.exception_handler import ValidationError
+    conn = get_connection()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        current = conn.execute("SELECT status FROM appointments WHERE appointment_id = ?", (appointment_id,)).fetchone()
+        if not current:
+            raise ValidationError(f"Appointment #{appointment_id} not found.", field="appointment_id")
+        from_status = current["status"]
+
+        if validate_transition:
+            validate_appointment_transition(from_status, new_status)
+
+        conn.execute("UPDATE appointments SET status=? WHERE appointment_id=?", (new_status, appointment_id))
+        conn.execute(
+            "INSERT INTO appointment_status_history (appointment_id, from_status, to_status, changed_by, changed_at, reason) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (appointment_id, from_status, new_status, changed_by or "system", now(), reason or f"Status transitioned to {new_status}")
+        )
+        log_audit(conn, "appointments", appointment_id, "UPDATE", f"Appointment status transitioned from {from_status} to {new_status}")
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def get_status_history(appointment_id: int):
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT history_id, appointment_id, from_status, to_status, changed_by, changed_at, reason "
+            "FROM appointment_status_history WHERE appointment_id = ? ORDER BY history_id ASC",
+            (appointment_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
 
 
 def delete(appointment_id):
@@ -82,7 +165,7 @@ def has_conflict(doctor_id, appt_date, appt_time, exclude_id=None):
         FROM appointments a
         JOIN patients p ON p.patient_id = a.patient_id
         JOIN doctors d ON d.doctor_id = a.doctor_id
-        WHERE a.doctor_id = ? AND a.appt_date = ? AND a.appt_time = ? AND a.status != 'Cancelled'
+        WHERE a.doctor_id = ? AND a.appt_date = ? AND a.appt_time = ? AND a.status NOT IN ('Cancelled', 'No-show')
     """
     params = [doctor_id, appt_date, appt_time]
     if exclude_id:
@@ -101,7 +184,7 @@ def has_patient_conflict(patient_id, appt_date, appt_time, exclude_id=None):
         SELECT a.appointment_id, d.full_name AS doctor, a.appt_date, a.appt_time
         FROM appointments a
         JOIN doctors d ON d.doctor_id = a.doctor_id
-        WHERE a.patient_id = ? AND a.appt_date = ? AND a.appt_time = ? AND a.status != 'Cancelled'
+        WHERE a.patient_id = ? AND a.appt_date = ? AND a.appt_time = ? AND a.status NOT IN ('Cancelled', 'No-show')
     """
     params = [patient_id, appt_date, appt_time]
     if exclude_id:
@@ -117,19 +200,52 @@ def get_doctor_booked_slots(doctor_id, appt_date):
     """Fetch all confirmed or scheduled time slots for a doctor on a specific date."""
     conn = get_connection()
     rows = conn.execute(
-        "SELECT appt_time FROM appointments WHERE doctor_id=? AND appt_date=? AND status != 'Cancelled'",
+        "SELECT appt_time FROM appointments WHERE doctor_id=? AND appt_date=? AND status NOT IN ('Cancelled', 'No-show')",
         (doctor_id, appt_date)
     ).fetchall()
     conn.close()
     return [r["appt_time"] for r in rows]
 
 
+def get_doctor_slots_from_schedule(doctor_id, appt_date):
+    """Derive doctor's daily slots based on doctor_schedule table."""
+    try:
+        dt = datetime.strptime(appt_date, "%Y-%m-%d")
+        weekday = dt.weekday()
+    except Exception:
+        weekday = 0
+
+    conn = get_connection()
+    try:
+        schedules = conn.execute(
+            "SELECT start_time, end_time, slot_minutes FROM doctor_schedule "
+            "WHERE doctor_id = ? AND weekday = ? ORDER BY start_time ASC",
+            (doctor_id, weekday)
+        ).fetchall()
+        if not schedules:
+            from config import STANDARD_APPOINTMENT_SLOTS
+            return list(STANDARD_APPOINTMENT_SLOTS)
+
+        slots = []
+        for sched in schedules:
+            st = datetime.strptime(sched["start_time"], "%H:%M")
+            et = datetime.strptime(sched["end_time"], "%H:%M")
+            step = timedelta(minutes=sched["slot_minutes"] or 15)
+            curr = st
+            while curr < et:
+                slots.append(curr.strftime("%H:%M"))
+                curr += step
+        return slots
+    finally:
+        conn.close()
+
+
 def get_doctor_available_slots(doctor_id, appt_date):
-    """Return status of all standard slots for a given doctor on a date."""
-    from config import STANDARD_APPOINTMENT_SLOTS
+    """Return status of all schedule slots for a given doctor on a date."""
+    all_slots = get_doctor_slots_from_schedule(doctor_id, appt_date)
     booked = set(get_doctor_booked_slots(doctor_id, appt_date))
     return [
         {"slot": slot, "available": slot not in booked}
-        for slot in STANDARD_APPOINTMENT_SLOTS
+        for slot in all_slots
     ]
 

@@ -49,11 +49,33 @@ CREATE TABLE IF NOT EXISTS appointments (
     doctor_id      INTEGER NOT NULL,
     appt_date      TEXT NOT NULL,
     appt_time      TEXT NOT NULL,
-    status         TEXT NOT NULL DEFAULT 'Scheduled',
+    status         TEXT NOT NULL DEFAULT 'Scheduled' CHECK(status IN ('Scheduled', 'Confirmed', 'Checked-in', 'Waiting', 'In consultation', 'Completed', 'Cancelled', 'No-show')),
     notes          TEXT,
     created_at     TEXT NOT NULL,
     FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
     FOREIGN KEY (doctor_id)  REFERENCES doctors(doctor_id)  ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS appointment_status_history (
+    history_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    appointment_id INTEGER NOT NULL,
+    from_status    TEXT,
+    to_status      TEXT NOT NULL,
+    changed_by     TEXT NOT NULL DEFAULT 'system',
+    changed_at     TEXT NOT NULL,
+    reason         TEXT,
+    FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS doctor_schedule (
+    schedule_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    doctor_id    INTEGER NOT NULL,
+    weekday      INTEGER NOT NULL CHECK(weekday BETWEEN 0 AND 6),
+    start_time   TEXT NOT NULL,
+    end_time     TEXT NOT NULL,
+    slot_minutes INTEGER NOT NULL DEFAULT 15,
+    created_at   TEXT NOT NULL,
+    FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS rooms (
@@ -1111,6 +1133,93 @@ def init_db():
     if "consult_end_time" not in q_cols:
         conn.execute("ALTER TABLE opd_queue ADD COLUMN consult_end_time TEXT")
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_opd_queue_appt_day ON opd_queue (appointment_id, queue_date) WHERE appointment_id IS NOT NULL")
+
+    # 4b-2. Backward compatibility migration for appointments status CHECK & partial UNIQUE index
+    # First, recover if previous partial migration left appointments_old
+    table_names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+    if "appointments_old" in table_names and "appointments" not in table_names:
+        conn.execute("ALTER TABLE appointments_old RENAME TO appointments")
+
+    # Deduplicate / cancel historical overlapping slots so partial unique index can be created cleanly
+    conn.execute("""
+    UPDATE appointments 
+    SET status = 'Cancelled' 
+    WHERE appointment_id NOT IN (
+        SELECT MIN(appointment_id) 
+        FROM appointments 
+        WHERE status NOT IN ('Cancelled', 'No-show')
+        GROUP BY doctor_id, appt_date, appt_time
+    ) AND status NOT IN ('Cancelled', 'No-show')
+    """)
+
+    appt_sql_row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='appointments'").fetchone()
+    appt_sql = appt_sql_row[0] if appt_sql_row else ""
+    if "CHECK" not in appt_sql or "status IN" not in appt_sql:
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("PRAGMA legacy_alter_table = ON")
+        conn.execute("ALTER TABLE appointments RENAME TO _appointments_migration_old")
+        appt_check = ", ".join(f"'{s}'" for s in config.APPT_STATUS)
+        conn.execute(f"""
+        CREATE TABLE appointments (
+            appointment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            patient_id     INTEGER NOT NULL,
+            doctor_id      INTEGER NOT NULL,
+            appt_date      TEXT NOT NULL,
+            appt_time      TEXT NOT NULL,
+            status         TEXT NOT NULL DEFAULT 'Scheduled' CHECK(status IN ({appt_check})),
+            notes          TEXT,
+            created_at     TEXT NOT NULL,
+            FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
+            FOREIGN KEY (doctor_id)  REFERENCES doctors(doctor_id)  ON DELETE CASCADE
+        )""")
+        conn.execute("""
+        INSERT INTO appointments (appointment_id, patient_id, doctor_id, appt_date, appt_time, status, notes, created_at)
+        SELECT appointment_id, patient_id, doctor_id, appt_date, appt_time, status, notes, created_at FROM _appointments_migration_old
+        """)
+        conn.execute("DROP TABLE _appointments_migration_old")
+        conn.execute("PRAGMA legacy_alter_table = OFF")
+        conn.execute("PRAGMA foreign_keys = ON")
+
+    conn.execute("""
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_doc_slot 
+    ON appointments(doctor_id, appt_date, appt_time) 
+    WHERE status NOT IN ('Cancelled', 'No-show')
+    """)
+
+    # Ensure appointment_status_history references appointments (not appointments_old)
+    ash_sql_row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='appointment_status_history'").fetchone()
+    ash_sql = ash_sql_row[0] if ash_sql_row else ""
+    if "appointments_old" in ash_sql:
+        conn.execute("DROP TABLE IF EXISTS appointment_status_history")
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS appointment_status_history (
+            history_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+            appointment_id INTEGER NOT NULL,
+            from_status    TEXT,
+            to_status      TEXT NOT NULL,
+            changed_by     TEXT NOT NULL DEFAULT 'system',
+            changed_at     TEXT NOT NULL,
+            reason         TEXT,
+            FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id) ON DELETE CASCADE
+        )""")
+
+    # 4b-3. Seed doctor_schedule for existing doctors if table is empty
+    sched_count = conn.execute("SELECT COUNT(*) as c FROM doctor_schedule").fetchone()["c"]
+    if sched_count == 0:
+        docs = conn.execute("SELECT doctor_id FROM doctors").fetchall()
+        now_ts = datetime.now().isoformat(timespec="seconds")
+        seed_sched = []
+        for d in docs:
+            doc_id = d["doctor_id"]
+            for wd in range(5):  # Mon-Fri
+                seed_sched.append((doc_id, wd, "09:00", "17:00", 15, now_ts))
+            seed_sched.append((doc_id, 5, "09:00", "13:00", 15, now_ts))  # Saturday
+        if seed_sched:
+            conn.executemany(
+                "INSERT INTO doctor_schedule (doctor_id, weekday, start_time, end_time, slot_minutes, created_at) "
+                "VALUES (?,?,?,?,?,?)",
+                seed_sched
+            )
 
     # 4c. Seed Read-Only Drug Formulary if table empty
     form_count = conn.execute("SELECT COUNT(*) as c FROM formulary").fetchone()["c"]

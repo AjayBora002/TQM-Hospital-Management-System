@@ -36,6 +36,17 @@ def add(full_name, department, phone):
     cur.execute("INSERT INTO doctors (full_name, department, phone, created_at) VALUES (?,?,?,?)",
                 (str(full_name).strip(), department, phone, now()))
     new_id = cur.lastrowid
+    # Seed default schedule for newly created doctor
+    now_ts = now()
+    seed_sched = []
+    for wd in range(5):  # Mon-Fri
+        seed_sched.append((new_id, wd, "09:00", "17:00", 15, now_ts))
+    seed_sched.append((new_id, 5, "09:00", "13:00", 15, now_ts))  # Saturday
+    cur.executemany(
+        "INSERT INTO doctor_schedule (doctor_id, weekday, start_time, end_time, slot_minutes, created_at) "
+        "VALUES (?,?,?,?,?,?)",
+        seed_sched
+    )
     log_audit(conn, "doctors", new_id, "INSERT", f"Added doctor '{full_name}'")
     conn.commit()
     conn.close()

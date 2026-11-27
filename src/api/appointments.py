@@ -2,10 +2,12 @@
 appointments.py -- Appointment scheduling REST API endpoints with Clinical Poka-Yoke conflict prevention
 and server-side RBAC enforcement.
 """
+import sqlite3
 from flask import Blueprint, request, jsonify
 import models.appointment as appointment_model
 from auth.permissions import require_permission
 from utils.validators import validate_appointment_payload
+from utils.exception_handler import ValidationError
 from .helpers import rows_to_list
 
 appointments_bp = Blueprint("appointments", __name__)
@@ -47,14 +49,23 @@ def create_appointment():
             "conflict_type": "PATIENT_OVERLAP"
         }), 409
 
-    new_id = appointment_model.add(
-        patient_id=patient_id,
-        doctor_id=doctor_id,
-        appt_date=appt_date,
-        appt_time=appt_time,
-        status=status
-    )
-    return jsonify({"appointment_id": new_id, "status": "created"}), 201
+    try:
+        new_id = appointment_model.add(
+            patient_id=patient_id,
+            doctor_id=doctor_id,
+            appt_date=appt_date,
+            appt_time=appt_time,
+            status=status,
+            changed_by="web_user",
+            reason=data.get("notes") or "Web appointment booking"
+        )
+        return jsonify({"appointment_id": new_id, "status": "created"}), 201
+    except sqlite3.IntegrityError as e:
+        return jsonify({
+            "error": "Conflict",
+            "message": f"Appointment slot or constraint conflict: {str(e)}",
+            "conflict_type": "SLOT_CONFLICT"
+        }), 409
 
 
 @appointments_bp.route("/appointments/<int:appointment_id>", methods=["PUT"])
@@ -70,7 +81,7 @@ def update_appointment(appointment_id):
     status = data.get("status")
 
     # Poka-Yoke Check: Doctor double-booking prevention excluding current appointment
-    if status != "Cancelled":
+    if status not in ("Cancelled", "No-show"):
         doc_conflict = appointment_model.has_conflict(doctor_id, appt_date, appt_time, exclude_id=appointment_id)
         if doc_conflict:
             return jsonify({
@@ -79,15 +90,49 @@ def update_appointment(appointment_id):
                 "conflict_type": "DOCTOR_OVERLAP"
             }), 409
 
-    appointment_model.update(
-        appointment_id=appointment_id,
-        patient_id=patient_id,
-        doctor_id=doctor_id,
-        appt_date=appt_date,
-        appt_time=appt_time,
-        status=status
-    )
-    return jsonify({"status": "updated"})
+    try:
+        appointment_model.update(
+            appointment_id=appointment_id,
+            patient_id=patient_id,
+            doctor_id=doctor_id,
+            appt_date=appt_date,
+            appt_time=appt_time,
+            status=status,
+            changed_by="web_user",
+            reason=data.get("notes") or "Web appointment update",
+            validate_transition=True
+        )
+        return jsonify({"status": "updated"})
+    except sqlite3.IntegrityError as e:
+        return jsonify({"error": "Conflict", "message": f"Conflict error: {str(e)}"}), 409
+
+
+@appointments_bp.route("/appointments/<int:appointment_id>/status", methods=["PUT"])
+@require_permission("front_office", "edit")
+def update_appointment_status(appointment_id):
+    data = request.json or {}
+    new_status = data.get("status")
+    reason = data.get("reason")
+    if not new_status:
+        return jsonify({"error": "Missing 'status' in request body."}), 400
+    try:
+        appointment_model.update_status(
+            appointment_id=appointment_id,
+            new_status=new_status,
+            changed_by="web_user",
+            reason=reason,
+            validate_transition=True
+        )
+        return jsonify({"status": "updated", "new_status": new_status})
+    except sqlite3.IntegrityError as e:
+        return jsonify({"error": "Conflict", "message": f"Conflict error: {str(e)}"}), 409
+
+
+@appointments_bp.route("/appointments/<int:appointment_id>/history", methods=["GET"])
+@require_permission("front_office", "view")
+def get_appointment_history(appointment_id):
+    history = appointment_model.get_status_history(appointment_id)
+    return jsonify(history)
 
 
 @appointments_bp.route("/appointments/<int:appointment_id>", methods=["DELETE"])

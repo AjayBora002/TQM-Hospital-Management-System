@@ -113,6 +113,38 @@ def validate_appointment_payload(data: dict):
     return True
 
 
+APPT_TRANSITION_MAP = {
+    "Scheduled": ["Confirmed", "Cancelled", "No-show"],
+    "Confirmed": ["Checked-in", "Cancelled", "No-show"],
+    "Checked-in": ["Waiting", "In consultation", "Cancelled", "No-show"],
+    "Waiting": ["In consultation", "Cancelled", "No-show"],
+    "In consultation": ["Completed", "Cancelled", "No-show"],
+    "Completed": [],
+    "Cancelled": [],
+    "No-show": []
+}
+
+
+def validate_appointment_transition(from_status: str, to_status: str) -> bool:
+    """
+    Validates state machine transitions:
+    Scheduled -> Confirmed -> Checked-in -> Waiting -> In consultation -> Completed,
+    plus Cancelled / No-show from active states.
+    """
+    if from_status == to_status:
+        return True
+    allowed = APPT_TRANSITION_MAP.get(from_status)
+    if allowed is None:
+        raise ValidationError(f"Unknown initial appointment status '{from_status}'.", field="status")
+    if to_status not in allowed:
+        raise ValidationError(
+            f"Invalid appointment status transition from '{from_status}' to '{to_status}'. "
+            f"Allowed transitions from '{from_status}': {allowed or 'None (terminal state)'}.",
+            field="status"
+        )
+    return True
+
+
 
 def validate_billing_payload(data: dict):
     """Validates billing calculations, charges, and payment status against Q07 rules."""
