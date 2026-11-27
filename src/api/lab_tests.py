@@ -43,6 +43,8 @@ def get_lab_test(test_id):
 def order_lab_test():
     data = request.get_json() or {}
     user = session.get("username", "doctor")
+    status = data.get("status", "Ordered")
+    bill_id = data.get("bill_id")
     new_id = lab_model.order_test(
         patient_id=data.get("patient_id"),
         doctor_id=data.get("doctor_id"),
@@ -52,10 +54,71 @@ def order_lab_test():
         ref_min=data.get("ref_min"),
         ref_max=data.get("ref_max"),
         notes=data.get("notes", ""),
-        performed_by=user
+        performed_by=user,
+        status=status,
+        bill_id=bill_id
     )
     test = lab_model.get_by_id(new_id)
     return jsonify({"message": "Lab test ordered successfully", "lab_test": test}), 201
+
+
+@lab_tests_bp.route("/lab-tests/<int:test_id>/status", methods=["PUT"])
+@require_permission("diagnostics", "edit")
+def update_lab_test_status(test_id):
+    data = request.get_json() or {}
+    user = session.get("username", "lab_technician")
+    new_status = data.get("status")
+    reason = data.get("reason")
+    verified_by = data.get("verified_by")
+    if not new_status:
+        return jsonify({"error": "Missing 'status' in request body."}), 400
+
+    updated = lab_model.update_status(
+        test_id=test_id,
+        new_status=new_status,
+        changed_by=user,
+        reason=reason,
+        validate_transition=True,
+        verified_by=verified_by
+    )
+    return jsonify({"message": f"Status updated to {new_status}", "lab_test": updated}), 200
+
+
+@lab_tests_bp.route("/lab-tests/<int:test_id>/collect", methods=["POST"])
+@require_permission("diagnostics", "edit")
+def collect_lab_sample(test_id):
+    data = request.get_json() or {}
+    user = session.get("username", "phlebotomist")
+    notes = data.get("notes", "")
+    updated = lab_model.collect_sample(test_id=test_id, collected_by=user, notes=notes)
+    return jsonify({"message": "Sample collected successfully", "lab_test": updated}), 200
+
+
+@lab_tests_bp.route("/lab-tests/<int:test_id>/verify", methods=["POST"])
+@require_permission("diagnostics", "edit")
+def verify_lab_result(test_id):
+    data = request.get_json() or {}
+    user = session.get("username", "pathologist")
+    notes = data.get("notes", "")
+    updated = lab_model.verify_result(test_id=test_id, verified_by=user, notes=notes)
+    return jsonify({"message": "Result verified successfully", "lab_test": updated}), 200
+
+
+@lab_tests_bp.route("/lab-tests/<int:test_id>/release", methods=["POST"])
+@require_permission("diagnostics", "edit")
+def release_lab_result(test_id):
+    data = request.get_json() or {}
+    user = session.get("username", "pathologist")
+    notes = data.get("notes", "")
+    updated = lab_model.release_result(test_id=test_id, released_by=user, notes=notes)
+    return jsonify({"message": "Result released successfully", "lab_test": updated}), 200
+
+
+@lab_tests_bp.route("/lab-tests/<int:test_id>/history", methods=["GET"])
+@require_permission("diagnostics", "view")
+def get_lab_test_history(test_id):
+    history = lab_model.get_status_history(test_id)
+    return jsonify(history), 200
 
 
 @lab_tests_bp.route("/lab-tests/<int:test_id>/result", methods=["POST"])

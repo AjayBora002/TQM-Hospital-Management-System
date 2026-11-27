@@ -212,13 +212,29 @@ CREATE TABLE IF NOT EXISTS lab_tests (
     unit           TEXT NOT NULL,
     ref_min        REAL NOT NULL,
     ref_max        REAL NOT NULL,
-    status         TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Completed','Cancelled')),
+    status         TEXT NOT NULL DEFAULT 'Ordered' CHECK(status IN ('Ordered', 'Billing Pending', 'Paid', 'Sample Pending', 'Collected', 'Processing', 'Verified', 'Released', 'Completed', 'Cancelled', 'Pending')),
     abnormal_flag  INTEGER NOT NULL DEFAULT 0 CHECK(abnormal_flag IN (0, 1)),
     notes          TEXT,
+    sample_collected_at TEXT,
+    verified_by    TEXT,
+    verified_at    TEXT,
+    bill_id        INTEGER,
     created_at     TEXT NOT NULL,
     completed_at   TEXT,
     FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
-    FOREIGN KEY (doctor_id)  REFERENCES doctors(doctor_id)  ON DELETE CASCADE
+    FOREIGN KEY (doctor_id)  REFERENCES doctors(doctor_id)  ON DELETE CASCADE,
+    FOREIGN KEY (bill_id)    REFERENCES bills(bill_id)      ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS lab_status_history (
+    history_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    test_id      INTEGER NOT NULL,
+    from_status  TEXT,
+    to_status    TEXT NOT NULL,
+    changed_by   TEXT NOT NULL DEFAULT 'system',
+    changed_at   TEXT NOT NULL,
+    reason       TEXT,
+    FOREIGN KEY (test_id) REFERENCES lab_tests(test_id) ON DELETE CASCADE
 );
 
 -- Automated Pharmacy Purchase Orders for Low-Stock Replenishment
@@ -1220,6 +1236,77 @@ def init_db():
                 "VALUES (?,?,?,?,?,?)",
                 seed_sched
             )
+
+    # 4b-4. Backward compatibility migration for lab_tests & lab_status_history
+    lab_sql_row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='lab_tests'").fetchone()
+    lab_sql = lab_sql_row[0] if lab_sql_row else ""
+    if "Ordered" not in lab_sql or "sample_collected_at" not in lab_sql:
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("PRAGMA legacy_alter_table = ON")
+        conn.execute("ALTER TABLE lab_tests RENAME TO _lab_tests_old")
+        all_lab_statuses = sorted(list(set(config.LAB_ORDER_STATUS) | {'Pending'}))
+        lab_check = ", ".join(f"'{s}'" for s in all_lab_statuses)
+        conn.execute(f"""
+        CREATE TABLE lab_tests (
+            test_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+            patient_id     INTEGER NOT NULL,
+            doctor_id      INTEGER NOT NULL,
+            test_name      TEXT NOT NULL,
+            category       TEXT NOT NULL,
+            result_value   REAL,
+            unit           TEXT NOT NULL,
+            ref_min        REAL NOT NULL,
+            ref_max        REAL NOT NULL,
+            status         TEXT NOT NULL DEFAULT 'Ordered' CHECK(status IN ({lab_check})),
+            abnormal_flag  INTEGER NOT NULL DEFAULT 0 CHECK(abnormal_flag IN (0, 1)),
+            notes          TEXT,
+            sample_collected_at TEXT,
+            verified_by    TEXT,
+            verified_at    TEXT,
+            bill_id        INTEGER,
+            created_at     TEXT NOT NULL,
+            completed_at   TEXT,
+            FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
+            FOREIGN KEY (doctor_id)  REFERENCES doctors(doctor_id)  ON DELETE CASCADE,
+            FOREIGN KEY (bill_id)    REFERENCES bills(bill_id)      ON DELETE SET NULL
+        )""")
+        old_cols = [r["name"] for r in conn.execute("PRAGMA table_info(_lab_tests_old)").fetchall()]
+        sample_col = "sample_collected_at" if "sample_collected_at" in old_cols else "NULL"
+        v_by_col = "verified_by" if "verified_by" in old_cols else "NULL"
+        v_at_col = "verified_at" if "verified_at" in old_cols else "NULL"
+        bill_col = "bill_id" if "bill_id" in old_cols else "NULL"
+        conn.execute(f"""
+        INSERT INTO lab_tests (
+            test_id, patient_id, doctor_id, test_name, category, result_value,
+            unit, ref_min, ref_max, status, abnormal_flag, notes,
+            sample_collected_at, verified_by, verified_at, bill_id, created_at, completed_at
+        )
+        SELECT 
+            test_id, patient_id, doctor_id, test_name, category, result_value,
+            unit, ref_min, ref_max, status, abnormal_flag, notes,
+            {sample_col}, {v_by_col}, {v_at_col}, {bill_col}, created_at, completed_at
+        FROM _lab_tests_old
+        """)
+        conn.execute("DROP TABLE _lab_tests_old")
+        conn.execute("PRAGMA legacy_alter_table = OFF")
+        conn.execute("PRAGMA foreign_keys = ON")
+
+    # Ensure lab_status_history references lab_tests (not _lab_tests_old)
+    lsh_sql_row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='lab_status_history'").fetchone()
+    lsh_sql = lsh_sql_row[0] if lsh_sql_row else ""
+    if "_lab_tests_old" in lsh_sql:
+        conn.execute("DROP TABLE IF EXISTS lab_status_history")
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS lab_status_history (
+            history_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+            test_id      INTEGER NOT NULL,
+            from_status  TEXT,
+            to_status    TEXT NOT NULL,
+            changed_by   TEXT NOT NULL DEFAULT 'system',
+            changed_at   TEXT NOT NULL,
+            reason       TEXT,
+            FOREIGN KEY (test_id) REFERENCES lab_tests(test_id) ON DELETE CASCADE
+        )""")
 
     # 4c. Seed Read-Only Drug Formulary if table empty
     form_count = conn.execute("SELECT COUNT(*) as c FROM formulary").fetchone()["c"]

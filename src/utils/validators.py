@@ -145,6 +145,39 @@ def validate_appointment_transition(from_status: str, to_status: str) -> bool:
     return True
 
 
+LAB_ORDER_TRANSITION_MAP = {
+    "Ordered": ["Billing Pending", "Cancelled"],
+    "Billing Pending": ["Paid", "Cancelled"],
+    "Paid": ["Sample Pending", "Cancelled"],
+    "Sample Pending": ["Collected", "Cancelled"],
+    "Collected": ["Processing", "Cancelled"],
+    "Processing": ["Verified", "Cancelled"],
+    "Verified": ["Released", "Cancelled"],
+    "Released": ["Completed", "Cancelled"],
+    "Completed": [],
+    "Cancelled": [],
+    "Pending": ["Ordered", "Billing Pending", "Paid", "Sample Pending", "Collected", "Completed", "Cancelled"]
+}
+
+
+def validate_lab_order_transition(from_status: str, to_status: str) -> bool:
+    """
+    Validates state machine transitions for lab orders:
+    Ordered -> Billing Pending -> Paid -> Sample Pending -> Collected -> Processing -> Verified -> Released.
+    """
+    if from_status == to_status:
+        return True
+    allowed = LAB_ORDER_TRANSITION_MAP.get(from_status)
+    if allowed is None:
+        raise ValidationError(f"Unknown initial lab order status '{from_status}'.", field="status")
+    if to_status not in allowed:
+        raise ValidationError(
+            f"Invalid lab order status transition from '{from_status}' to '{to_status}'. "
+            f"Allowed transitions from '{from_status}': {allowed or 'None (terminal state)'}.",
+            field="status"
+        )
+    return True
+
 
 def validate_billing_payload(data: dict):
     """Validates billing calculations, charges, and payment status against Q07 rules."""

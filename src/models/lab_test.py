@@ -21,7 +21,9 @@ def order_test(
     ref_min: float = None,
     ref_max: float = None,
     notes: str = "",
-    performed_by: str = "doctor"
+    performed_by: str = "doctor",
+    status: str = "Pending",
+    bill_id: int = None
 ):
     """
     Orders a diagnostic laboratory test for a patient.
@@ -73,11 +75,16 @@ def order_test(
         created_ts = _now()
         cur.execute(
             "INSERT INTO lab_tests "
-            "(patient_id, doctor_id, test_name, category, unit, ref_min, ref_max, status, abnormal_flag, notes, created_at) "
-            "VALUES (?,?,?,?,?,?,?,?,0,?,?)",
-            (patient_id, doctor_id, test_name.strip(), category, unit, float(ref_min), float(ref_max), "Pending", notes or "", created_ts)
+            "(patient_id, doctor_id, test_name, category, unit, ref_min, ref_max, status, abnormal_flag, notes, bill_id, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,0,?,?,?)",
+            (patient_id, doctor_id, test_name.strip(), category, unit, float(ref_min), float(ref_max), status or "Pending", notes or "", bill_id, created_ts)
         )
         test_id = cur.lastrowid
+        cur.execute(
+            "INSERT INTO lab_status_history (test_id, from_status, to_status, changed_by, changed_at, reason) "
+            "VALUES (?, NULL, ?, ?, ?, ?)",
+            (test_id, status or "Pending", performed_by, created_ts, notes or f"Lab test ordered ({status or 'Pending'})")
+        )
         log_audit(conn, "lab_tests", test_id, "INSERT", f"Ordered '{test_name}' for patient '{p['full_name']}'", performed_by)
         conn.commit()
         return test_id
@@ -112,11 +119,20 @@ def record_result(test_id: int, result_value: float, notes: str = "", performed_
         is_abnormal = 1 if (val < t["ref_min"] or val > t["ref_max"]) else 0
         completed_ts = _now()
 
+        # If legacy status "Pending", transition directly to "Completed" for backward compatibility
+        new_status = "Completed" if t["status"] == "Pending" else "Processing"
+
         conn.execute(
-            "UPDATE lab_tests SET result_value=?, status='Completed', abnormal_flag=?, notes=?, completed_at=? "
+            "UPDATE lab_tests SET result_value=?, status=?, abnormal_flag=?, notes=?, completed_at=COALESCE(completed_at, ?) "
             "WHERE test_id=?",
-            (val, is_abnormal, (notes or t["notes"] or "").strip(), completed_ts, test_id)
+            (val, new_status, is_abnormal, (notes or t["notes"] or "").strip(), completed_ts, test_id)
         )
+        if new_status != t["status"]:
+            conn.execute(
+                "INSERT INTO lab_status_history (test_id, from_status, to_status, changed_by, changed_at, reason) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (test_id, t["status"], new_status, performed_by, completed_ts, f"Result recorded: {val}")
+            )
         flag_desc = "ABNORMAL" if is_abnormal else "NORMAL"
         log_audit(
             conn, "lab_tests", test_id, "UPDATE",
@@ -125,6 +141,114 @@ def record_result(test_id: int, result_value: float, notes: str = "", performed_
         )
         conn.commit()
         return get_by_id(test_id)
+    finally:
+        conn.close()
+
+
+def update_status(test_id: int, new_status: str, changed_by: str = "system", reason: str = None, validate_transition: bool = True, verified_by: str = None):
+    from utils.validators import validate_lab_order_transition
+    conn = get_connection()
+    try:
+        t = conn.execute("SELECT * FROM lab_tests WHERE test_id = ?", (test_id,)).fetchone()
+        if not t:
+            raise ValidationError(f"Lab test #{test_id} not found", field="test_id")
+        from_status = t["status"]
+
+        if validate_transition:
+            validate_lab_order_transition(from_status, new_status)
+
+        # Gate 1: SR-LAB-05: Block sample collection and processing while linked bill is unpaid
+        if new_status in ("Collected", "Processing"):
+            if t["bill_id"]:
+                bill = conn.execute("SELECT payment_status FROM bills WHERE bill_id = ?", (t["bill_id"],)).fetchone()
+                if not bill or bill["payment_status"] != "Paid":
+                    raise ValidationError(
+                        f"Sample collection and processing blocked: Linked bill #{t['bill_id']} is unpaid (Status: {bill['payment_status'] if bill else 'Missing'}). (SR-LAB-05)",
+                        field="payment_status"
+                    )
+            elif from_status in ("Ordered", "Billing Pending"):
+                raise ValidationError(
+                    "Sample collection and processing blocked: Lab order requires payment before collection. (SR-LAB-05)",
+                    field="payment_status"
+                )
+
+        # Gate 2: Block release before verification
+        if new_status == "Released":
+            v_user = verified_by or t["verified_by"]
+            v_time = t["verified_at"]
+            if not v_user or (not v_time and not verified_by):
+                raise ValidationError(
+                    "Test result release blocked: Result must be verified by a pathologist or doctor before release.",
+                    field="verified_by"
+                )
+
+        now_ts = _now()
+        updates = ["status = ?"]
+        params = [new_status]
+
+        if new_status == "Collected":
+            updates.append("sample_collected_at = COALESCE(sample_collected_at, ?)")
+            params.append(now_ts)
+        elif new_status == "Verified":
+            v_user = verified_by or changed_by or "pathologist"
+            updates.append("verified_by = ?")
+            params.append(v_user)
+            updates.append("verified_at = COALESCE(verified_at, ?)")
+            params.append(now_ts)
+        elif new_status in ("Released", "Completed"):
+            updates.append("completed_at = COALESCE(completed_at, ?)")
+            params.append(now_ts)
+
+        params.append(test_id)
+        conn.execute(f"UPDATE lab_tests SET {', '.join(updates)} WHERE test_id = ?", params)
+        conn.execute(
+            "INSERT INTO lab_status_history (test_id, from_status, to_status, changed_by, changed_at, reason) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (test_id, from_status, new_status, changed_by or "system", now_ts, reason or f"Status transitioned to {new_status}")
+        )
+        log_audit(conn, "lab_tests", test_id, "UPDATE", f"Lab test #{test_id} transitioned from {from_status} to {new_status}", changed_by)
+        conn.commit()
+        return get_by_id(test_id)
+    finally:
+        conn.close()
+
+
+def link_bill(test_id: int, bill_id: int, changed_by: str = "billing_system"):
+    conn = get_connection()
+    try:
+        t = conn.execute("SELECT status FROM lab_tests WHERE test_id = ?", (test_id,)).fetchone()
+        if not t:
+            raise ValidationError(f"Lab test #{test_id} not found", field="test_id")
+        conn.execute("UPDATE lab_tests SET bill_id = ? WHERE test_id = ?", (bill_id, test_id))
+        conn.commit()
+    finally:
+        conn.close()
+    if t["status"] == "Ordered":
+        update_status(test_id, "Billing Pending", changed_by=changed_by, reason=f"Linked to bill #{bill_id}")
+    return get_by_id(test_id)
+
+
+def collect_sample(test_id: int, collected_by: str = "phlebotomist", notes: str = ""):
+    return update_status(test_id, "Collected", changed_by=collected_by, reason=notes or "Sample collected")
+
+
+def verify_result(test_id: int, verified_by: str = "pathologist", notes: str = ""):
+    return update_status(test_id, "Verified", changed_by=verified_by, verified_by=verified_by, reason=notes or "Result verified")
+
+
+def release_result(test_id: int, released_by: str = "pathologist", notes: str = ""):
+    return update_status(test_id, "Released", changed_by=released_by, reason=notes or "Result released to patient")
+
+
+def get_status_history(test_id: int):
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT history_id, test_id, from_status, to_status, changed_by, changed_at, reason "
+            "FROM lab_status_history WHERE test_id = ? ORDER BY history_id ASC",
+            (test_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
     finally:
         conn.close()
 
