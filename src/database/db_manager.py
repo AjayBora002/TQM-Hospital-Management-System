@@ -19,6 +19,42 @@ def get_connection():
     return conn
 
 
+# Single source of truth for seeded academic/demo users across DB and Auth UI
+SEEDED_DEMO_USERS = [
+    ("admin", "admin123", "Admin", "Dr. Ajay Bora (System Admin)", "admin@hospital.local"),
+    ("doctor", "doctor123", "Doctor", "Dr. Rajesh Sharma (Lead Cardiologist)", "doctor@hospital.local"),
+    ("receptionist", "recep123", "Receptionist", "Priya Verma (Front Desk Lead)", "reception@hospital.local"),
+    ("nurse", "nurse123", "Nurse", "Sister Sunita Patel (In-Charge Nurse)", "nurse@hospital.local"),
+    ("ward_manager", "ward123", "Ward Manager", "Vikram Joshi (Central Ward Supervisor)", "ward@hospital.local"),
+    ("lab_tech", "lab123", "Lab Technician", "Anil Kumar (Senior Medical Lab Tech)", "lab@hospital.local"),
+    ("desk_ent", "desk123", "OPD Desk Attendant", "Rajesh Kumar (ENT OPD Desk)", "desk.ent@hospital.local"),
+    ("desk_eye", "desk123", "OPD Desk Attendant", "Sunil Varma (Eye OPD Desk)", "desk.eye@hospital.local"),
+    ("desk_ortho", "desk123", "OPD Desk Attendant", "Amit Shah (Ortho OPD Desk)", "desk.ortho@hospital.local"),
+    ("desk_derma", "desk123", "OPD Desk Attendant", "Neha Gupta (Derma OPD Desk)", "desk.derma@hospital.local"),
+    ("cashier", "cash123", "Cashier", "Ramesh Gupta (Senior Billing Officer)", "cashier@hospital.local"),
+    ("hospital_manager", "hosp123", "Hospital Manager", "Dr. Sunita Rao (Medical Superintendent)", "manager@hospital.local"),
+    ("patient", "patient123", "Patient", "Rohan Sharma (Patient Portal)", "rohan.patient@example.com"),
+    ("quality_mgr", "quality123", "Quality Manager", "Dr. Ananya Roy (NABH Quality Director)", "quality@hospital.local"),
+    ("radiologist", "radio123", "Radiologist", "Dr. Deepak Varma (Chief Radiologist)", "radiology@hospital.local"),
+    ("ot_mgr", "ot123", "OT Manager", "Dr. Sanjay Malhotra (OT Coordinator)", "ot@hospital.local"),
+    ("blood_tech", "blood123", "Blood Bank Technician", "Kavita Nair (Blood Bank Officer)", "bloodbank@hospital.local"),
+    ("housekeeping_sup", "clean123", "Housekeeping Supervisor", "Mohan Lal (Sanitation Supervisor)", "housekeeping@hospital.local"),
+    ("biomed_eng", "biomed123", "Biomedical Engineer", "Eng. Suresh Nair (Bio-Medical Lead)", "biomed@hospital.local"),
+    ("hr_mgr", "hr123", "HR Manager", "Pooja Hegde (Chief People Officer)", "hr@hospital.local"),
+    ("store_mgr", "store123", "Store/Inventory Manager", "Alok Mathur (Central Stores Incharge)", "stores@hospital.local"),
+    ("tpa_desk", "tpa123", "Insurance/TPA Desk", "Neha Kothari (TPA & Claims Coordinator)", "insurance@hospital.local"),
+    ("ambulance_dispatch", "ems123", "Ambulance Dispatcher", "Gopal Singh (Emergency Dispatch Lead)", "ambulance@hospital.local"),
+    ("dietitian", "diet123", "Dietitian", "Dt. Shalini Menon (Chief Clinical Dietitian)", "dietetics@hospital.local"),
+    ("mrd_officer", "mrd123", "MRD Officer", "Suman Lata (MRD Officer)", "mrd@hospital.local"),
+    ("mortuary_attendant", "mort123", "Mortuary Attendant", "Dinesh Rawat (Mortuary Attendant)", "mortuary@hospital.local"),
+    ("cssd_tech", "cssd123", "CSSD Technician", "Ravi Shankar (Sterilization Tech)", "cssd@hospital.local"),
+    ("infection_control", "ic123", "Infection Control Nurse", "Sister Mary Thomas (Infection Control)", "infection@hospital.local"),
+    ("physiotherapist", "physio123", "Physiotherapist", "Dr. Shalini Menon (Lead PT)", "physio@hospital.local"),
+    ("security_officer", "sec123", "Security Officer", "Insp. Balram Yadav (Security Chief)", "security@hospital.local"),
+    ("telemed_doc", "tele123", "Telemedicine Doctor", "Dr. Ajay Bora (Virtual Health)", "telemed@hospital.local"),
+]
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS patients (
     patient_id     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1455,53 +1491,21 @@ def init_db():
             seed_meds
         )
 
-    # 6. Seed all 21 demo user accounts
+    # 6. Seed all demo user accounts from SEEDED_DEMO_USERS (single source of truth)
     now_str = datetime.now().isoformat(timespec="seconds")
-    demo_users = [
-        ("admin", _hash_pw("admin123"), "Admin", "Dr. Ajay Bora (System Admin)", "admin@hospital.local"),
-        ("doctor", _hash_pw("doctor123"), "Doctor", "Dr. Rajesh Sharma (Lead Cardiologist)", "doctor@hospital.local"),
-        ("receptionist", _hash_pw("recep123"), "Receptionist", "Priya Verma (Front Desk Lead)", "reception@hospital.local"),
-        ("nurse", _hash_pw("nurse123"), "Nurse", "Sister Sunita Patel (In-Charge Nurse)", "nurse@hospital.local"),
-        ("ward_manager", _hash_pw("ward123"), "Ward Manager", "Vikram Joshi (Central Ward Supervisor)", "ward@hospital.local"),
-        ("lab_tech", _hash_pw("lab123"), "Lab Technician", "Anil Kumar (Senior Medical Lab Tech)", "lab@hospital.local"),
-        ("desk_ent", _hash_pw("desk123"), "OPD Desk Attendant", "Rajesh Kumar (ENT OPD Desk)", "desk.ent@hospital.local"),
-        ("desk_eye", _hash_pw("desk123"), "OPD Desk Attendant", "Sunil Varma (Eye OPD Desk)", "desk.eye@hospital.local"),
-        ("desk_ortho", _hash_pw("desk123"), "OPD Desk Attendant", "Amit Shah (Ortho OPD Desk)", "desk.ortho@hospital.local"),
-        ("desk_derma", _hash_pw("desk123"), "OPD Desk Attendant", "Neha Gupta (Derma OPD Desk)", "desk.derma@hospital.local"),
-        ("cashier", _hash_pw("cash123"), "Cashier", "Ramesh Gupta (Senior Billing Officer)", "cashier@hospital.local"),
-        ("hospital_manager", _hash_pw("hosp123"), "Hospital Manager", "Dr. Sunita Rao (Medical Superintendent)", "manager@hospital.local"),
-        ("patient", _hash_pw("patient123"), "Patient", "Rohan Sharma (Patient Portal)", "rohan.patient@example.com"),
-        ("quality_mgr", _hash_pw("quality123"), "Quality Manager", "Dr. Ananya Roy (NABH Quality Director)", "quality@hospital.local"),
-        ("radiologist", _hash_pw("radio123"), "Radiologist", "Dr. Deepak Varma (Chief Radiologist)", "radiology@hospital.local"),
-        ("ot_mgr", _hash_pw("ot123"), "OT Manager", "Dr. Sanjay Malhotra (OT Coordinator)", "ot@hospital.local"),
-        ("blood_tech", _hash_pw("blood123"), "Blood Bank Technician", "Kavita Nair (Blood Bank Officer)", "bloodbank@hospital.local"),
-        ("housekeeping_sup", _hash_pw("clean123"), "Housekeeping Supervisor", "Mohan Lal (Sanitation Supervisor)", "housekeeping@hospital.local"),
-        ("biomed_eng", _hash_pw("biomed123"), "Biomedical Engineer", "Eng. Suresh Nair (Bio-Medical Lead)", "biomed@hospital.local"),
-        ("hr_mgr", _hash_pw("hr123"), "HR Manager", "Pooja Hegde (Chief People Officer)", "hr@hospital.local"),
-        ("store_mgr", _hash_pw("store123"), "Store/Inventory Manager", "Alok Mathur (Central Stores Incharge)", "stores@hospital.local"),
-        ("tpa_desk", _hash_pw("tpa123"), "Insurance/TPA Desk", "Neha Kothari (TPA & Claims Coordinator)", "insurance@hospital.local"),
-        ("ambulance_dispatch", _hash_pw("ems123"), "Ambulance Dispatcher", "Gopal Singh (Emergency Dispatch Lead)", "ambulance@hospital.local"),
-        ("dietitian", _hash_pw("diet123"), "Dietitian", "Dt. Shalini Menon (Chief Clinical Dietitian)", "dietetics@hospital.local"),
-        ("mrd_officer", _hash_pw("mrd123"), "MRD Officer", "Suman Lata (MRD Officer)", "mrd@hospital.local"),
-        ("mortuary_attendant", _hash_pw("mort123"), "Mortuary Attendant", "Dinesh Rawat (Mortuary Attendant)", "mortuary@hospital.local"),
-        ("cssd_tech", _hash_pw("cssd123"), "CSSD Technician", "Ravi Shankar (Sterilization Tech)", "cssd@hospital.local"),
-        ("infection_control", _hash_pw("ic123"), "Infection Control Nurse", "Sister Mary Thomas (Infection Control)", "infection@hospital.local"),
-        ("physiotherapist", _hash_pw("physio123"), "Physiotherapist", "Dr. Shalini Menon (Lead PT)", "physio@hospital.local"),
-        ("security_officer", _hash_pw("sec123"), "Security Officer", "Insp. Balram Yadav (Security Chief)", "security@hospital.local"),
-        ("telemed_doc", _hash_pw("tele123"), "Telemedicine Doctor", "Dr. Ajay Bora (Virtual Health)", "telemed@hospital.local"),
-    ]
-    for u in demo_users:
-        exists = conn.execute("SELECT 1 FROM users WHERE username = ?", (u[0],)).fetchone()
+    for username, raw_pw, role, full_name, email in SEEDED_DEMO_USERS:
+        pw_hash = _hash_pw(raw_pw)
+        exists = conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone()
         if not exists:
             conn.execute(
                 "INSERT INTO users (username, password_hash, role, full_name, email, created_at) VALUES (?,?,?,?,?,?)",
-                (u[0], u[1], u[2], u[3], u[4], now_str)
+                (username, pw_hash, role, full_name, email, now_str)
             )
         else:
             # Update password and role to ensure consistency
             conn.execute(
                 "UPDATE users SET password_hash = ?, role = ?, full_name = ?, email = ? WHERE username = ?",
-                (u[1], u[2], u[3], u[4], u[0])
+                (pw_hash, role, full_name, email, username)
             )
 
     # 7. Seed Departments & Ensure Columns

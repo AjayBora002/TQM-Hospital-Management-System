@@ -26,6 +26,7 @@ class TestApiPermissionsCoverage(unittest.TestCase):
             "login_page",
             "about_page",
             "auth.login",
+            "auth.demo_login",
             "auth.logout",
             "auth.get_csrf_token",
             "auth.get_demo_accounts",

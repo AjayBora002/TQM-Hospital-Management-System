@@ -386,6 +386,13 @@
                 </div>
 
                 <div class="topbar-right">
+                    {% if demo_enabled %}
+                    <span class="demo-header-pill" id="demoModeTopbarBadge" title="Academic Demo Mode is active">DEMO MODE</span>
+                    <button type="button" class="btn btn-secondary btn-sm" id="switchRoleBtn" onclick="executeSwitchRole()" title="Log out and switch role from Demo Access directory">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5"></path><path d="M4 20L21 3"></path><path d="M21 16v5h-5"></path><path d="M15 15l6 6"></path><path d="M4 4l5 5"></path></svg>
+                        <span>Switch Role</span>
+                    </button>
+                    {% endif %}
                     <div class="branch-selector-wrapper">
                         <svg class="branch-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l8-4v18M13 7h6a2 2 0 0 1 2 2v12"></path></svg>
                         <select class="branch-select" id="branchSelect" title="Hospital Facility Branch">
@@ -553,63 +560,24 @@
                 <div class="modal-icon-success" style="background:#e0f2fe; color:var(--primary); font-size:1.3rem;">🔐</div>
                 <div>
                     <div class="modal-title">Switch Active Role / User Login</div>
-                    <div style="font-size:0.8rem; color:var(--text-muted);">Role-Based Access Control (Admin, Doctor, Receptionist)</div>
+                    <div style="font-size:0.8rem; color:var(--text-muted);">Sign out to choose another role or sign in with credentials</div>
                 </div>
             </div>
             <div class="modal-body" style="margin-bottom: 1rem;">
-                <div style="margin-bottom: 14px;">
-                    <div style="font-size:0.82rem; font-weight:600; color:var(--text-dark); margin-bottom:8px;">Fast-Switch Role Profile (All 10 Stakeholder Roles):</div>
-                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('admin', 'admin123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#2563eb;">👑 1. Admin</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Dr. Ajay Bora (System Admin)</div>
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('hospital_manager', 'hosp123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#6366f1;">🏥 2. Hospital Manager</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Dr. Sunita Rao (Medical Director)</div>
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('receptionist', 'recep123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#d97706;">📋 3. Receptionist</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Priya Verma (Front Desk Lead)</div>
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('doctor', 'doctor123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#059669;">👨‍⚕️ 4. Doctor</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Dr. Rajesh Sharma (Lead Cardiologist)</div>
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('nurse', 'nurse123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#8b5cf6;">👩‍⚕️ 5. Nurse</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Sister Sunita Patel (Cardiac Ward)</div>
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('ward_manager', 'ward123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#ec4899;">🛏️ 6. Ward Manager</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Vikram Joshi (Bed Management)</div>
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('lab_tech', 'lab123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#06b6d4;">🧪 7. Lab Tech</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Anil Kumar (Medical Diagnostics)</div>
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('pharmacist', 'pharma123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#14b8a6;">💊 8. Pharmacist</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Meena Iyer (Dispensary Lead)</div>
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('cashier', 'cash123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#f97316;">💳 9. Cashier</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Ramesh Gupta (Billing Officer)</div>
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="quickLogin('patient', 'patient123')" style="text-align:left; padding:8px 10px; cursor:pointer;">
-                            <div style="font-weight:700; color:#64748b;">👤 10. Patient</div>
-                            <div style="font-size:0.72rem; color:var(--text-muted);">Rohan Sharma (Patient Portal)</div>
-                        </button>
-                    </div>
+                {% if demo_enabled %}
+                <div style="margin-bottom: 14px; padding:12px; background:var(--color-bg-subtle); border-radius:8px; border:1px solid var(--color-bg-muted);">
+                    <p style="font-size:0.82rem; margin:0 0 8px 0; color:var(--color-text-main);">Demo Mode is active. Use the one-click Demo Access directory to switch across all hospital roles.</p>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="executeSwitchRole()">Open Demo Role Directory</button>
                 </div>
-                <div style="border-top: 1px solid var(--border-color); padding-top: 12px;">
+                {% endif %}
+                <div>
                     <div class="form-group" style="margin-bottom:8px;">
                         <label style="font-size:0.82rem;">Username</label>
-                        <input type="text" id="login-username" class="form-control" placeholder="admin, doctor, receptionist">
+                        <input type="text" id="login-username" class="form-control" placeholder="admin, doctor, receptionist" value="">
                     </div>
                     <div class="form-group" style="margin-bottom:8px;">
                         <label style="font-size:0.82rem;">Password</label>
-                        <input type="password" id="login-password" class="form-control" placeholder="••••••••">
+                        <input type="password" id="login-password" class="form-control" placeholder="Enter password" value="">
                     </div>
                 </div>
             </div>

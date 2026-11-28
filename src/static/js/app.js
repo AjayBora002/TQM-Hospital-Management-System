@@ -1331,6 +1331,14 @@ async function executeLogout() {
 }
 window.executeLogout = executeLogout;
 
+async function executeSwitchRole() {
+    try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+    } catch(e) {}
+    window.location.href = '/login#demoAccessSection';
+}
+window.executeSwitchRole = executeSwitchRole;
+
 function toggleSidebar() {
     const sb = document.getElementById('appSidebar');
     if (sb) sb.classList.toggle('collapsed');
@@ -1850,7 +1858,12 @@ async function initApp() {
 
     // Load current user and initial dashboard view
     await loadCurrentUser();
-    loadDashboardData();
+    const initialHash = window.location.hash.replace('#/', '').replace('#', '');
+    if (initialHash) {
+        switchTab(initialHash, false);
+    } else {
+        loadDashboardData();
+    }
     if (activeUserRole === 'Admin' || activeUserRole === 'Hospital Manager') {
         loadBackupStatus();
     }

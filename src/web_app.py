@@ -24,7 +24,8 @@ from config import (
     DEFECT_SEVERITY, DEFECT_STATUS, ALLERGIES, STANDARD_APPOINTMENT_SLOTS,
     USER_ROLES, DOSAGE_FREQUENCIES, ADMISSION_STATUS,
     DOCTOR_SPECIALIZATIONS, ORDER_TYPES, ORDER_URGENCIES,
-    ORDER_STATUSES, TOKEN_STATUSES, MESSAGE_URGENCIES
+    ORDER_STATUSES, TOKEN_STATUSES, MESSAGE_URGENCIES,
+    is_demo_mode, DEMO_ROLE_GROUPS
 )
 from database.db_manager import init_db
 from api import register_api
@@ -116,13 +117,23 @@ def login_page():
     # If already logged in, go straight to the app
     if session.get("user_id"):
         return redirect(url_for("index"))
-    from api.auth import DEMO_PERSONAS
-    demo_enabled = os.environ.get("HMS_DEMO", "0") == "1"
+    from api.auth import get_demo_cards_from_db
+    demo_enabled = is_demo_mode()
+    demo_cards = get_demo_cards_from_db() if demo_enabled else []
+    grouped_cards = {}
+    if demo_enabled:
+        for grp in DEMO_ROLE_GROUPS:
+            items = [c for c in demo_cards if c["group"] == grp]
+            if items:
+                grouped_cards[grp] = items
     return render_template(
         "login.html",
         title=APP_TITLE,
         demo_enabled=demo_enabled,
-        demo_personas=DEMO_PERSONAS
+        demo_cards=demo_cards,
+        demo_grouped_cards=grouped_cards,
+        demo_groups=DEMO_ROLE_GROUPS,
+        csrf_token=session.get("csrf_token", "")
     )
 
 
@@ -135,6 +146,7 @@ def index():
     return render_template(
         "index.html",
         title=APP_TITLE,
+        demo_enabled=is_demo_mode(),
         genders=GENDERS,
         blood_groups=BLOOD_GROUPS,
         departments=DEPARTMENTS,

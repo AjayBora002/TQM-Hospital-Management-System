@@ -2,51 +2,162 @@
 auth.py -- REST API Blueprint for Authentication, Password Management, and RBAC Me Endpoint.
 """
 import time
-import os
+import secrets
 from flask import Blueprint, request, jsonify, session
 from models import user as user_model
-from auth.permissions import get_user_permissions, require_permission, SESSION_IDLE_TIMEOUT_SECONDS
+from auth.permissions import (
+    ALL_ROLES, ROLE_PERMISSIONS, get_user_permissions,
+    require_permission, SESSION_IDLE_TIMEOUT_SECONDS
+)
 from utils.exception_handler import ValidationError
-from database.db_manager import get_connection, log_audit
+from database.db_manager import get_connection, log_audit, SEEDED_DEMO_USERS
+from config import (
+    is_demo_mode, ROLE_LANDING, ROLE_UI_METADATA, DEMO_ROLE_GROUPS,
+    get_role_landing_tab, get_role_landing_route
+)
 
 auth_bp = Blueprint("auth", __name__)
 
+SEEDED_DEMO_USERNAMES = {u[0] for u in SEEDED_DEMO_USERS}
 
-# 21 Demo Account personas available in Demo/Dev Mode
-DEMO_PERSONAS = [
-    {"username": "admin", "role": "Admin", "name": "Dr. Ajay Bora (System Admin)", "password": "admin123", "domain": "Administration"},
-    {"username": "hospital_manager", "role": "Hospital Manager", "name": "Dr. Sunita Rao (Medical Supt.)", "password": "hosp123", "domain": "Hospital Oversight"},
-    {"username": "doctor", "role": "Doctor", "name": "Dr. Rajesh Sharma (Lead Cardiologist)", "password": "doctor123", "domain": "Clinical Consultation"},
-    {"username": "nurse", "role": "Nurse", "name": "Sister Sunita Patel (Head Nurse)", "password": "nurse123", "domain": "Nursing Station & MAR"},
-    {"username": "ward_manager", "role": "Ward Manager", "name": "Vikram Joshi (Ward Supervisor)", "password": "ward123", "domain": "Inpatient Beds"},
-    {"username": "receptionist", "role": "Receptionist", "name": "Priya Verma (Front Desk Lead)", "password": "recep123", "domain": "Front Office & Queue"},
-    {"username": "lab_tech", "role": "Lab Technician", "name": "Anil Kumar (Sr. Lab Tech)", "password": "lab123", "domain": "Laboratory & LIS"},
-    {"username": "desk_ent", "role": "OPD Desk Attendant", "name": "Rajesh Kumar (ENT OPD Desk)", "password": "desk123", "domain": "ENT Token Counter"},
-    {"username": "desk_eye", "role": "OPD Desk Attendant", "name": "Sunil Varma (Eye OPD Desk)", "password": "desk123", "domain": "Eye Token Counter"},
-    {"username": "desk_ortho", "role": "OPD Desk Attendant", "name": "Amit Shah (Ortho OPD Desk)", "password": "desk123", "domain": "Ortho Token Counter"},
-    {"username": "desk_derma", "role": "OPD Desk Attendant", "name": "Neha Gupta (Derma OPD Desk)", "password": "desk123", "domain": "Derma Token Counter"},
-    {"username": "cashier", "role": "Cashier", "name": "Ramesh Gupta (Billing Officer)", "password": "cash123", "domain": "Finance & Cashier"},
-    {"username": "patient", "role": "Patient", "name": "Rohan Sharma (Patient)", "password": "patient123", "domain": "Patient Portal"},
-    {"username": "quality_mgr", "role": "Quality Manager", "name": "Dr. Ananya Roy (NABH Lead)", "password": "quality123", "domain": "Quality & Governance"},
-    {"username": "radiologist", "role": "Radiologist", "name": "Dr. Deepak Varma (Radiologist)", "password": "radio123", "domain": "Radiology & Imaging"},
-    {"username": "ot_mgr", "role": "OT Manager", "name": "Dr. Sanjay Malhotra (OT Lead)", "password": "ot123", "domain": "Operation Theatre"},
-    {"username": "blood_tech", "role": "Blood Bank Technician", "name": "Kavita Nair (Blood Officer)", "password": "blood123", "domain": "Blood Bank"},
-    {"username": "housekeeping_sup", "role": "Housekeeping Supervisor", "name": "Mohan Lal (Sanitation Sup.)", "password": "clean123", "domain": "Housekeeping"},
-    {"username": "biomed_eng", "role": "Biomedical Engineer", "name": "Eng. Suresh Nair (BioMed)", "password": "biomed123", "domain": "Medical Equipment"},
-    {"username": "hr_mgr", "role": "HR Manager", "name": "Pooja Hegde (HR Director)", "password": "hr123", "domain": "Staff & Roster"},
-    {"username": "store_mgr", "role": "Store/Inventory Manager", "name": "Alok Mathur (Stores)", "password": "store123", "domain": "Stores & Consumables"},
-    {"username": "tpa_desk", "role": "Insurance/TPA Desk", "name": "Neha Kothari (TPA Lead)", "password": "tpa123", "domain": "Insurance & Claims"},
-    {"username": "ambulance_dispatch", "role": "Ambulance Dispatcher", "name": "Gopal Singh (EMS Lead)", "password": "ems123", "domain": "Fleet & Dispatch"},
-    {"username": "dietitian", "role": "Dietitian", "name": "Dt. Shalini Menon (Dietitian)", "password": "diet123", "domain": "Diet & Nutrition"}
-,
-    {"username": "mrd_officer", "role": "MRD Officer", "name": "Suman Lata (MRD Officer)", "password": "mrd123", "domain": "Medical Records & ICD"},
-    {"username": "mortuary_attendant", "role": "Mortuary Attendant", "name": "Dinesh Rawat (Mortuary Attendant)", "password": "mort123", "domain": "Mortuary & Decedents"},
-    {"username": "cssd_tech", "role": "CSSD Technician", "name": "Ravi Shankar (Sterilization Tech)", "password": "cssd123", "domain": "CSSD & Autoclave"},
-    {"username": "infection_control", "role": "Infection Control Nurse", "name": "Sister Mary Thomas (Infection Control)", "password": "ic123", "domain": "HAI Surveillance"},
-    {"username": "physiotherapist", "role": "Physiotherapist", "name": "Dr. Shalini Menon (Lead PT)", "password": "physio123", "domain": "Rehab & Physiotherapy"},
-    {"username": "security_officer", "role": "Security Officer", "name": "Insp. Balram Yadav (Security Chief)", "password": "sec123", "domain": "Gate & Campus Security"},
-    {"username": "telemed_doc", "role": "Telemedicine Doctor", "name": "Dr. Ajay Bora (Virtual Health)", "password": "tele123", "domain": "Teleconsultation & Remote Care"}
-]
+
+def _describe_role_capabilities(role: str, dept_names=None) -> str:
+    """Derive a concise 1-line capability summary from ROLE_UI_METADATA or permissions.py."""
+    if role == "OPD Desk Attendant" and dept_names:
+        dept_str = ", ".join(dept_names)
+        return f"Check-in {dept_str} patients, issue tokens, and advance live queue."
+    meta = ROLE_UI_METADATA.get(role)
+    if meta and meta.get("description"):
+        return meta["description"]
+    mods = list(ROLE_PERMISSIONS.get(role, {}).keys())[:4]
+    if mods:
+        return f"Access {', '.join(m.replace('_', ' ') for m in mods)} workflows."
+    return "Access authorized hospital workspace."
+
+
+def _build_demo_personas():
+    """Build DEMO_PERSONAS dynamically from db_manager.SEEDED_DEMO_USERS and permissions.py."""
+    personas = []
+    for username, raw_pw, role, full_name, email in SEEDED_DEMO_USERS:
+        if role not in ALL_ROLES:
+            continue
+        meta = ROLE_UI_METADATA.get(role, {})
+        personas.append({
+            "username": username,
+            "role": role,
+            "name": full_name,
+            "password": raw_pw,
+            "domain": meta.get("group", "Admin"),
+            "icon": meta.get("icon", "user"),
+            "description": _describe_role_capabilities(role),
+            "landing_tab": get_role_landing_tab(role),
+            "landing_route": get_role_landing_route(role),
+        })
+    return personas
+
+
+# Dynamically derived from db_manager.SEEDED_DEMO_USERS + permissions.ALL_ROLES (never drifts)
+DEMO_PERSONAS = _build_demo_personas()
+
+
+def get_demo_cards_from_db():
+    """
+    Query active seeded demo users directly from SQLite and join department scopes,
+    enriched with role permissions & UI metadata from config + permissions.py.
+    Returns card dicts WITHOUT passwords. Users created later by an admin are excluded.
+    """
+    if not SEEDED_DEMO_USERNAMES:
+        return []
+    conn = get_connection()
+    try:
+        placeholders = ",".join("?" for _ in SEEDED_DEMO_USERNAMES)
+        rows = conn.execute(
+            f"SELECT user_id, username, role, full_name, email FROM users WHERE username IN ({placeholders})",
+            tuple(SEEDED_DEMO_USERNAMES),
+        ).fetchall()
+
+        dept_rows = conn.execute("""
+            SELECT ud.user_id, d.name AS dept_name, d.code AS dept_code
+            FROM user_departments ud
+            JOIN departments d ON d.department_id = ud.department_id
+        """).fetchall()
+        user_depts = {}
+        for dr in dept_rows:
+            user_depts.setdefault(dr["user_id"], []).append(
+                {"name": dr["dept_name"], "code": dr["dept_code"]}
+            )
+
+        row_by_username = {r["username"]: r for r in rows}
+        cards = []
+        # Preserve canonical seed order from SEEDED_DEMO_USERS
+        for username, _pw, seed_role, _seed_name, _email in SEEDED_DEMO_USERS:
+            r = row_by_username.get(username)
+            if not r:
+                continue
+            role = r["role"]
+            if role not in ROLE_PERMISSIONS:
+                continue
+            meta = ROLE_UI_METADATA.get(role, {})
+            depts = user_depts.get(r["user_id"], [])
+            dept_names = [d["name"] for d in depts]
+            cards.append({
+                "username": r["username"],
+                "role": role,
+                "full_name": r["full_name"],
+                "group": meta.get("group", "Admin"),
+                "icon": meta.get("icon", "user"),
+                "description": _describe_role_capabilities(role, dept_names=dept_names),
+                "departments": depts,
+                "landing_tab": get_role_landing_tab(role),
+                "landing_route": get_role_landing_route(role),
+            })
+        return cards
+    finally:
+        conn.close()
+
+
+def _establish_user_session(user: dict, audit_action: str = "UPDATE", audit_details: str = None, message: str = "Login successful"):
+    """Establishes an authenticated Flask session with rotated CSRF token and audit log."""
+    session.clear()
+    session["user_id"] = user["user_id"]
+    session["username"] = user["username"]
+    session["role"] = user["role"]
+    session["full_name"] = user["full_name"]
+    session["last_activity"] = time.time()
+    session["csrf_token"] = secrets.token_hex(32)
+
+    details = audit_details or f"User '{user['username']}' logged in successfully (Role: {user['role']})"
+    try:
+        conn = get_connection()
+        try:
+            log_audit(
+                conn=conn,
+                table_name="users",
+                record_id=user["user_id"],
+                action=audit_action,
+                details=details,
+                user=user["username"]
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"[Login Audit Log Error] {e}")
+
+    permissions = get_user_permissions(user["role"])
+    landing_tab = get_role_landing_tab(user["role"])
+    landing_route = get_role_landing_route(user["role"])
+
+    return {
+        "success": True,
+        "message": message,
+        "user": user,
+        "permissions": permissions,
+        "csrf_token": session["csrf_token"],
+        "timeout_seconds": SESSION_IDLE_TIMEOUT_SECONDS,
+        "landing_tab": landing_tab,
+        "landing_route": landing_route,
+    }
 
 
 @auth_bp.route("/auth/login", methods=["POST"])
@@ -66,42 +177,49 @@ def login():
     if not user:
         return jsonify({"error": "Invalid username or password"}), 401
 
-    # Establish secure session
-    session.clear()
-    session["user_id"] = user["user_id"]
-    session["username"] = user["username"]
-    session["role"] = user["role"]
-    session["full_name"] = user["full_name"]
-    session["last_activity"] = time.time()
+    payload = _establish_user_session(
+        user,
+        audit_action="UPDATE",
+        audit_details=f"User '{user['username']}' logged in successfully (Role: {user['role']})",
+        message="Login successful",
+    )
+    return jsonify(payload), 200
 
-    # Log successful login event
+
+@auth_bp.route("/auth/demo-login", methods=["POST"])
+def demo_login():
+    """One-click Demo Access login gated by HMS_DEMO_MODE and restricted to seeded demo users."""
+    if not is_demo_mode():
+        return jsonify({"error": "Demo mode is disabled"}), 404
+
+    data = request.get_json() or {}
+    username = data.get("username", "").strip()
+    if not username:
+        return jsonify({"error": "Username is required"}), 400
+
+    if username not in SEEDED_DEMO_USERNAMES:
+        return jsonify({"error": "Demo login is only allowed for seeded demo accounts"}), 403
+
+    conn = get_connection()
     try:
-        conn = get_connection()
-        try:
-            log_audit(
-                conn=conn,
-                table_name="users",
-                record_id=user["user_id"],
-                action="UPDATE",
-                details=f"User '{user['username']}' logged in successfully (Role: {user['role']})",
-                user=user["username"]
-            )
-            conn.commit()
-        finally:
-            conn.close()
-    except Exception as e:
-        print(f"[Login Audit Log Error] {e}")
+        row = conn.execute(
+            "SELECT user_id, username, role, full_name, email FROM users WHERE username = ?",
+            (username,)
+        ).fetchone()
+    finally:
+        conn.close()
 
-    permissions = get_user_permissions(user["role"])
+    if not row:
+        return jsonify({"error": "Seeded demo user not found"}), 404
 
-    return jsonify({
-        "success": True,
-        "message": "Login successful",
-        "user": user,
-        "permissions": permissions,
-        "csrf_token": session.get("csrf_token"),
-        "timeout_seconds": SESSION_IDLE_TIMEOUT_SECONDS
-    }), 200
+    user = dict(row)
+    payload = _establish_user_session(
+        user,
+        audit_action="DEMO LOGIN",
+        audit_details=f"DEMO LOGIN for '{user['username']}' (Role: {user['role']})",
+        message=f"Signed in as {user['full_name']}",
+    )
+    return jsonify(payload), 200
 
 
 @auth_bp.route("/auth/logout", methods=["POST"])
@@ -291,14 +409,14 @@ def get_csrf_token():
 
 @auth_bp.route("/auth/demo-accounts", methods=["GET"])
 def get_demo_accounts():
-    """Returns demo accounts for quick role switching when HMS_DEMO=1."""
-    demo_enabled = os.environ.get("HMS_DEMO", "1") != "0"
-    if not demo_enabled:
-        return jsonify({"enabled": False, "accounts": []}), 200
+    """Returns seeded demo role cards when HMS_DEMO_MODE is enabled (404 when off)."""
+    if not is_demo_mode():
+        return jsonify({"error": "Demo mode is disabled"}), 404
 
     return jsonify({
         "enabled": True,
-        "accounts": DEMO_PERSONAS
+        "groups": DEMO_ROLE_GROUPS,
+        "accounts": get_demo_cards_from_db(),
     }), 200
 
 

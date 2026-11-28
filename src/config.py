@@ -157,6 +157,215 @@ PRESCRIPTION_STATUS = ["Active", "Dispensed", "Completed", "Discontinued"]
 # ---- Automated Database Backup ---------------------------------------------
 BACKUP_DIR = os.path.join(BASE_DIR, "backups")
 
+# ---- Demo Mode & Role Landing Configuration (Single Source of Truth) -------
+def is_demo_mode() -> bool:
+    """
+    Returns True if Demo Access Mode is enabled.
+    Controlled by HMS_DEMO_MODE (defaults to '1' for this academic build).
+    Also honors legacy HMS_DEMO env var if HMS_DEMO_MODE is unset.
+    """
+    val = os.environ.get("HMS_DEMO_MODE")
+    if val is None:
+        val = os.environ.get("HMS_DEMO", "1")
+    return str(val).strip().lower() not in ("0", "false", "no", "off", "")
+
+
+ROLE_LANDING = {
+    "Admin": "dashboard",
+    "Hospital Manager": "dashboard",
+    "Doctor": "emr",
+    "Nurse": "nursing",
+    "Ward Manager": "bedboard",
+    "Receptionist": "patients",
+    "OPD Desk Attendant": "opd-desk",
+    "Lab Technician": "lab",
+    "Cashier": "billing",
+    "Patient": "portal",
+    "Quality Manager": "audit",
+    "Radiologist": "radiology",
+    "OT Manager": "ot",
+    "Blood Bank Technician": "bloodbank",
+    "Housekeeping Supervisor": "housekeeping",
+    "Biomedical Engineer": "biomedical",
+    "HR Manager": "staff",
+    "Store/Inventory Manager": "facility",
+    "Insurance/TPA Desk": "insurance",
+    "Ambulance Dispatcher": "ambulance",
+    "Dietitian": "dietetics",
+    "MRD Officer": "mrd",
+    "Mortuary Attendant": "mortuary",
+    "CSSD Technician": "cssd",
+    "Infection Control Nurse": "infection-control",
+    "Physiotherapist": "physiotherapy",
+    "Security Officer": "security-log",
+    "Telemedicine Doctor": "telemedicine",
+}
+
+
+def get_role_landing_tab(role: str) -> str:
+    """Returns the SPA landing tab id for a role, defaulting to 'dashboard'."""
+    return ROLE_LANDING.get(role, "dashboard")
+
+
+def get_role_landing_route(role: str) -> str:
+    """Returns the full SPA landing route (e.g. '/#emr') for a role."""
+    return f"/#{get_role_landing_tab(role)}"
+
+
+DEMO_ROLE_GROUPS = [
+    "Front Office",
+    "Clinical",
+    "Diagnostics",
+    "Inpatient",
+    "Finance",
+    "Support",
+    "Quality",
+    "Admin",
+]
+
+ROLE_UI_METADATA = {
+    "Receptionist": {
+        "group": "Front Office",
+        "icon": "clipboard-user",
+        "description": "Register UHID/ABHA patients, book non-overlapping slots, and issue visitor passes.",
+    },
+    "OPD Desk Attendant": {
+        "group": "Front Office",
+        "icon": "ticket",
+        "description": "Manage department check-in, issue sequential tokens, and call waiting patients.",
+    },
+    "Patient": {
+        "group": "Front Office",
+        "icon": "user",
+        "description": "View personal appointments, verified lab reports, prescriptions, and bills.",
+    },
+    "Doctor": {
+        "group": "Clinical",
+        "icon": "stethoscope",
+        "description": "Review 360° EMR charts, record SOAP notes, write clinical orders, and e-prescribe.",
+    },
+    "Telemedicine Doctor": {
+        "group": "Clinical",
+        "icon": "video",
+        "description": "Conduct remote teleconsultations and update virtual encounter records.",
+    },
+    "OT Manager": {
+        "group": "Clinical",
+        "icon": "activity",
+        "description": "Coordinate surgical schedules and verify WHO Surgical Safety Checklists.",
+    },
+    "Physiotherapist": {
+        "group": "Clinical",
+        "icon": "heart-pulse",
+        "description": "Log inpatient/outpatient physiotherapy rehabilitation plans and progress sessions.",
+    },
+    "Dietitian": {
+        "group": "Clinical",
+        "icon": "utensils",
+        "description": "Prescribe therapeutic clinical diets and track allergy-safe meal delivery.",
+    },
+    "MRD Officer": {
+        "group": "Clinical",
+        "icon": "folder",
+        "description": "Assign ICD diagnostic codes and track medical record archive requests.",
+    },
+    "Lab Technician": {
+        "group": "Diagnostics",
+        "icon": "flask",
+        "description": "Enforce paid-sample gates, enter quantitative values, and release verified reports.",
+    },
+    "Radiologist": {
+        "group": "Diagnostics",
+        "icon": "scan",
+        "description": "Review imaging modalities (X-Ray, CT, MRI) and sign diagnostic findings.",
+    },
+    "Blood Bank Technician": {
+        "group": "Diagnostics",
+        "icon": "droplet",
+        "description": "Screen blood donors, track component inventory, and process cross-match requests.",
+    },
+    "Nurse": {
+        "group": "Inpatient",
+        "icon": "syringe",
+        "description": "Record ward vitals, execute MAR doses, acknowledge doctor orders, and sign handovers.",
+    },
+    "Ward Manager": {
+        "group": "Inpatient",
+        "icon": "bed",
+        "description": "Manage ward bed allocation matrix, inpatient transfers, and turnover status.",
+    },
+    "Infection Control Nurse": {
+        "group": "Inpatient",
+        "icon": "shield-alert",
+        "description": "Monitor HAI surveillance cases and enforce isolation & hygiene audits.",
+    },
+    "Cashier": {
+        "group": "Finance",
+        "icon": "credit-card",
+        "description": "Generate itemized bills, collect IPD advance deposits, and settle payments.",
+    },
+    "Insurance/TPA Desk": {
+        "group": "Finance",
+        "icon": "file-check",
+        "description": "Submit cashless TPA pre-authorizations and reconcile insurance claims.",
+    },
+    "Housekeeping Supervisor": {
+        "group": "Support",
+        "icon": "sparkles",
+        "description": "Coordinate terminal bed sanitization and biohazard cleaning turnaround tasks.",
+    },
+    "Biomedical Engineer": {
+        "group": "Support",
+        "icon": "wrench",
+        "description": "Track medical equipment preventive maintenance and calibration certificates.",
+    },
+    "Store/Inventory Manager": {
+        "group": "Support",
+        "icon": "boxes",
+        "description": "Manage hospital infrastructure tickets, consumables, and supply requisitions.",
+    },
+    "Ambulance Dispatcher": {
+        "group": "Support",
+        "icon": "truck",
+        "description": "Dispatch ALS/BLS emergency ambulances and track active fleet trips.",
+    },
+    "CSSD Technician": {
+        "group": "Support",
+        "icon": "shield-check",
+        "description": "Log autoclave sterilization cycles and validate chemical indicator passes.",
+    },
+    "Mortuary Attendant": {
+        "group": "Support",
+        "icon": "archive",
+        "description": "Maintain decedent cold-chamber intake registry and authorized release logs.",
+    },
+    "Quality Manager": {
+        "group": "Quality",
+        "icon": "award",
+        "description": "Audit NABH checklists, investigate CAPA incidents, inspect logs, and track SPC.",
+    },
+    "Admin": {
+        "group": "Admin",
+        "icon": "shield",
+        "description": "Full hospital operational KPI oversight, RBAC user setup, backups, and security.",
+    },
+    "Hospital Manager": {
+        "group": "Admin",
+        "icon": "building",
+        "description": "Executive KPI dashboard monitoring, departmental approvals, and throughput oversight.",
+    },
+    "HR Manager": {
+        "group": "Admin",
+        "icon": "users",
+        "description": "Administer staff directory, shift duty rosters, and leave approvals.",
+    },
+    "Security Officer": {
+        "group": "Admin",
+        "icon": "lock",
+        "description": "Monitor campus gate entry logs, emergency incidents, and safety rounds.",
+    },
+}
+
 # ---- Diagnostic Laboratory & Radiology Testing ----------------------------
 LAB_CATEGORIES = ["Hematology", "Biochemistry", "Pathology", "Radiology", "Microbiology"]
 LAB_TEST_TEMPLATES = {
