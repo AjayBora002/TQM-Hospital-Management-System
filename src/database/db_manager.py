@@ -1735,6 +1735,9 @@ def init_db():
             "VALUES (?,?,?,?,?,?,?,?,?,?)",
             seed_patients
         )
+        for p_row in conn.execute("SELECT patient_id FROM patients WHERE uhid IS NULL OR uhid = ''").fetchall():
+            uhid_val = f"{config.UHID_PREFIX}{int(p_row['patient_id']):05d}"
+            conn.execute("UPDATE patients SET uhid = ? WHERE patient_id = ?", (uhid_val, p_row["patient_id"]))
 
     # 14. Seed sample Clinical Orders & Communication (Doctor <-> Nurse)
     order_count = conn.execute("SELECT COUNT(*) as c FROM clinical_orders").fetchone()["c"]
