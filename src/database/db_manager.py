@@ -2182,3 +2182,133 @@ def log_audit(conn, table_name, record_id, action, details, user="front_desk_use
 if __name__ == "__main__":
     init_db()
     print(f"Database initialized at {config.DB_PATH}")
+
+
+def seed_demo_sample_data():
+    """
+    Idempotently seeds clearly marked [SYNTHETIC DEMO] clinical transactions
+    when transactional tables are empty, supporting `python run.py --web --demo`.
+    Never overwrites existing clinical rows.
+    """
+    from datetime import timedelta
+    conn = get_connection()
+    now_dt = datetime.now()
+    now_str = now_dt.isoformat(timespec="seconds")
+    today_str = now_dt.strftime("%Y-%m-%d")
+
+    try:
+        # 1. Patients (only seed if empty)
+        pat_count = conn.execute("SELECT COUNT(*) AS c FROM patients").fetchone()["c"]
+        if pat_count == 0:
+            demo_pats = [
+                ("Demo Patient - Aarav Test", "Male", "1988-04-14", "O+", "+91-99000-00001", "[SYNTHETIC DEMO] Ward 1 Lane", "Penicillin", None, now_str, now_str),
+                ("Demo Patient - Meera Test", "Female", "1993-08-22", "B+", "+91-99000-00002", "[SYNTHETIC DEMO] Sector 4", "None", None, now_str, now_str),
+                ("Demo Patient - Kabir Test", "Male", "1975-12-05", "A+", "+91-99000-00003", "[SYNTHETIC DEMO] Ring Road", "Sulfa Drugs", None, now_str, now_str),
+            ]
+            for p in demo_pats:
+                cur = conn.execute(
+                    "INSERT INTO patients (full_name, gender, dob, blood_group, phone, address, allergies, room_id, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    p
+                )
+                nid = cur.lastrowid
+                uhid_val = f"{config.UHID_PREFIX}{nid:05d}"
+                conn.execute("UPDATE patients SET uhid = ? WHERE patient_id = ?", (uhid_val, nid))
+
+        patients = conn.execute("SELECT patient_id, full_name FROM patients ORDER BY patient_id LIMIT 4").fetchall()
+        doctors = conn.execute("SELECT doctor_id, full_name, department FROM doctors ORDER BY doctor_id LIMIT 4").fetchall()
+        if not patients or not doctors:
+            conn.commit()
+            return {"seeded": False, "reason": "No base patients or doctors"}
+
+        p1, p2 = patients[0]["patient_id"], patients[min(1, len(patients) - 1)]["patient_id"]
+        p3 = patients[min(2, len(patients) - 1)]["patient_id"]
+        d1, d2 = doctors[0]["doctor_id"], doctors[min(1, len(doctors) - 1)]["doctor_id"]
+
+        # 2. Appointments (only seed if empty)
+        appt_count = conn.execute("SELECT COUNT(*) AS c FROM appointments").fetchone()["c"]
+        if appt_count == 0:
+            demo_appts = [
+                (p1, d1, today_str, "09:30", "Completed", "[SYNTHETIC DEMO] Routine Cardiology review", now_str),
+                (p2, d1, today_str, "10:00", "Checked-in", "[SYNTHETIC DEMO] Follow-up vitals check", now_str),
+                (p3, d2, today_str, "10:30", "Scheduled", "[SYNTHETIC DEMO] Initial Ortho consult", now_str),
+                (p1, d2, today_str, "11:00", "No-show", "[SYNTHETIC DEMO] Missed morning slot", now_str),
+            ]
+            for ap in demo_appts:
+                try:
+                    conn.execute(
+                        "INSERT INTO appointments (patient_id, doctor_id, appt_date, appt_time, status, notes, created_at) "
+                        "VALUES (?,?,?,?,?,?,?)",
+                        ap
+                    )
+                except sqlite3.IntegrityError:
+                    pass
+
+        # 3. Bills (only seed if empty)
+        bill_count = conn.execute("SELECT COUNT(*) AS c FROM bills").fetchone()["c"]
+        paid_bill_id = None
+        unpaid_bill_id = None
+        if bill_count == 0:
+            cur1 = conn.execute(
+                "INSERT INTO bills (patient_id, room_charges, consultation_charges, medicine_charges, total_amount, payment_method, payment_status, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (p1, 0.0, 800.0, 350.0, 1150.0, "UPI", "Paid", now_str)
+            )
+            paid_bill_id = cur1.lastrowid
+            cur2 = conn.execute(
+                "INSERT INTO bills (patient_id, room_charges, consultation_charges, medicine_charges, total_amount, payment_method, payment_status, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (p2, 1500.0, 600.0, 200.0, 2300.0, "Card", "Pending", now_str)
+            )
+            unpaid_bill_id = cur2.lastrowid
+        else:
+            b_paid = conn.execute("SELECT bill_id FROM bills WHERE payment_status = 'Paid' LIMIT 1").fetchone()
+            b_pend = conn.execute("SELECT bill_id FROM bills WHERE payment_status != 'Paid' LIMIT 1").fetchone()
+            paid_bill_id = b_paid["bill_id"] if b_paid else None
+            unpaid_bill_id = b_pend["bill_id"] if b_pend else None
+
+        # 4. OPD Queue entries with realistic timestamps (only seed if empty)
+        q_count = conn.execute("SELECT COUNT(*) AS c FROM opd_queue").fetchone()["c"]
+        if q_count == 0:
+            t_in_1 = (now_dt - timedelta(minutes=35)).isoformat(timespec="seconds")
+            t_call_1 = (now_dt - timedelta(minutes=23)).isoformat(timespec="seconds")
+            t_end_1 = (now_dt - timedelta(minutes=11)).isoformat(timespec="seconds")
+
+            t_in_2 = (now_dt - timedelta(minutes=18)).isoformat(timespec="seconds")
+            t_call_2 = (now_dt - timedelta(minutes=4)).isoformat(timespec="seconds")
+
+            dept_ent = conn.execute("SELECT department_id FROM departments WHERE code = 'ENT' LIMIT 1").fetchone()
+            dept_card = conn.execute("SELECT department_id FROM departments WHERE code = 'CARD' LIMIT 1").fetchone()
+            did_card = dept_card["department_id"] if dept_card else 1
+            did_ent = dept_ent["department_id"] if dept_ent else 1
+
+            queue_rows = [
+                (p1, d1, did_card, None, 101, "CARD-001", "Normal", "Completed", t_in_1, t_call_1, t_call_1, t_end_1, t_end_1, today_str),
+                (p2, d1, did_card, None, 102, "CARD-002", "Urgent", "In Consultation", t_in_2, t_call_2, t_call_2, None, None, today_str),
+                (p3, d2, did_ent, None, 103, "ENT-001", "Normal", "Waiting", now_str, None, None, None, None, today_str),
+            ]
+            conn.executemany(
+                "INSERT INTO opd_queue (patient_id, doctor_id, department_id, appointment_id, token_number, token_display, priority, status, check_in_time, call_time, consult_start_time, consult_end_time, complete_time, queue_date) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                queue_rows
+            )
+
+        # 5. Lab Orders with sample_collected_at and verified_at timestamps (only seed if empty)
+        lab_count = conn.execute("SELECT COUNT(*) AS c FROM lab_tests").fetchone()["c"]
+        if lab_count == 0:
+            t_coll = (now_dt - timedelta(minutes=95)).isoformat(timespec="seconds")
+            t_ver = (now_dt - timedelta(minutes=15)).isoformat(timespec="seconds")
+            lab_rows = [
+                (p1, d1, "[SYNTHETIC DEMO] Hemoglobin", "Hematology", 13.8, "g/dL", 12.0, 17.5, 0, "Released", t_coll, "Dr. Pathologist (Demo)", t_ver, paid_bill_id, "[SYNTHETIC DEMO] Routine panel", now_str),
+                (p2, d1, "[SYNTHETIC DEMO] Fasting Blood Sugar", "Biochemistry", None, "mg/dL", 70.0, 99.0, 0, "Billing Pending", None, None, None, unpaid_bill_id, "[SYNTHETIC DEMO] Pending payment gate (SR-LAB-05)", now_str),
+            ]
+            conn.executemany(
+                "INSERT INTO lab_tests (patient_id, doctor_id, test_name, category, result_value, unit, ref_min, ref_max, abnormal_flag, status, sample_collected_at, verified_by, verified_at, bill_id, notes, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                lab_rows
+            )
+
+        conn.commit()
+        return {"seeded": True}
+    finally:
+        conn.close()

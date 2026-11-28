@@ -38,11 +38,11 @@ pip install -r requirements.txt
 python run.py
 # (Or directly via: python src/main.py)
 
-# 3. (Optional) Launch Web Portal Demo
-python run.py --web
-# Opens http://127.0.0.1:5000 in your browser
+# 3. (Optional) Launch Web Portal Demo (with synthetic seed & 1-click Demo Access)
+python run.py --web --demo
+# Opens http://127.0.0.1:5000 with HMS_DEMO_MODE=1
 
-# 4. Run automated test suite (199 automated unit tests across 36 test suites + multi-role Playwright browser verification)
+# 4. Run automated test suite (214 automated unit tests across 39 test suites + multi-role Playwright browser verification)
 python -m unittest discover tests -p "test_[!p]*.py"
 
 # 5. Regenerate SQC Pareto & Fishbone charts
@@ -144,6 +144,21 @@ In accordance with the **Base Project Guideline (Sections 1 to 26)**, the system
 | [`docs/STAKEHOLDER_SRS_TRACEABILITY.md`](docs/STAKEHOLDER_SRS_TRACEABILITY.md) | 10-Role Stakeholder Register & 24 Testable SRS Items | 6-Way Requirements Traceability Matrix (`SR-PAT-001` through `SR-SEC-003`). |
 | [`docs/PROCESS_WORKFLOW_MAPS.md`](docs/PROCESS_WORKFLOW_MAPS.md) | Lean Waste Analysis (Muda), Multi-Role Swimlanes | Finite State Machines (FSM) for Appointment, Lab Order, and Bed lifecycles. |
 | [`docs/REVIEW_DEFENSE_GUIDE.md`](docs/REVIEW_DEFENSE_GUIDE.md) | Review-1 & Review-2 Defense Dossier | 7-step live demo script, 5 verified negative error-prevention tests, Top 10 viva Q&As. |
+| [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) | Live Demonstration & 7-Minute Script | Role-by-role directory (What to Click / What to Show) + 7-minute OPD walkthrough. |
+
+---
+
+## One-Click Demo Access & Visual Showcase
+
+Launch `python run.py --web --demo` (`HMS_DEMO_MODE=1`) to browse all **28 hospital roles (31 seeded accounts)** from the login page (`POST /api/auth/demo-login`), jump directly into each role's dedicated workspace via `config.ROLE_LANDING`, toggle light/dark themes, inspect inline SVG KPI charts, and hop between personas via the header **Switch Role** button. See [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) for the complete walkthrough.
+
+| View | Desktop (`1440px`) | Mobile (`390px`) |
+|---|---|---|
+| **Demo Access Login** | ![Login Demo Desktop](screenshots/login_demo_desktop.png) | ![Login Demo Mobile](screenshots/login_demo_mobile_390.png) |
+| **Admin KPI Dashboard (Light / Dark)** | ![Dashboard Light](screenshots/dashboard_admin_desktop.png) | ![Dashboard Mobile](screenshots/role_admin_mobile_390.png) |
+| **Doctor 360° EMR (`/#emr`)** | ![Doctor EMR](screenshots/role_doctor_desktop.png) | ![Doctor Mobile](screenshots/role_doctor_mobile_390.png) |
+| **Receptionist Front Office (`/#patients`)** | ![Receptionist Patients](screenshots/role_receptionist_desktop.png) | ![Receptionist Mobile](screenshots/role_receptionist_mobile_390.png) |
+| **Lab Technician LIS (`/#lab`)** | ![Lab LIS](screenshots/role_lab_tech_desktop.png) | ![Lab Mobile](screenshots/role_lab_tech_mobile_390.png) |
 
 ---
 
@@ -328,7 +343,10 @@ HMS_Project/
 │   ├── fishbone_diagram.py        # Ishikawa root-cause diagram generator
 │   └── fishbone_diagram.png       # Generated Fishbone diagram
 │
-└── tests/                         # 199 automated unit & integration tests across 36 test suites
+└── tests/                         # 214 automated unit & integration tests across 39 test suites
+    ├── test_demo_login_task1.py   # One-click demo login cards, HMS_DEMO_MODE=0 404 gating, RBAC & audit log
+    ├── test_ui_polish_task2.py    # Bed occupancy KPI, UHID/phone search, SVG charts & dark mode assets
+    ├── test_demo_readiness_task3.py # Synthetic `--demo` seeding idempotency & timestamp KPI checks
     ├── test_security_task1.py     # Werkzeug salted password hashing, legacy upgrade, CSRF protection
     ├── test_appointments_task2.py # Slot uniqueness, concurrency locks, doctor schedules, transitions
     ├── test_lab_workflow_task3.py # LAB_ORDER_STATUS FSM, SR-LAB-05 billing lock, verification release lock

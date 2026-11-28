@@ -26,9 +26,9 @@ The Hospital Management System is an enterprise-grade clinical and administrativ
 ## 2. Launching the Application
 
 ### 2.1 Web Platform (Modern Clinical SaaS)
-Launch the web interface locally:
+Launch the web interface locally (or pass `--demo` to enable `HMS_DEMO_MODE=1` and seed synthetic sample records if empty):
 ```bash
-python run.py --web
+python run.py --web --demo
 ```
 Access the application in any modern browser:
 - **URL**: `http://127.0.0.1:5000` (or `http://127.0.0.1:5000/login`)
@@ -41,20 +41,27 @@ python run.py
 ```
 
 ### 2.3 Executing the Automated Quality Test Suite
-Execute all 176 unit and integration tests:
+Execute all 214 automated unit and integration tests:
 ```bash
-python -m unittest discover tests
+python -m unittest discover tests -p "test_[!p]*.py"
 ```
 
 ---
 
-## 3. Authentication & Account Security
+## 3. Authentication & One-Click Demo Access
 
-### 3.1 Sign In Procedure
+### 3.1 Sign In & Demo Access Workflow
 1. Navigate to `http://127.0.0.1:5000/login`.
-2. Enter your authorized username and password.
-3. In demonstration mode (`HMS_DEMO=1`), click any persona card in the **Demo Accounts Panel** on the right side of the screen to automatically prefill standard credentials.
-4. Click **Sign In to System**. Upon successful verification, you are routed directly to the dashboard tailored to your role.
+2. **Standard Credentials Form**: Enter your authorized username and password (no passwords are ever pre-filled).
+3. **One-Click Demo Access (`HMS_DEMO_MODE=1`)**:
+   - When Demo Mode is active, a visible **DEMO MODE** banner appears and the **Demo Access** grid renders cards dynamically from SQLite + `db_manager.SEEDED_DEMO_USERS` + `src/auth/permissions.py` (grouped into **Front Office, Clinical, Diagnostics, Inpatient, Finance, Support, Quality, Admin**).
+   - Use the search box or group filter pills to locate any role (including `desk_ent`, `desk_eye`, `desk_ortho`, `desk_derma`), then click a card.
+   - Clicking a card calls `POST /api/auth/demo-login`, sets the normal HttpOnly session and rotated CSRF token, records a `DEMO LOGIN` entry in `audit_log`, and opens the role's dedicated workspace via `config.ROLE_LANDING` (e.g., Doctor -> `/#emr`, Nurse -> `/#nursing`, Lab Tech -> `/#lab`, Receptionist -> `/#patients`, Cashier -> `/#billing`).
+   - Users created later by an admin are strictly excluded from Demo Access; when `HMS_DEMO_MODE=0`, Demo Access cards are hidden and demo endpoints return `HTTP 404`.
+4. **Quick Role Switching**: Click **Switch Role** in the top header bar anytime to log out and return to the Demo Access card grid.
+
+![Demo Login Screen](../screenshots/login_demo_desktop.png)
+![Admin KPI Dashboard](../screenshots/dashboard_admin_desktop.png)
 
 ### 3.2 Demo Accounts (21 Personas)
 All demo accounts are pre-seeded in SQLite with default credentials:
@@ -254,3 +261,22 @@ The system includes standardized print templates that automatically strip away a
    - Cashier signature and payment QR code.
 
 To print any document, open its preview in the application and click the **Print Document** button or press `Ctrl + P`.
+
+---
+
+## 7. Keyboard Shortcuts, Themes & Responsive Views
+
+- **Dark / Light Theme Toggle**: Respects OS `prefers-color-scheme` on initial visit and persists user choice in `localStorage`.
+- **Keyboard Shortcuts**:
+  - `/` — Open Global Patient Search (Name, UHID, or Phone)
+  - `g` then `d` — Navigate directly to Dashboard
+  - `Ctrl + K` — Open Module Command Palette
+  - `?` — Open Keyboard Shortcuts Help modal
+  - `Esc` — Close any active modal or print overlay
+- **Refreshed Role Landing Views (`1440px` / `390px`)**:
+  - Doctor EMR (`/#emr`): [Desktop](../screenshots/role_doctor_desktop.png) · [Mobile](../screenshots/role_doctor_mobile_390.png)
+  - Receptionist Front Office (`/#patients`): [Desktop](../screenshots/role_receptionist_desktop.png) · [Mobile](../screenshots/role_receptionist_mobile_390.png)
+  - Nursing Station (`/#nursing`): [Desktop](../screenshots/role_nurse_desktop.png) · [Mobile](../screenshots/role_nurse_mobile_390.png)
+  - Lab Technician LIS (`/#lab`): [Desktop](../screenshots/role_lab_tech_desktop.png) · [Mobile](../screenshots/role_lab_tech_mobile_390.png)
+  - OPD Token Desk (`/#opd-desk`): [Desktop](../screenshots/role_desk_ent_desktop.png) · [Mobile](../screenshots/role_desk_ent_mobile_390.png)
+  - Cashier Billing (`/#billing`): [Desktop](../screenshots/role_cashier_desktop.png) · [Mobile](../screenshots/role_cashier_mobile_390.png)

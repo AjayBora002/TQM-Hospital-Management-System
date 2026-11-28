@@ -109,8 +109,13 @@ graph LR
 | **SR-LAB-004** | The system shall block diagnostic test report release until verified_by and verified_at are recorded. | P0 | Automated Test |
 | **SR-PAT-005** | The system shall enforce unique UHID format, validate 14-digit ABHA numbers, and record masked patient identifiers. | P0 | Automated Test |
 | **SR-PAT-006** | The system shall intercept duplicate patient registrations with HTTP 409 unless authorized by audited override. | P0 | Automated Test |
-| **SR-KPI-001** | The system shall compute real-time OPD waiting times, cycle times, lab TAT, and no-show rates strictly from stored timestamps. | P1 | Automated Test |
+| **SR-KPI-001** | The system shall compute real-time OPD waiting times, cycle times, lab TAT, bed occupancy, and no-show rates strictly from stored timestamps. | P1 | Automated Test |
 | **SR-DRP-001** | The system shall validate database backup integrity via PRAGMA integrity_check and support atomic disaster recovery restore. | P0 | Automated Test |
+| **SR-SEC-006** | When `HMS_DEMO_MODE=1`, the system shall offer 1-click Demo Access cards derived from `db_manager.SEEDED_DEMO_USERS` and `permissions.ALL_ROLES`, route via `ROLE_LANDING`, log `DEMO LOGIN`, strictly reject non-demo accounts, and return 404 when disabled. | P0 | Automated Test |
+| **SR-UX-001** | The web UI shall provide a token-based light/dark theme respecting `prefers-color-scheme`, WCAG AA (>= 4.5:1) contrast, visible focus rings, and non-color status badges. | P1 | Automated + Browser Test |
+| **SR-UX-002** | Navigation shall include a collapsible grouped sidebar, breadcrumbs, user chip, Switch Role control, global patient search (name/UHID/phone), and keyboard shortcuts (`/`, `g d`, `?`, `Esc`). | P1 | Automated + Browser Test |
+| **SR-UX-003** | Dashboard shall display role-aware landing workspaces, 5 threshold KPI cards, inline SVG analytics charts, skeleton loaders, and empty states. | P1 | Automated Test |
+| **SR-UX-004** | Forms shall enforce inline field error messages and submit-lock buttons; tables shall offer sticky headers, sorting, pagination, and 390px mobile card layouts while preserving print views. | P1 | Automated + Browser Test |
 
 ---
 
@@ -153,6 +158,11 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-SEC-003** | Receptionist, Billing | Accidental Deletion Shield | Application Business Logic | `src/widgets/confirm_dialog.py`, JS Modals | Verified in UI & API error handlers | **PASS** |
 | **SR-SEC-004** | Security Officer, IT | CSRF Protection Middleware | Flask Session, `X-CSRF-Token` | `api.js`, CSRF Header Middleware | `tests/test_security_task1.py::test_csrf` | **PASS** |
 | **SR-SEC-005** | IT Admin, Users | Transparent Password Migration | `users.password_hash` (Werkzeug format) | Authentication Engine | `tests/test_security_task1.py::test_upgrade` | **PASS** |
+| **SR-SEC-006** | Professor / Evaluator, All Roles | 1-Click Demo Access & Role Switching | `users`, `user_departments`, `audit_log` | `login.html`, `/api/auth/demo-login`, `#switchRoleBtn` | `tests/test_demo_login_task1.py` | **PASS** |
+| **SR-UX-001** | All Clinical & Admin Staff | Dark/Light Theme & A11y Contrast | `localStorage`, CSS Custom Properties | `tokens.css`, `ui_polish.js` | `tests/test_ui_polish_task2.py::test_04` | **PASS** |
+| **SR-UX-002** | Receptionist, Doctor, Admin | Global Search (`/`) & Shortcuts (`g d`, `?`) | `patients (full_name, uhid, phone)` | `#globalSearchModal`, `#shortcutsModal`, Topbar | `tests/test_ui_polish_task2.py::test_02` | **PASS** |
+| **SR-UX-003** | Hospital Manager, Admin | Role-Aware KPI Cards & SVG Charts | `opd_queue`, `lab_tests`, `appointments`, `rooms` | `#kpiThresholdSvgChart`, `#apptBreakdownSvgChart` | `tests/test_ui_polish_task2.py::test_01` | **PASS** |
+| **SR-UX-004** | Front Desk, Mobile Staff | Inline Form Validation & Mobile Tables | All UI forms & data tables | `ui_polish.js`, `components.css` (`@media 768px`) | `tests/test_ui_polish_task2.py::test_03` | **PASS** |
 | **SR-DRP-001** | IT Admin, Hospital Supt | Disaster Recovery & Backup | `scripts/restore_backup.py`, SQLite snapshot | CLI Restore Utility, `DOWNTIME_PLAN.md` | `tests/test_backup_restore_task7.py::test_01` | **PASS** |
 
 ---

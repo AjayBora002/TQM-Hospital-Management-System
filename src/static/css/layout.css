@@ -12,6 +12,7 @@ body.hms-app-body {
   font-size: var(--font-size-base);
   line-height: 1.5;
   display: flex;
+  flex-direction: column;
   height: 100vh;
   overflow: hidden;
 }
@@ -19,8 +20,10 @@ body.hms-app-body {
 /* App Wrapper: Sidebar + Main Viewport */
 .app-container {
   display: flex;
-  width: 100vw;
-  height: 100vh;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -208,9 +211,10 @@ body.hms-app-body {
 /* ---------------- MAIN VIEWPORT ---------------- */
 .app-main {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
   background-color: var(--color-bg-base);
 }
@@ -1023,15 +1027,27 @@ body.hms-app-body {
 @media (max-width: 540px) {
   .demo-header-pill,
   .user-details,
-  .kbd-shortcut {
+  .kbd-shortcut,
+  .breadcrumbs .breadcrumb-item,
+  .breadcrumbs .breadcrumb-separator {
     display: none;
   }
   .topbar-left {
-    gap: var(--space-2);
+    gap: var(--space-1);
+    min-width: 0;
+    flex: 1;
+  }
+  .topbar-right {
+    gap: 4px;
+    flex-shrink: 0;
   }
   .breadcrumbs {
-    max-width: 120px;
+    max-width: 88px;
     font-size: 12px;
+  }
+  .user-profile-menu {
+    padding: 2px 4px;
+    gap: 0;
   }
   #switchRoleBtn span {
     display: none;
