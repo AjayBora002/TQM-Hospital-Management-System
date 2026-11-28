@@ -45,15 +45,26 @@ window.escapeHtml = escapeHtml;
     };
 })();
 
-// Toast notification handler
-function showToast(msg, isError = false) {
+// Toast notification handler (accepts boolean isError OR level string: 'success'|'error'|'warning'|'info')
+function showToast(msg, isErrorOrLevel = false) {
     const toast = document.getElementById('toast');
     const toastMsg = document.getElementById('toastMsg');
     const toastIcon = document.getElementById('toastIcon');
+    if (!toast || !toastMsg || !toastIcon) return;
+
+    let level = 'success';
+    if (isErrorOrLevel === true || isErrorOrLevel === 'error' || isErrorOrLevel === 'danger') {
+        level = 'error';
+    } else if (isErrorOrLevel === 'warning') {
+        level = 'warning';
+    } else if (isErrorOrLevel === 'info') {
+        level = 'info';
+    }
+
     toastMsg.innerText = msg;
-    toastIcon.innerText = isError ? '✕' : '✓';
-    toast.className = isError ? 'show toast-error' : 'show toast-success';
-    setTimeout(() => { toast.className = ''; }, 3200);
+    toastIcon.innerText = level === 'error' ? '✕' : level === 'warning' ? '⚠' : level === 'info' ? 'ℹ' : '✓';
+    toast.className = level === 'error' ? 'show toast-error' : 'show toast-success';
+    setTimeout(() => { toast.className = ''; }, 3400);
 }
 
 // Q07 Modal Dialog Trigger
@@ -97,9 +108,13 @@ function switchTab(tabId, pushHash = true) {
     }
 
     const navItems = document.querySelectorAll(`[data-tab="${tabId}"]`);
-    navItems.forEach(b => b.classList.add('active'));
+    navItems.forEach(b => {
+        b.classList.add('active');
+        b.setAttribute('aria-current', 'page');
+    });
 
-    // Auto-expand accordion group containing this tab
+    // Auto-expand accordion group containing this tab and compute breadcrumb group
+    let groupTitle = 'Workspace';
     const activeBtn = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
     if (activeBtn) {
         const parentGroup = activeBtn.closest('.sidebar-group');
@@ -107,15 +122,41 @@ function switchTab(tabId, pushHash = true) {
             parentGroup.classList.remove('collapsed');
             const grpKey = parentGroup.getAttribute('data-module');
             const hdr = document.querySelector(`.sidebar-section-header[data-group="${grpKey}"]`);
-            if (hdr) hdr.classList.remove('collapsed');
+            if (hdr) {
+                hdr.classList.remove('collapsed');
+                hdr.setAttribute('aria-expanded', 'true');
+                const titleEl = hdr.querySelector('.sidebar-section-title');
+                if (titleEl) groupTitle = titleEl.textContent.trim();
+            }
         }
     }
 
-    // Update Breadcrumb
-    const bc = document.getElementById('currentBreadcrumb');
-    if (bc) {
-        const title = tabId.charAt(0).toUpperCase() + tabId.slice(1).replace('-', ' ');
-        bc.innerText = title;
+    // Update Breadcrumbs (Hospital / Group / Page)
+    const bcWrap = document.getElementById('breadcrumbsContainer');
+    const activeLabel = (activeBtn && activeBtn.querySelector('.nav-label'))
+        ? activeBtn.querySelector('.nav-label').textContent.trim()
+        : (tabId.charAt(0).toUpperCase() + tabId.slice(1).replace(/-/g, ' '));
+    if (bcWrap) {
+        if (tabId === 'dashboard') {
+            bcWrap.innerHTML = `
+                <span class="breadcrumb-item">Hospital</span>
+                <span class="breadcrumb-separator">/</span>
+                <span class="breadcrumb-active" id="currentBreadcrumb">Dashboard</span>
+            `;
+        } else {
+            bcWrap.innerHTML = `
+                <span class="breadcrumb-item">Hospital</span>
+                <span class="breadcrumb-separator">/</span>
+                <span class="breadcrumb-item">${escapeHtml(groupTitle)}</span>
+                <span class="breadcrumb-separator">/</span>
+                <span class="breadcrumb-active" id="currentBreadcrumb">${escapeHtml(activeLabel)}</span>
+            `;
+        }
+    }
+
+    // Close mobile sidebar drawer cleanly on navigation
+    if (window.innerWidth <= 820 && typeof closeMobileSidebar === 'function') {
+        closeMobileSidebar();
     }
 
     // Lazy data refreshes for existing modules
@@ -291,6 +332,34 @@ function setupAutocomplete(inputEl, boxEl, fetchUrl, onSelect) {
     });
 }
 
+function applyKpiCardState(cardId, valId, subId, statusId, valText, subText, ratio) {
+    const card = document.getElementById(cardId);
+    const valEl = document.getElementById(valId);
+    const subEl = document.getElementById(subId);
+    const statusEl = document.getElementById(statusId);
+    if (valEl) valEl.innerText = valText;
+    if (subEl) subEl.innerText = subText;
+
+    let state = 'ok';
+    let label = '✓ On Target';
+    if (ratio > 1.0) {
+        state = 'breach';
+        label = '✕ Breach';
+    } else if (ratio >= 0.8) {
+        state = 'warn';
+        label = '⚠ Near Limit';
+    }
+
+    if (card) {
+        card.classList.remove('kpi-threshold-ok', 'kpi-threshold-warn', 'kpi-threshold-breach');
+        card.classList.add(`kpi-threshold-${state}`);
+    }
+    if (statusEl) {
+        statusEl.className = `kpi-status-pill ${state}`;
+        statusEl.innerText = label;
+    }
+}
+
 // --- DASHBOARD API ---
 async function loadDashboardData() {
     try {
@@ -307,40 +376,73 @@ async function loadDashboardData() {
         document.getElementById('stat-revenue').innerText = `₹${stats.total_revenue.toLocaleString('en-IN')}`;
 
         if (stats.kpis) {
-            const waitEl = document.getElementById('stat-kpi-opd-wait');
-            if (waitEl && stats.kpis.opd_waiting_time) {
-                waitEl.innerText = `${stats.kpis.opd_waiting_time.average}m`;
-                waitEl.title = `Median: ${stats.kpis.opd_waiting_time.median}m, Breached >${stats.kpis.opd_waiting_time.threshold}m: ${stats.kpis.opd_waiting_time.breach_percentage}%`;
+            const w = stats.kpis.opd_waiting_time;
+            if (w) {
+                applyKpiCardState(
+                    'card-kpi-opd-wait', 'stat-kpi-opd-wait', 'kpi-sub-opd-wait', 'kpi-status-opd-wait',
+                    `${w.average}m`,
+                    `Median: ${w.median}m · Breach >${w.threshold}m: ${w.breach_percentage}%`,
+                    w.threshold > 0 ? w.average / w.threshold : 0
+                );
             }
-            const cycleEl = document.getElementById('stat-kpi-doctor-cycle');
-            if (cycleEl && stats.kpis.doctor_cycle_time) {
-                cycleEl.innerText = `${stats.kpis.doctor_cycle_time.average}m`;
-                cycleEl.title = `Median: ${stats.kpis.doctor_cycle_time.median}m, Breached >${stats.kpis.doctor_cycle_time.threshold}m: ${stats.kpis.doctor_cycle_time.breach_percentage}%`;
+            const c = stats.kpis.doctor_cycle_time;
+            if (c) {
+                applyKpiCardState(
+                    'card-kpi-doctor-cycle', 'stat-kpi-doctor-cycle', 'kpi-sub-doctor-cycle', 'kpi-status-doctor-cycle',
+                    `${c.average}m`,
+                    `Median: ${c.median}m · Breach >${c.threshold}m: ${c.breach_percentage}%`,
+                    c.threshold > 0 ? c.average / c.threshold : 0
+                );
             }
-            const tatEl = document.getElementById('stat-kpi-lab-tat');
-            if (tatEl && stats.kpis.lab_tat) {
-                tatEl.innerText = `${stats.kpis.lab_tat.average}m`;
-                tatEl.title = `Median: ${stats.kpis.lab_tat.median}m, Breached >${stats.kpis.lab_tat.threshold}m: ${stats.kpis.lab_tat.breach_percentage}%`;
+            const l = stats.kpis.lab_tat;
+            if (l) {
+                applyKpiCardState(
+                    'card-kpi-lab-tat', 'stat-kpi-lab-tat', 'kpi-sub-lab-tat', 'kpi-status-lab-tat',
+                    `${l.average}m`,
+                    `Median: ${l.median}m · Breach >${l.threshold}m: ${l.breach_percentage}%`,
+                    l.threshold > 0 ? l.average / l.threshold : 0
+                );
             }
-            const noshowEl = document.getElementById('stat-kpi-no-show');
-            if (noshowEl && stats.kpis.no_show_rate) {
-                noshowEl.innerText = `${stats.kpis.no_show_rate.noshow_rate_pct}%`;
-                noshowEl.title = `Total: ${stats.kpis.no_show_rate.total_appointments}, No-shows: ${stats.kpis.no_show_rate.noshow_count}, Threshold: ${stats.kpis.no_show_rate.threshold_pct}%`;
+            const ns = stats.kpis.no_show_rate;
+            if (ns) {
+                applyKpiCardState(
+                    'card-kpi-no-show', 'stat-kpi-no-show', 'kpi-sub-no-show', 'kpi-status-no-show',
+                    `${ns.noshow_rate_pct}%`,
+                    `${ns.noshow_count} of ${ns.total_appointments} appts (Target ≤${ns.threshold_pct}%)`,
+                    ns.threshold_pct > 0 ? ns.noshow_rate_pct / ns.threshold_pct : 0
+                );
+            }
+            const occ = stats.kpis.bed_occupancy;
+            if (occ) {
+                applyKpiCardState(
+                    'card-kpi-bed-occupancy', 'stat-kpi-bed-occupancy', 'kpi-sub-bed-occupancy', 'kpi-status-bed-occupancy',
+                    `${occ.occupancy_pct}%`,
+                    `${occ.occupied_beds} / ${occ.total_beds} beds occupied (Target ≤${occ.threshold_pct}%)`,
+                    occ.threshold_pct > 0 ? occ.occupancy_pct / occ.threshold_pct : 0
+                );
             }
         }
 
+        if (window.hmsUiPolish) {
+            window.hmsUiPolish.renderKpiThresholdSvgChart('kpiThresholdSvgChart', stats.kpis);
+            window.hmsUiPolish.renderApptBreakdownSvgChart('apptBreakdownSvgChart', stats.appointment_status_breakdown);
+        }
+
         const tbody = document.getElementById('dashboard-audit-body');
-        if (stats.recent_audit.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No audit records found</td></tr>';
+        if (!stats.recent_audit || stats.recent_audit.length === 0) {
+            const emptyMsg = window.hmsUiPolish
+                ? window.hmsUiPolish.renderEmptyStateHtml('No audit activity recorded yet', 'All clinical and administrative mutations will stream here.')
+                : 'No audit records found';
+            tbody.innerHTML = `<tr><td colspan="6">${emptyMsg}</td></tr>`;
         } else {
             tbody.innerHTML = stats.recent_audit.slice(0, 8).map(a => `
                 <tr>
                     <td>#${a.log_id}</td>
-                    <td>${a.timestamp}</td>
-                    <td><code>${a.table_name}</code></td>
-                    <td><span class="badge ${a.action === 'INSERT' ? 'badge-success' : a.action === 'UPDATE' ? 'badge-warning' : 'badge-danger'}">${a.action}</span></td>
-                    <td>${a.details || '-'}</td>
-                    <td>${a.performed_by}</td>
+                    <td>${escapeHtml(a.timestamp)}</td>
+                    <td><code>${escapeHtml(a.table_name)}</code></td>
+                    <td><span class="badge ${a.action === 'INSERT' ? 'badge-success' : a.action === 'UPDATE' ? 'badge-warning' : 'badge-danger'}">${escapeHtml(a.action)}</span></td>
+                    <td>${escapeHtml(a.details || '-')}</td>
+                    <td>${escapeHtml(a.performed_by)}</td>
                 </tr>
             `).join('');
         }
@@ -393,37 +495,58 @@ async function loadRoomChoices() {
 
 async function savePatient(e) {
     e.preventDefault();
+    const form = e.target;
+    if (window.hmsUiPolish) window.hmsUiPolish.clearFormErrors(form);
+
     const id = document.getElementById('patient-id').value;
     const payload = {
-        full_name: document.getElementById('patient-name').value,
+        full_name: document.getElementById('patient-name').value.trim(),
         gender: document.getElementById('patient-gender').value,
         dob: document.getElementById('patient-dob').value,
         blood_group: document.getElementById('patient-blood').value,
-        phone: document.getElementById('patient-phone').value,
-        address: document.getElementById('patient-address').value,
+        phone: document.getElementById('patient-phone').value.trim(),
+        address: document.getElementById('patient-address').value.trim(),
         allergies: document.getElementById('patient-allergies').value || 'None',
         room_id: document.getElementById('patient-room').value || null
     };
 
+    if (!payload.full_name) {
+        if (window.hmsUiPolish) window.hmsUiPolish.setFieldError('patient-name', 'Full name is required');
+        return;
+    }
+
     const url = id ? `/api/patients/${id}` : '/api/patients';
     const method = id ? 'PUT' : 'POST';
 
-    const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-    });
+    const submitTask = async () => {
+        const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
 
-    if (res.ok) {
-        showToast(id ? 'Patient updated successfully' : 'Patient registered successfully');
-        resetPatientForm();
-        loadPatients();
-        loadRooms();
-        loadRoomChoices();
-        loadDashboardData();
+        if (res.ok) {
+            showToast(id ? 'Patient updated successfully' : 'Patient registered successfully');
+            resetPatientForm();
+            loadPatients();
+            loadRooms();
+            loadRoomChoices();
+            loadDashboardData();
+        } else {
+            const err = await res.json().catch(() => ({}));
+            const msg = err.error || 'Validation error';
+            if (window.hmsUiPolish && err.field) {
+                const fieldMap = { full_name: 'patient-name', phone: 'patient-phone', dob: 'patient-dob' };
+                if (fieldMap[err.field]) window.hmsUiPolish.setFieldError(fieldMap[err.field], msg);
+            }
+            showToast(msg, true);
+        }
+    };
+
+    if (window.hmsUiPolish) {
+        await window.hmsUiPolish.runWithSubmitLock(form, submitTask);
     } else {
-        const err = await res.json();
-        showToast(err.error || 'Validation error', true);
+        await submitTask();
     }
 }
 
@@ -490,22 +613,40 @@ async function loadDoctors() {
 
 async function saveDoctor(e) {
     e.preventDefault();
+    const form = e.target;
+    if (window.hmsUiPolish) window.hmsUiPolish.clearFormErrors(form);
+
     const id = document.getElementById('doctor-id').value;
     const payload = {
-        full_name: document.getElementById('doctor-name').value,
+        full_name: document.getElementById('doctor-name').value.trim(),
         department: document.getElementById('doctor-department').value,
-        phone: document.getElementById('doctor-phone').value
+        phone: document.getElementById('doctor-phone').value.trim()
     };
     const url = id ? `/api/doctors/${id}` : '/api/doctors';
     const method = id ? 'PUT' : 'POST';
-    const res = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)});
-    if (res.ok) {
-        showToast(id ? 'Doctor record updated' : 'Doctor registered successfully');
-        resetDoctorForm();
-        loadDoctors();
-        loadDashboardData();
+
+    const submitTask = async () => {
+        const res = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+        if (res.ok) {
+            showToast(id ? 'Doctor record updated' : 'Doctor registered successfully');
+            resetDoctorForm();
+            loadDoctors();
+            loadDashboardData();
+        } else {
+            const err = await res.json().catch(() => ({}));
+            const msg = err.error || 'Failed to save doctor';
+            if (window.hmsUiPolish && err.field) {
+                const fMap = { full_name: 'doctor-name', phone: 'doctor-phone' };
+                if (fMap[err.field]) window.hmsUiPolish.setFieldError(fMap[err.field], msg);
+            }
+            showToast(msg, true);
+        }
+    };
+
+    if (window.hmsUiPolish) {
+        await window.hmsUiPolish.runWithSubmitLock(form, submitTask);
     } else {
-        showToast('Failed to save doctor', true);
+        await submitTask();
     }
 }
 
@@ -2007,12 +2148,12 @@ if (globalSearchInput) {
                     return;
                 }
                 resultsEl.innerHTML = list.slice(0, 8).map(p => `
-                    <div style="padding:10px 12px; border-bottom:1px solid #e2e8f0; cursor:pointer; display:flex; justify-content:space-between; align-items:center;" onclick="handleSelectSearchResult(${JSON.stringify(p).replace(/"/g, '&quot;')})">
+                    <div class="autocomplete-item" style="padding:10px 12px; display:flex; justify-content:space-between; align-items:center;" onclick="handleSelectSearchResult(${JSON.stringify(p).replace(/"/g, '&quot;')})">
                         <div>
-                            <strong>${escapeHtml(p.full_name)}</strong> <span style="font-size:12px; color:#64748b;">(${p.gender}, ${p.blood_group})</span>
-                            <div style="font-size:11px; color:#94a3b8;">UHID-2026-${String(p.patient_id).padStart(4, '0')} | Phone: ${p.phone}</div>
+                            <strong>${escapeHtml(p.full_name)}</strong> <span style="font-size:12px; color:var(--color-text-muted);">(${escapeHtml(p.gender)}, ${escapeHtml(p.blood_group)})</span>
+                            <div style="font-size:11px; color:var(--color-text-muted);">${escapeHtml(p.uhid || ('UHID-2026-' + String(p.patient_id).padStart(5, '0')))} | Phone: ${escapeHtml(p.phone)}</div>
                         </div>
-                        <span class="badge badge-primary">Select</span>
+                        <span class="badge badge-info">Select</span>
                     </div>
                 `).join('');
             } catch(e) {}
@@ -3244,7 +3385,7 @@ function searchCmdPalette(query) {
     const q = (query || '').toLowerCase().trim();
     const list = document.getElementById('cmdResultsList');
     if (!list) return;
-    const allNavItems = Array.from(document.querySelectorAll('.nav-item.nav-tab'));
+    const allNavItems = Array.from(document.querySelectorAll('.nav-item[data-tab]'));
     const filtered = allNavItems.filter(item => {
         if (item.style.display === 'none') return false;
         const label = (item.querySelector('.nav-label')?.textContent || '').toLowerCase();
@@ -3271,11 +3412,20 @@ function searchCmdPalette(query) {
 }
 
 function initTheme() {
-    const saved = localStorage.getItem('hms-theme') || 'light';
-    document.documentElement.setAttribute('data-theme', saved);
+    if (window.hmsUiPolish) {
+        window.hmsUiPolish.initTheme();
+        return;
+    }
+    const saved = localStorage.getItem('hms-theme');
+    const theme = saved || ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', theme);
 }
 
 function toggleTheme() {
+    if (window.hmsUiPolish) {
+        window.hmsUiPolish.toggleTheme();
+        return;
+    }
     const cur = document.documentElement.getAttribute('data-theme') || 'light';
     const next = cur === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);

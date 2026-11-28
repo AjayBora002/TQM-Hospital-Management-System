@@ -274,11 +274,12 @@ body:not(.hms-app-body) main {
 .form-control {
     width: 100%;
     padding: 0.6rem 0.75rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-bg-muted, var(--border-color));
     border-radius: 6px;
     font-size: 0.9rem;
-    background: #ffffff;
-    transition: border-color 0.2s;
+    background: var(--color-bg-surface, #ffffff);
+    color: var(--color-text-main, var(--text-dark));
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .form-control:focus {
@@ -322,12 +323,12 @@ body:not(.hms-app-body) main {
 }
 
 .btn-secondary {
-    background-color: #f1f5f9;
-    color: var(--text-dark);
-    border: 1px solid var(--border-color);
+    background-color: var(--color-bg-subtle, #f1f5f9);
+    color: var(--color-text-main, var(--text-dark));
+    border: 1px solid var(--color-bg-muted, var(--border-color));
 }
 .btn-secondary:hover {
-    background-color: #e2e8f0;
+    background-color: var(--color-bg-muted, #e2e8f0);
 }
 
 .btn-danger {
@@ -359,21 +360,27 @@ body:not(.hms-app-body) main {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 1px solid var(--border-color);
-    background: #ffffff;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-bottom: 1px solid var(--color-bg-muted, var(--border-color));
+    background: var(--color-bg-surface, #ffffff);
 }
 
 .table-header h3 {
     font-size: 1.05rem;
     font-weight: 600;
+    color: var(--color-text-main, var(--text-dark));
 }
 
 .search-input {
     width: 260px;
+    max-width: 100%;
     padding: 0.45rem 0.75rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-bg-muted, var(--border-color));
     border-radius: 6px;
     font-size: 0.85rem;
+    background: var(--color-bg-surface, #ffffff);
+    color: var(--color-text-main, var(--text-dark));
 }
 
 .table-responsive {
@@ -389,7 +396,7 @@ table {
 }
 
 thead {
-    background: #f8fafc;
+    background: var(--color-bg-subtle, #f8fafc);
     position: sticky;
     top: 0;
     z-index: 10;
@@ -398,8 +405,8 @@ thead {
 th {
     padding: 0.75rem 1rem;
     font-weight: 600;
-    color: var(--text-muted);
-    border-bottom: 1px solid var(--border-color);
+    color: var(--color-text-muted, var(--text-muted));
+    border-bottom: 1px solid var(--color-bg-muted, var(--border-color));
     font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -407,39 +414,43 @@ th {
 
 td {
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--border-color);
-    color: var(--text-dark);
+    border-bottom: 1px solid var(--color-bg-muted, var(--border-color));
+    color: var(--color-text-main, var(--text-dark));
 }
 
 tr:hover td {
-    background: #f8fafc;
+    background: var(--color-primary-subtle, #f8fafc);
 }
 
-/* Badges */
+/* Badges (WCAG AA contrast in light & dark) */
 .badge {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     padding: 3px 8px;
     border-radius: 6px;
     font-size: 0.75rem;
     font-weight: 600;
 }
 
-.badge-success { background: #dcfce7; color: #15803d; }
-.badge-warning { background: #fef3c7; color: #b45309; }
-.badge-danger { background: #fee2e2; color: #b91c1c; }
-.badge-info { background: #e0f2fe; color: #0369a1; }
-.badge-purple { background: #f3e8ff; color: #7e22ce; }
+.badge-success { background: var(--color-success-bg, #dcfce7); color: var(--color-success-text, #15803d); }
+.badge-warning { background: var(--color-warning-bg, #fef3c7); color: var(--color-warning-text, #92400e); }
+.badge-danger { background: var(--color-danger-bg, #fee2e2); color: var(--color-danger-text, #991b1b); }
+.badge-info { background: var(--color-info-bg, #e0f2fe); color: var(--color-info-text, #1e40af); }
+.badge-purple { background: #f3e8ff; color: #6b21a8; }
+[data-theme="dark"] .badge-purple { background: #3b0764; color: #e9d5ff; }
 
 /* Auto-complete suggestions box */
 .autocomplete-items {
     position: absolute;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-bg-muted, var(--border-color));
     border-top: none;
     z-index: 99;
     top: 100%;
     left: 0;
     right: 0;
-    background: #ffffff;
+    background: var(--color-bg-surface, #ffffff);
+    color: var(--color-text-main, var(--text-dark));
     border-radius: 0 0 6px 6px;
     box-shadow: var(--shadow-md);
     max-height: 180px;
@@ -450,12 +461,12 @@ tr:hover td {
     padding: 8px 12px;
     cursor: pointer;
     font-size: 0.85rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--color-bg-muted, #f1f5f9);
 }
 
 .autocomplete-item:hover {
-    background-color: var(--primary-light);
-    color: var(--primary-dark);
+    background-color: var(--color-primary-light);
+    color: var(--color-primary-dark);
 }
 
 /* Modal Popup (Confirmation Dialog - Q07 Feature) */
@@ -478,10 +489,12 @@ tr:hover td {
 }
 
 .modal-card {
-    background: #ffffff;
+    background: var(--color-bg-surface, #ffffff);
+    color: var(--color-text-main, var(--text-dark));
+    border: 1px solid var(--color-bg-muted, var(--border-color));
     border-radius: var(--radius);
-    width: 90%;
-    max-width: 440px;
+    width: 92%;
+    max-width: 460px;
     padding: 1.5rem;
     box-shadow: var(--shadow-lg);
     animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -570,14 +583,16 @@ tr:hover td {
 /* Footer */
 footer {
     margin-top: auto;
-    background: #ffffff;
-    border-top: 1px solid var(--border-color);
+    background: var(--color-bg-surface, #ffffff);
+    border-top: 1px solid var(--color-bg-muted, var(--border-color));
     padding: 0.8rem 2rem;
     font-size: 0.78rem;
-    color: var(--text-muted);
+    color: var(--color-text-muted, var(--text-muted));
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 /* Clinical Poka-Yoke & Patient Safety Styles */
@@ -752,8 +767,9 @@ footer {
 .bed-card {
     border-radius: 10px;
     padding: 14px;
-    border: 1px solid var(--border-color);
-    background: #ffffff;
+    border: 1px solid var(--color-bg-muted, var(--border-color));
+    background: var(--color-bg-surface, #ffffff);
+    color: var(--color-text-main, var(--text-dark));
     box-shadow: var(--shadow-sm);
     transition: transform 0.2s, box-shadow 0.2s;
     position: relative;
@@ -763,9 +779,9 @@ footer {
     box-shadow: var(--shadow-md);
 }
 .bed-status-available { border-top: 5px solid #10b981; }
-.bed-status-occupied { border-top: 5px solid #ef4444; background: #fffcfc; }
-.bed-status-cleaning { border-top: 5px solid #f59e0b; background: #fffdfa; }
-.bed-status-maintenance { border-top: 5px solid #64748b; background: #f8fafc; }
+.bed-status-occupied { border-top: 5px solid #ef4444; background: var(--color-danger-bg, #fffcfc); }
+.bed-status-cleaning { border-top: 5px solid #f59e0b; background: var(--color-warning-bg, #fffdfa); }
+.bed-status-maintenance { border-top: 5px solid #64748b; background: var(--color-bg-subtle, #f8fafc); }
 
 /* OPD Queue & Digital Waiting Room Display */
 .token-display-board {
@@ -805,19 +821,20 @@ footer {
     border-radius: 10px;
     padding: 12px 16px;
     border-left: 5px solid #0284c7;
-    background: #ffffff;
+    background: var(--color-bg-surface, #ffffff);
+    color: var(--color-text-main, var(--text-dark));
     box-shadow: var(--shadow-sm);
-    border-top: 1px solid var(--border-color);
-    border-right: 1px solid var(--border-color);
-    border-bottom: 1px solid var(--border-color);
+    border-top: 1px solid var(--color-bg-muted, var(--border-color));
+    border-right: 1px solid var(--color-bg-muted, var(--border-color));
+    border-bottom: 1px solid var(--color-bg-muted, var(--border-color));
 }
 .chat-card.codered {
     border-left-color: #ef4444;
-    background: #fef2f2;
+    background: var(--color-danger-bg, #fef2f2);
 }
 .chat-card.urgent {
     border-left-color: #f59e0b;
-    background: #fffbeb;
+    background: var(--color-warning-bg, #fffbeb);
 }
 
 /* Dynamic Role Workspace Banner */
@@ -854,4 +871,14 @@ footer {
 .workspace-action-card:hover {
     background: rgba(255,255,255,0.12);
     transform: translateY(-2px);
+}
+
+@media print {
+    html, html[data-theme="dark"], body, .hms-app-body {
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+    .app-sidebar, .app-topbar, .patient-context-banner, footer, .demo-header-pill, #switchRoleBtn {
+        display: none !important;
+    }
 }

@@ -23,6 +23,12 @@ def dashboard_stats():
         rev_row = conn.execute("SELECT SUM(total_amount) AS rev FROM bills WHERE payment_status='Paid'").fetchone()
         total_rev = rev_row["rev"] if rev_row["rev"] else 0.0
         recent_audit = conn.execute("SELECT * FROM audit_log ORDER BY log_id DESC LIMIT 10").fetchall()
+        appt_rows = conn.execute(
+            "SELECT status, COUNT(*) AS count FROM appointments GROUP BY status ORDER BY count DESC"
+        ).fetchall()
+        room_rows = conn.execute(
+            "SELECT status, COUNT(*) AS count FROM rooms GROUP BY status ORDER BY count DESC"
+        ).fetchall()
 
         from utils.sigma_calculator import get_system_process_capability
         sigma_metrics = get_system_process_capability()
@@ -37,6 +43,8 @@ def dashboard_stats():
             "low_stock_meds": 0,
             "total_revenue": total_rev,
             "recent_audit": rows_to_list(recent_audit),
+            "appointment_status_breakdown": [dict(r) for r in appt_rows],
+            "room_status_breakdown": [dict(r) for r in room_rows],
             "sigma_level": sigma_metrics["current_sigma_level"],
             "dpmo": sigma_metrics["dpmo"],
             "process_yield": sigma_metrics["process_yield_percent"],
@@ -53,7 +61,8 @@ def get_operational_kpis():
     cycle_thresh = float(request.args.get("cycle_threshold", 15.0))
     tat_thresh = float(request.args.get("tat_threshold", 240.0))
     noshow_thresh = float(request.args.get("noshow_threshold", 10.0))
-    kpis = kpi_model.get_all_kpis(wait_thresh, cycle_thresh, tat_thresh, noshow_thresh)
+    occ_thresh = float(request.args.get("occupancy_threshold", 85.0))
+    kpis = kpi_model.get_all_kpis(wait_thresh, cycle_thresh, tat_thresh, noshow_thresh, occ_thresh)
     return jsonify(kpis), 200
 
 

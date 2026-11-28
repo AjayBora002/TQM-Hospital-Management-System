@@ -181,11 +181,40 @@ def get_noshow_rate_kpi(threshold_pct: float = 10.0):
         conn.close()
 
 
+def get_bed_occupancy_kpi(threshold_pct: float = 85.0):
+    """
+    Computes Inpatient Bed Occupancy Rate strictly from stored room records:
+    occupied beds / total beds.
+    """
+    conn = get_connection()
+    try:
+        total = conn.execute("SELECT COUNT(*) AS c FROM rooms").fetchone()["c"]
+        occupied = conn.execute("SELECT COUNT(*) AS c FROM rooms WHERE status = 'Occupied'").fetchone()["c"]
+        available = conn.execute("SELECT COUNT(*) AS c FROM rooms WHERE status = 'Available'").fetchone()["c"]
+        rate = round((occupied / total * 100.0), 2) if total > 0 else 0.0
+        breached = rate > threshold_pct
+
+        return {
+            "name": "Bed Occupancy Rate",
+            "unit": "percent",
+            "total_beds": total,
+            "occupied_beds": occupied,
+            "available_beds": available,
+            "occupancy_pct": rate,
+            "threshold_pct": threshold_pct,
+            "breached": breached
+        }
+    finally:
+        conn.close()
+
+
 def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
-                 lab_tat_threshold: float = 240.0, noshow_threshold: float = 10.0):
+                 lab_tat_threshold: float = 240.0, noshow_threshold: float = 10.0,
+                 occupancy_threshold: float = 85.0):
     return {
         "opd_waiting_time": get_opd_waiting_time_kpi(wait_threshold),
         "doctor_cycle_time": get_doctor_cycle_time_kpi(cycle_threshold),
         "lab_tat": get_lab_tat_kpi(lab_tat_threshold),
-        "no_show_rate": get_noshow_rate_kpi(noshow_threshold)
+        "no_show_rate": get_noshow_rate_kpi(noshow_threshold),
+        "bed_occupancy": get_bed_occupancy_kpi(occupancy_threshold)
     }

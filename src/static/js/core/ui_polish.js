@@ -1,0 +1,535 @@
+/**
+ * ui_polish.js -- Design System Interactive Enhancements (Vanilla JS)
+ * - Prefers-color-scheme + persisted dark/light theme toggle
+ * - Keyboard shortcuts: '/' (global search), 'g' then 'd' (dashboard), '?' (shortcuts help), 'Esc' (close modals)
+ * - Accessible inline form validation & submit button loading states
+ * - Interactive table sorting, pagination, and mobile card data-label injection
+ * - Pure inline SVG charts (no external libraries)
+ */
+(function (window, document) {
+    'use strict';
+
+    // -------------------------------------------------------------------------
+    // 1. Theme (Respects prefers-color-scheme on first load, persists in localStorage)
+    // -------------------------------------------------------------------------
+    function resolveInitialTheme() {
+        const saved = localStorage.getItem('hms-theme');
+        if (saved === 'dark' || saved === 'light') {
+            return saved;
+        }
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            return 'dark';
+        }
+        return 'light';
+    }
+
+    function updateThemeToggleButton(theme) {
+        const btn = document.getElementById('themeToggleBtn');
+        if (!btn) return;
+        const isDark = theme === 'dark';
+        btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+        btn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+        btn.title = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+        btn.innerHTML = isDark
+            ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>'
+            : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+    }
+
+    function initPolishedTheme() {
+        const theme = resolveInitialTheme();
+        document.documentElement.setAttribute('data-theme', theme);
+        updateThemeToggleButton(theme);
+    }
+
+    function togglePolishedTheme() {
+        const cur = document.documentElement.getAttribute('data-theme') || 'light';
+        const next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('hms-theme', next);
+        updateThemeToggleButton(next);
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Keyboard Shortcuts ('/', 'g' then 'd', '?', 'Escape')
+    // -------------------------------------------------------------------------
+    function closeAllModals() {
+        ['confirmModal', 'globalSearchModal', 'shortcutsModal', 'changePasswordModal', 'loginModal', 'dischargeModal']
+            .forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('show', 'open');
+            });
+        const cmd = document.getElementById('cmdPaletteOverlay');
+        if (cmd) cmd.classList.remove('active');
+        const printCont = document.getElementById('printModalContainer');
+        if (printCont) printCont.classList.remove('open');
+    }
+
+    function openShortcutsModal() {
+        const modal = document.getElementById('shortcutsModal');
+        if (modal) {
+            modal.classList.add('show');
+            const closeBtn = modal.querySelector('button');
+            if (closeBtn) closeBtn.focus();
+        }
+    }
+
+    function closeShortcutsModal() {
+        const modal = document.getElementById('shortcutsModal');
+        if (modal) modal.classList.remove('show');
+    }
+
+    let pendingGChord = false;
+    let gChordTimer = null;
+
+    window.addEventListener('keydown', function (e) {
+        const activeTag = (document.activeElement && document.activeElement.tagName) || '';
+        const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag) ||
+                         (document.activeElement && document.activeElement.isContentEditable);
+
+        if (e.key === 'Escape') {
+            closeAllModals();
+            pendingGChord = false;
+            return;
+        }
+
+        if (isTyping || e.ctrlKey || e.metaKey || e.altKey) {
+            return;
+        }
+
+        if (e.key === '?') {
+            e.preventDefault();
+            openShortcutsModal();
+            pendingGChord = false;
+            return;
+        }
+
+        if (e.key === '/') {
+            e.preventDefault();
+            if (typeof window.openGlobalSearch === 'function') {
+                window.openGlobalSearch();
+            }
+            pendingGChord = false;
+            return;
+        }
+
+        if (e.key.toLowerCase() === 'g' && !pendingGChord) {
+            pendingGChord = true;
+            clearTimeout(gChordTimer);
+            gChordTimer = setTimeout(() => { pendingGChord = false; }, 900);
+            return;
+        }
+
+        if (pendingGChord && e.key.toLowerCase() === 'd') {
+            e.preventDefault();
+            pendingGChord = false;
+            clearTimeout(gChordTimer);
+            if (typeof window.switchTab === 'function') {
+                window.switchTab('dashboard');
+            }
+            return;
+        }
+
+        pendingGChord = false;
+    });
+
+    // -------------------------------------------------------------------------
+    // 3. Inline Form Validation & Submitting State Helpers
+    // -------------------------------------------------------------------------
+    function clearFormErrors(formOrId) {
+        const form = typeof formOrId === 'string' ? document.getElementById(formOrId) : formOrId;
+        if (!form) return;
+        form.querySelectorAll('.is-invalid').forEach(el => {
+            el.classList.remove('is-invalid');
+            el.removeAttribute('aria-invalid');
+        });
+        form.querySelectorAll('.form-error-feedback').forEach(el => el.remove());
+    }
+
+    function setFieldError(inputOrId, message) {
+        const input = typeof inputOrId === 'string' ? document.getElementById(inputOrId) : inputOrId;
+        if (!input) return;
+        input.classList.add('is-invalid');
+        input.setAttribute('aria-invalid', 'true');
+        const parent = input.closest('.form-group') || input.parentElement;
+        if (!parent) return;
+        let msgEl = parent.querySelector('.form-error-feedback');
+        if (!msgEl) {
+            msgEl = document.createElement('div');
+            msgEl.className = 'form-error-feedback';
+            msgEl.setAttribute('role', 'alert');
+            parent.appendChild(msgEl);
+        }
+        msgEl.textContent = message;
+    }
+
+    async function runWithSubmitLock(formEl, asyncFn) {
+        const btn = formEl ? formEl.querySelector('button[type="submit"]') : null;
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.classList.add('is-loading');
+            btn.setAttribute('aria-busy', 'true');
+            btn.textContent = 'Saving...';
+        }
+        try {
+            return await asyncFn();
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('is-loading');
+                btn.removeAttribute('aria-busy');
+                btn.innerHTML = origHtml;
+            }
+        }
+    }
+
+    function attachInlineValidationObservers() {
+        document.querySelectorAll('form').forEach(form => {
+            form.addEventListener('invalid', function (e) {
+                const target = e.target;
+                if (target && target.validationMessage) {
+                    setFieldError(target, target.validationMessage);
+                }
+            }, true);
+
+            form.addEventListener('input', function (e) {
+                const target = e.target;
+                if (target && target.classList.contains('is-invalid')) {
+                    target.classList.remove('is-invalid');
+                    target.removeAttribute('aria-invalid');
+                    const grp = target.closest('.form-group');
+                    const err = grp && grp.querySelector('.form-error-feedback');
+                    if (err) err.remove();
+                }
+            });
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Table Polish: Mobile Data-Labels, Sorting & Pagination
+    // -------------------------------------------------------------------------
+    function applyMobileLabelsToTable(table) {
+        if (!table) return;
+        table.classList.add('mobile-card-table');
+        const headers = Array.from(table.querySelectorAll('thead th')).map(th =>
+            (th.textContent || '').replace(/[↕↑↓]/g, '').trim()
+        );
+        table.querySelectorAll('tbody tr').forEach(tr => {
+            const cells = tr.querySelectorAll('td');
+            if (cells.length === 1 && cells[0].hasAttribute('colspan')) {
+                return;
+            }
+            cells.forEach((td, idx) => {
+                if (headers[idx]) {
+                    td.setAttribute('data-label', headers[idx]);
+                }
+            });
+        });
+    }
+
+    function makeTableSortable(table) {
+        if (!table || table.dataset.hmsSortableInit === '1') return;
+        table.dataset.hmsSortableInit = '1';
+        const ths = table.querySelectorAll('thead th');
+        ths.forEach((th, colIdx) => {
+            const text = (th.textContent || '').trim().toLowerCase();
+            if (!text || text === 'actions' || text === 'action') return;
+            th.classList.add('sortable-th');
+            th.setAttribute('tabindex', '0');
+            th.setAttribute('role', 'columnheader');
+            th.setAttribute('aria-sort', 'none');
+
+            const doSort = () => {
+                const tbody = table.querySelector('tbody');
+                if (!tbody) return;
+                const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => {
+                    const tds = r.querySelectorAll('td');
+                    return !(tds.length === 1 && tds[0].hasAttribute('colspan'));
+                });
+                if (rows.length <= 1) return;
+
+                const currentSort = th.getAttribute('aria-sort');
+                const nextDir = currentSort === 'ascending' ? 'descending' : 'ascending';
+                ths.forEach(h => {
+                    if (h.classList.contains('sortable-th')) h.setAttribute('aria-sort', 'none');
+                });
+                th.setAttribute('aria-sort', nextDir);
+
+                rows.sort((a, b) => {
+                    const aTxt = (a.children[colIdx] && a.children[colIdx].textContent || '').trim();
+                    const bTxt = (b.children[colIdx] && b.children[colIdx].textContent || '').trim();
+                    const aNum = parseFloat(aTxt.replace(/[#₹,%m]/g, ''));
+                    const bNum = parseFloat(bTxt.replace(/[#₹,%m]/g, ''));
+                    if (!Number.isNaN(aNum) && !Number.isNaN(bNum) && /^[#₹\-+0-9.,%m\s]+$/.test(aTxt) && /^[#₹\-+0-9.,%m\s]+$/.test(bTxt)) {
+                        return nextDir === 'ascending' ? aNum - bNum : bNum - aNum;
+                    }
+                    return nextDir === 'ascending' ? aTxt.localeCompare(bTxt) : bTxt.localeCompare(aTxt);
+                });
+
+                rows.forEach(r => tbody.appendChild(r));
+                paginateTable(table);
+            };
+
+            th.addEventListener('click', doSort);
+            th.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    doSort();
+                }
+            });
+        });
+    }
+
+    function paginateTable(table) {
+        const card = table.closest('.table-card');
+        if (!card) return;
+        const tbody = table.querySelector('tbody');
+        if (!tbody) return;
+        const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => {
+            const tds = r.querySelectorAll('td');
+            return !(tds.length === 1 && tds[0].hasAttribute('colspan'));
+        });
+
+        let bar = card.querySelector('.table-pagination-bar');
+        const pageSize = parseInt(table.dataset.pageSize || '10', 10);
+        if (rows.length <= pageSize) {
+            rows.forEach(r => { r.dataset.pageHidden = '0'; if (r.style.display === 'none' && r.dataset.wasPaged === '1') r.style.display = ''; });
+            if (bar) bar.style.display = 'none';
+            return;
+        }
+
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.className = 'table-pagination-bar';
+            card.appendChild(bar);
+        }
+        bar.style.display = 'flex';
+
+        const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+        let currentPage = parseInt(table.dataset.currentPage || '1', 10);
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+        table.dataset.currentPage = String(currentPage);
+
+        const startIdx = (currentPage - 1) * pageSize;
+        const endIdx = startIdx + pageSize;
+        rows.forEach((r, i) => {
+            const visibleOnPage = i >= startIdx && i < endIdx;
+            if (visibleOnPage) {
+                if (r.dataset.wasPaged === '1') r.style.display = '';
+                r.dataset.wasPaged = '0';
+            } else {
+                r.style.display = 'none';
+                r.dataset.wasPaged = '1';
+            }
+        });
+
+        bar.innerHTML = `
+            <span>Showing <strong>${startIdx + 1}-${Math.min(endIdx, rows.length)}</strong> of <strong>${rows.length}</strong> records</span>
+            <div class="table-pagination-controls">
+                <button type="button" class="btn btn-secondary btn-sm pg-prev" ${currentPage <= 1 ? 'disabled' : ''}>← Prev</button>
+                <span>Page ${currentPage} / ${totalPages}</span>
+                <button type="button" class="btn btn-secondary btn-sm pg-next" ${currentPage >= totalPages ? 'disabled' : ''}>Next →</button>
+            </div>
+        `;
+        bar.querySelector('.pg-prev').onclick = () => {
+            table.dataset.currentPage = String(currentPage - 1);
+            paginateTable(table);
+        };
+        bar.querySelector('.pg-next').onclick = () => {
+            table.dataset.currentPage = String(currentPage + 1);
+            paginateTable(table);
+        };
+    }
+
+    function enhanceAllTables() {
+        document.querySelectorAll('.table-card table').forEach(table => {
+            makeTableSortable(table);
+            applyMobileLabelsToTable(table);
+            paginateTable(table);
+        });
+    }
+
+    function setupTableMutationObserver() {
+        const mainEl = document.querySelector('main');
+        if (!mainEl || typeof MutationObserver === 'undefined') return;
+        let timer = null;
+        const obs = new MutationObserver(() => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                document.querySelectorAll('.table-card table').forEach(table => {
+                    applyMobileLabelsToTable(table);
+                    paginateTable(table);
+                });
+            }, 60);
+        });
+        obs.observe(mainEl, { childList: true, subtree: true });
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Friendly Empty State Renderer
+    // -------------------------------------------------------------------------
+    function renderEmptyStateHtml(title, subtitle) {
+        return `
+            <div class="empty-state-box" role="status">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                    <line x1="7" y1="9" x2="17" y2="9"></line>
+                    <line x1="7" y1="13" x2="13" y2="13"></line>
+                </svg>
+                <div class="empty-state-title">${window.escapeHtml ? window.escapeHtml(title) : title}</div>
+                <div class="empty-state-sub">${window.escapeHtml ? window.escapeHtml(subtitle) : subtitle}</div>
+            </div>
+        `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Pure Inline SVG Charts (Zero external chart libraries)
+    // -------------------------------------------------------------------------
+    function renderKpiThresholdSvgChart(containerId, kpis) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        if (!kpis) {
+            container.innerHTML = renderEmptyStateHtml('No KPI timestamps available', 'Metrics compute strictly from recorded queue, consultation, and lab timestamps.');
+            return;
+        }
+
+        const wait = kpis.opd_waiting_time || { average: 0, threshold: 30 };
+        const cycle = kpis.doctor_cycle_time || { average: 0, threshold: 15 };
+        const tat = kpis.lab_tat || { average: 0, threshold: 240 };
+        const noshow = kpis.no_show_rate || { noshow_rate_pct: 0, threshold_pct: 10 };
+        const occ = kpis.bed_occupancy || { occupancy_pct: 0, threshold_pct: 85 };
+
+        const items = [
+            { label: 'OPD Wait', val: Number(wait.average || 0), thresh: Number(wait.threshold || 30), unit: 'm' },
+            { label: 'Doc Cycle', val: Number(cycle.average || 0), thresh: Number(cycle.threshold || 15), unit: 'm' },
+            { label: 'Lab TAT', val: Number(tat.average || 0), thresh: Number(tat.threshold || 240), unit: 'm' },
+            { label: 'No-Show', val: Number(noshow.noshow_rate_pct || 0), thresh: Number(noshow.threshold_pct || 10), unit: '%' },
+            { label: 'Bed Occ.', val: Number(occ.occupancy_pct || 0), thresh: Number(occ.threshold_pct || 85), unit: '%' },
+        ];
+
+        const width = 460;
+        const barAreaW = 240;
+        const leftPad = 95;
+        const rowH = 38;
+        const height = items.length * rowH + 28;
+
+        const rowsSvg = items.map((item, idx) => {
+            const ratio = item.thresh > 0 ? item.val / item.thresh : 0;
+            const fillRatio = Math.min(1, ratio / 1.25);
+            const targetX = leftPad + Math.round(barAreaW * (1 / 1.25));
+            const barW = Math.max(4, Math.round(barAreaW * fillRatio));
+            const y = 16 + idx * rowH;
+
+            let barColor = '#10b981';
+            let statusWord = 'OK';
+            if (ratio > 1.0) {
+                barColor = '#ef4444';
+                statusWord = 'BREACH';
+            } else if (ratio >= 0.8) {
+                barColor = '#f59e0b';
+                statusWord = 'NEAR';
+            }
+
+            return `
+                <g>
+                    <text x="6" y="${y + 15}" fill="currentColor" font-size="12" font-weight="600">${item.label}</text>
+                    <rect x="${leftPad}" y="${y + 3}" width="${barAreaW}" height="16" rx="4" fill="var(--color-bg-subtle)" stroke="var(--color-bg-muted)"></rect>
+                    <rect x="${leftPad}" y="${y + 3}" width="${barW}" height="16" rx="4" fill="${barColor}"></rect>
+                    <line x1="${targetX}" y1="${y}" x2="${targetX}" y2="${y + 22}" stroke="var(--color-text-muted)" stroke-dasharray="3,2" stroke-width="1.5"></line>
+                    <text x="${leftPad + barAreaW + 10}" y="${y + 15}" fill="currentColor" font-size="11.5" font-weight="700">${item.val}${item.unit} / ${item.thresh}${item.unit} (${statusWord})</text>
+                </g>
+            `;
+        }).join('');
+
+        container.innerHTML = `
+            <svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Operational KPIs vs Threshold Targets">
+                <title>Operational KPIs vs Threshold Targets</title>
+                ${rowsSvg}
+                <text x="${leftPad}" y="${height - 4}" fill="var(--color-text-muted)" font-size="10">Dashed vertical line indicates configured SLA threshold</text>
+            </svg>
+        `;
+    }
+
+    function renderApptBreakdownSvgChart(containerId, breakdown) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        const rows = Array.isArray(breakdown) ? breakdown.filter(r => Number(r.count) > 0) : [];
+        if (rows.length === 0) {
+            container.innerHTML = renderEmptyStateHtml('No appointment volume yet', 'Scheduled, Checked-in, Completed, and No-show totals appear automatically.');
+            return;
+        }
+
+        const palette = {
+            'Completed': '#10b981',
+            'Scheduled': '#0284c7',
+            'Confirmed': '#0d9488',
+            'Checked-in': '#6366f1',
+            'Waiting': '#f59e0b',
+            'In consultation': '#8b5cf6',
+            'Cancelled': '#64748b',
+            'No-show': '#ef4444',
+        };
+
+        const total = rows.reduce((acc, r) => acc + Number(r.count || 0), 0);
+        const radius = 56;
+        const cx = 82;
+        const cy = 84;
+        const circ = 2 * Math.PI * radius;
+        let offset = 0;
+
+        const circles = rows.map(r => {
+            const frac = total > 0 ? Number(r.count) / total : 0;
+            const dash = frac * circ;
+            const color = palette[r.status] || '#0284c7';
+            const el = `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="transparent" stroke="${color}" stroke-width="22" stroke-dasharray="${dash.toFixed(2)} ${(circ - dash).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"></circle>`;
+            offset += dash;
+            return el;
+        }).join('');
+
+        const legendSvg = rows.slice(0, 6).map((r, idx) => {
+            const y = 26 + idx * 24;
+            const color = palette[r.status] || '#0284c7';
+            const pct = total > 0 ? Math.round((Number(r.count) / total) * 100) : 0;
+            return `
+                <g>
+                    <rect x="172" y="${y - 9}" width="11" height="11" rx="3" fill="${color}"></rect>
+                    <text x="190" y="${y}" fill="currentColor" font-size="12" font-weight="600">${r.status}</text>
+                    <text x="390" y="${y}" text-anchor="end" fill="var(--color-text-muted)" font-size="11.5" font-weight="700">${r.count} (${pct}%)</text>
+                </g>
+            `;
+        }).join('');
+
+        container.innerHTML = `
+            <svg viewBox="0 0 420 172" width="100%" role="img" aria-label="Appointment Status Breakdown">
+                <title>Appointment Status Breakdown</title>
+                ${circles}
+                <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="currentColor" font-size="20" font-weight="800">${total}</text>
+                <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="var(--color-text-muted)" font-size="10.5" font-weight="600">APPTS</text>
+                ${legendSvg}
+            </svg>
+        `;
+    }
+
+    window.hmsUiPolish = {
+        initTheme: initPolishedTheme,
+        toggleTheme: togglePolishedTheme,
+        openShortcutsModal,
+        closeShortcutsModal,
+        closeAllModals,
+        clearFormErrors,
+        setFieldError,
+        runWithSubmitLock,
+        enhanceAllTables,
+        renderEmptyStateHtml,
+        renderKpiThresholdSvgChart,
+        renderApptBreakdownSvgChart,
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        initPolishedTheme();
+        attachInlineValidationObservers();
+        enhanceAllTables();
+        setupTableMutationObserver();
+    });
+})(window, document);

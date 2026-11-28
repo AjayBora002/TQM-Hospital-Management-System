@@ -11,11 +11,12 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body class="hms-app-body">
+    <a href="#mainContent" class="skip-link">Skip to main content</a>
 
     <!-- App Container -->
     <div class="app-container">
         <!-- Collapsible Sidebar -->
-        <aside class="app-sidebar" id="appSidebar">
+        <aside class="app-sidebar" id="appSidebar" aria-label="Hospital navigation sidebar">
             <div class="sidebar-header">
                 <a href="#" class="sidebar-brand" onclick="switchTab('dashboard'); return false;">
                     <div class="sidebar-brand-icon">
@@ -401,11 +402,15 @@
                         </select>
                     </div>
 
-                    <button type="button" class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Dark/Light Mode">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                    <button type="button" class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle color theme" aria-pressed="false">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
                     </button>
 
-                    <button type="button" class="global-search-btn" onclick="openGlobalSearch()" title="Press '/' anywhere to search">
+                    <button type="button" class="icon-btn" id="shortcutsHelpBtn" onclick="window.hmsUiPolish && window.hmsUiPolish.openShortcutsModal()" title="Keyboard Shortcuts (?)" aria-label="Keyboard shortcuts help">
+                        <span style="font-weight:800; font-size:14px;">?</span>
+                    </button>
+
+                    <button type="button" class="global-search-btn" onclick="openGlobalSearch()" title="Press '/' anywhere to search" aria-label="Global patient search">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                         <span>Search Patient, UHID...</span>
                         <span class="kbd-shortcut">/</span>
@@ -448,7 +453,7 @@
 
             <!-- Scrollable Content Viewport -->
             <div class="content-viewport" id="contentViewport">
-                <main>
+                <main id="mainContent" tabindex="-1">
 
 <!-- ================= DASHBOARD TAB ================= -->
                 <!-- Domain Module Tab Panes (Modular Jinja Partials) -->
@@ -472,7 +477,7 @@
 
 
     <!-- Confirmation Modal (Q07 Safeguard) -->
-    <div id="confirmModal" class="modal-overlay">
+    <div id="confirmModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-card">
             <div class="modal-header">
                 <div class="modal-icon-danger">⚠️</div>
@@ -701,21 +706,48 @@
 
     
     <!-- Global Patient Search Modal (Key: '/') -->
-    <div id="globalSearchModal" class="modal-overlay">
+    <div id="globalSearchModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Global Patient Search">
         <div class="modal-card" style="max-width: 640px;">
             <div class="modal-header">
-                <div class="modal-icon-success" style="background:#e0f2fe; color:#0284c7; font-size:1.2rem;">🔍</div>
+                <div class="modal-icon-success" style="background:var(--color-primary-light); color:var(--color-primary-dark); font-size:1.2rem;">🔍</div>
                 <div>
                     <div class="modal-title">Global Patient Search</div>
-                    <div style="font-size:0.8rem; color:var(--text-muted);">Quick-find patient by UHID, full name, phone number or assigned room</div>
+                    <div style="font-size:0.8rem; color:var(--color-text-muted);">Quick-find patient by UHID, full name, phone number or assigned room</div>
                 </div>
             </div>
             <div class="modal-body">
-                <input type="text" id="globalSearchInput" class="form-control" placeholder="Search by UHID, patient name, phone... (Press Esc to close)" autofocus>
+                <input type="text" id="globalSearchInput" class="form-control" placeholder="Search by UHID, patient name, phone... (Press Esc to close)" aria-label="Search patient by name, UHID, or phone" autofocus>
                 <div id="globalSearchResults" style="max-height:350px; overflow-y:auto; margin-top:12px;"></div>
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn btn-secondary" onclick="closeModal('globalSearchModal')">Close (Esc)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Keyboard Shortcuts Help Modal (Key: '?') -->
+    <div id="shortcutsModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="shortcutsModalTitle">
+        <div class="modal-card" style="max-width: 480px;">
+            <div class="modal-header">
+                <div class="modal-icon-success" style="background:var(--color-primary-light); color:var(--color-primary-dark); font-size:1.2rem;">⌨️</div>
+                <div>
+                    <div class="modal-title" id="shortcutsModalTitle">Keyboard Shortcuts</div>
+                    <div style="font-size:0.8rem; color:var(--color-text-muted);">Navigate clinical workflows quickly without leaving the keyboard</div>
+                </div>
+            </div>
+            <div class="modal-body" style="margin-bottom:0.5rem;">
+                <table class="shortcut-table">
+                    <tbody>
+                        <tr><td><kbd class="kbd-shortcut">/</kbd></td><td>Open global patient search (Name / UHID / Phone)</td></tr>
+                        <tr><td><kbd class="kbd-shortcut">g</kbd> then <kbd class="kbd-shortcut">d</kbd></td><td>Jump directly to Dashboard</td></tr>
+                        <tr><td><kbd class="kbd-shortcut">Ctrl</kbd> + <kbd class="kbd-shortcut">K</kbd></td><td>Open Module Command Palette</td></tr>
+                        <tr><td><kbd class="kbd-shortcut">?</kbd></td><td>Show this Keyboard Shortcuts help dialog</td></tr>
+                        <tr><td><kbd class="kbd-shortcut">Esc</kbd></td><td>Close active modal, palette, or print preview</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-primary" onclick="window.hmsUiPolish && window.hmsUiPolish.closeShortcutsModal()">Got it</button>
             </div>
         </div>
     </div>
@@ -797,7 +829,8 @@
     </div>
 
     <!-- ================= CLIENT JAVASCRIPT ================= -->
-    <!-- Load classic app.js first (defines globals) -->
+    <!-- Load core polish & classic app.js first (defines globals) -->
+    <script src="{{ url_for('static', filename='js/core/ui_polish.js') }}"></script>
     <script src="{{ url_for('static', filename='js/modules/extended_services.js') }}"></script>
     <script src="{{ url_for('static', filename='js/modules/opd_desk.js') }}"></script>
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>

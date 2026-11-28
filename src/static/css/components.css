@@ -36,7 +36,7 @@
 }
 
 .btn-secondary {
-  background-color: #ffffff;
+  background-color: var(--color-bg-subtle);
   color: var(--color-text-main);
   border-color: var(--color-bg-muted);
 }
@@ -254,7 +254,7 @@
   font-size: var(--font-size-base);
   border: 1px solid var(--color-bg-muted);
   border-radius: var(--radius-md);
-  background-color: #ffffff;
+  background-color: var(--color-bg-surface);
   color: var(--color-text-main);
   transition: border-color 0.15s, box-shadow 0.15s;
   box-sizing: border-box;
@@ -630,4 +630,251 @@
     width: 100% !important;
     min-height: auto !important;
   }
+}
+
+/* =============================================================================
+   Task 2 UI Polish Extensions: Charts, KPI Status, Skeletons, Tables & A11y
+   ============================================================================= */
+
+/* KPI Cards with Threshold Semaphores + Non-Color Badges */
+.kpi-threshold-ok {
+  border-left-color: var(--color-success) !important;
+}
+.kpi-threshold-warn {
+  border-left-color: var(--color-warning) !important;
+}
+.kpi-threshold-breach {
+  border-left-color: var(--color-danger) !important;
+}
+.kpi-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+.kpi-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.kpi-status-pill.ok {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  border: 1px solid var(--color-success-border);
+}
+.kpi-status-pill.warn {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  border: 1px solid var(--color-warning-border);
+}
+.kpi-status-pill.breach {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  border: 1px solid var(--color-danger-border);
+}
+
+/* Dashboard Charts & Panels Grid */
+.dashboard-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.dashboard-bottom-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem;
+}
+@media (max-width: 960px) {
+  .dashboard-charts-grid,
+  .dashboard-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.chart-card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-bg-muted);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
+}
+.chart-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-3);
+  gap: 8px;
+}
+.chart-card-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--color-text-main);
+  margin: 0;
+}
+.chart-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+/* Skeleton Loaders */
+.skeleton-block {
+  background: linear-gradient(90deg, var(--color-bg-subtle) 25%, var(--color-bg-muted) 50%, var(--color-bg-subtle) 75%);
+  background-size: 200% 100%;
+  animation: hms-shimmer 1.4s infinite linear;
+  border-radius: var(--radius-sm);
+  display: inline-block;
+}
+.skeleton-line {
+  height: 14px;
+  width: 100%;
+  margin: 4px 0;
+}
+.skeleton-line.short {
+  width: 55%;
+}
+
+/* Friendly Empty State */
+.empty-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem 1rem;
+  color: var(--color-text-muted);
+  gap: 6px;
+}
+.empty-state-box svg {
+  opacity: 0.65;
+  color: var(--color-text-subtle);
+}
+.empty-state-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+.empty-state-sub {
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+  max-width: 360px;
+}
+
+/* Interactive Table Sorting & Pagination */
+th.sortable-th {
+  cursor: pointer;
+  user-select: none;
+  position: sticky;
+  top: 0;
+  padding-right: 1.5rem;
+}
+th.sortable-th:hover {
+  color: var(--color-primary);
+}
+th.sortable-th::after {
+  content: '↕';
+  position: absolute;
+  right: 6px;
+  opacity: 0.4;
+  font-size: 11px;
+}
+th.sortable-th[aria-sort="ascending"]::after {
+  content: '↑';
+  opacity: 1;
+  color: var(--color-primary);
+}
+th.sortable-th[aria-sort="descending"]::after {
+  content: '↓';
+  opacity: 1;
+  color: var(--color-primary);
+}
+.table-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--color-bg-subtle);
+  border-top: 1px solid var(--color-bg-muted);
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+.table-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Mobile Responsive Card Tables (< 768px / 390px) */
+@media (max-width: 768px) {
+  .table-responsive table.mobile-card-table thead {
+    display: none;
+  }
+  .table-responsive table.mobile-card-table,
+  .table-responsive table.mobile-card-table tbody,
+  .table-responsive table.mobile-card-table tr,
+  .table-responsive table.mobile-card-table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .table-responsive table.mobile-card-table tr {
+    margin-bottom: 10px;
+    border: 1px solid var(--color-bg-muted);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-surface);
+    padding: 8px 10px;
+  }
+  .table-responsive table.mobile-card-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-align: right;
+    padding: 5px 4px;
+    border-bottom: 1px solid var(--color-bg-muted);
+    gap: 12px;
+  }
+  .table-responsive table.mobile-card-table td:last-child {
+    border-bottom: none;
+  }
+  .table-responsive table.mobile-card-table td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+}
+
+/* Keyboard Shortcuts Modal */
+.shortcut-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.shortcut-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--color-bg-muted);
+  color: var(--color-text-main);
+}
+.shortcut-table td:first-child {
+  width: 130px;
+}
+
+/* Loading button state */
+.btn.is-loading {
+  opacity: 0.72;
+  cursor: wait;
+  pointer-events: none;
 }

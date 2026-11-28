@@ -1,7 +1,9 @@
         <section id="tab-dashboard" class="tab-panel active">
             <!-- Dynamic Role-Tailored Workspace Banner -->
             <div id="roleWorkspaceContainer"></div>
-            <div class="grid-dashboard">
+
+            <!-- Core Operational Counters + Timestamp-Derived Clinical KPIs -->
+            <div class="grid-dashboard" aria-label="Key performance indicators">
                 <div class="stat-card">
                     <span class="stat-label">Total Patients</span>
                     <span class="stat-value" id="stat-patients">0</span>
@@ -20,35 +22,85 @@
                 </div>
                 <div class="stat-card">
                     <span class="stat-label">OPD Waiting Queue</span>
-                    <span class="stat-value" id="stat-opd-waiting" style="color: var(--primary);">0</span>
+                    <span class="stat-value" id="stat-opd-waiting">0</span>
                 </div>
                 <div class="stat-card green">
                     <span class="stat-label">Revenue Collected</span>
                     <span class="stat-value" id="stat-revenue">₹0</span>
                 </div>
-                <div class="stat-card" id="card-kpi-opd-wait">
+
+                <!-- Timestamp-Driven KPI Cards with Threshold Colours & Non-Color Labels -->
+                <div class="stat-card kpi-threshold-ok" id="card-kpi-opd-wait">
                     <span class="stat-label">OPD Waiting Time (Avg)</span>
                     <span class="stat-value" id="stat-kpi-opd-wait">0m</span>
+                    <div class="kpi-meta-row">
+                        <span id="kpi-sub-opd-wait">Median: 0m · Breach: 0%</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-opd-wait">✓ On Target</span>
+                    </div>
                 </div>
-                <div class="stat-card teal" id="card-kpi-doctor-cycle">
+                <div class="stat-card teal kpi-threshold-ok" id="card-kpi-doctor-cycle">
                     <span class="stat-label">Doctor Cycle Time (Avg)</span>
                     <span class="stat-value" id="stat-kpi-doctor-cycle">0m</span>
+                    <div class="kpi-meta-row">
+                        <span id="kpi-sub-doctor-cycle">Median: 0m · Breach: 0%</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-doctor-cycle">✓ On Target</span>
+                    </div>
                 </div>
-                <div class="stat-card amber" id="card-kpi-lab-tat">
+                <div class="stat-card amber kpi-threshold-ok" id="card-kpi-lab-tat">
                     <span class="stat-label">Lab TAT (Avg)</span>
                     <span class="stat-value" id="stat-kpi-lab-tat">0m</span>
+                    <div class="kpi-meta-row">
+                        <span id="kpi-sub-lab-tat">Median: 0m · Breach: 0%</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-lab-tat">✓ On Target</span>
+                    </div>
                 </div>
-                <div class="stat-card" id="card-kpi-no-show">
+                <div class="stat-card kpi-threshold-ok" id="card-kpi-no-show">
                     <span class="stat-label">No-Show Rate</span>
-                    <span class="stat-value" id="stat-kpi-no-show" style="color: var(--danger, #e53e3e);">0%</span>
+                    <span class="stat-value" id="stat-kpi-no-show">0%</span>
+                    <div class="kpi-meta-row">
+                        <span id="kpi-sub-no-show">0 of 0 appts</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-no-show">✓ On Target</span>
+                    </div>
+                </div>
+                <div class="stat-card kpi-threshold-ok" id="card-kpi-bed-occupancy">
+                    <span class="stat-label">Bed Occupancy</span>
+                    <span class="stat-value" id="stat-kpi-bed-occupancy">0%</span>
+                    <div class="kpi-meta-row">
+                        <span id="kpi-sub-bed-occupancy">0 / 0 beds occupied</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-bed-occupancy">✓ Normal Load</span>
+                    </div>
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
+            <!-- Inline SVG Analytics Charts (No External Chart Dependencies) -->
+            <div class="dashboard-charts-grid">
+                <div class="chart-card">
+                    <div class="chart-card-header">
+                        <h3 class="chart-card-title">KPI Performance vs SLA Thresholds</h3>
+                        <span class="badge badge-info">Live Timestamps</span>
+                    </div>
+                    <div id="kpiThresholdSvgChart" class="chart-svg-wrap">
+                        <div class="skeleton-block skeleton-line"></div>
+                        <div class="skeleton-block skeleton-line short"></div>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-card-header">
+                        <h3 class="chart-card-title">Appointment Pipeline Distribution</h3>
+                        <span class="badge badge-neutral">Stored DB Counts</span>
+                    </div>
+                    <div id="apptBreakdownSvgChart" class="chart-svg-wrap">
+                        <div class="skeleton-block skeleton-line"></div>
+                        <div class="skeleton-block skeleton-line short"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-bottom-grid">
                 <div class="table-card" id="dashboardAuditCard">
                     <div class="table-header">
                         <h3>Recent Audit Log (Q07 Data Accuracy Verification)</h3>
-                        <button class="btn btn-secondary btn-sm" onclick="loadAuditLogs()">Refresh Trail</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="loadAuditLogs()">Refresh Trail</button>
                     </div>
                     <div class="table-responsive">
                         <table>
@@ -63,7 +115,7 @@
                                 </tr>
                             </thead>
                             <tbody id="dashboard-audit-body">
-                                <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Loading audit trail...</td></tr>
+                                <tr><td colspan="6"><div class="skeleton-block skeleton-line"></div></td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -75,7 +127,7 @@
                             <span style="color: var(--success); font-weight: bold;">✓</span>
                             <div>
                                 <strong>1. Input Masking</strong>
-                                <p style="color: var(--text-muted); font-size: 0.78rem;">Phone numbers strictly formatted as +91-XXXXX-XXXXX.</p>
+                                <p style="color: var(--text-muted); font-size: 0.78rem;">Phone, ABHA, pincode &amp; date masking across data capture forms.</p>
                             </div>
                         </li>
                         <li style="display: flex; gap: 10px; font-size: 0.88rem;">
@@ -111,20 +163,18 @@
             </div>
 
             <!-- Database Automated Backup Management Card (Admin Only) -->
-            <div id="dashboardBackupCard" style="display: none; margin-top: 20px; background: #ffffff; border-radius: 10px; padding: 20px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-color);">
+            <div id="dashboardBackupCard" class="card" style="display: none; margin-top: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
                     <div>
-                        <h3 style="font-size: 1.05rem; color: var(--text-dark);">💾 System Administration & Automated Database Backup</h3>
-                        <p style="font-size: 0.82rem; color: var(--text-muted);">Atomic online SQLite database snapshots with audit logging and retention history.</p>
+                        <h3 style="font-size: 1.05rem; color: var(--color-text-main); margin:0;">💾 System Administration &amp; Automated Database Backup</h3>
+                        <p style="font-size: 0.82rem; color: var(--color-text-muted); margin:4px 0 0;">Atomic online SQLite database snapshots with audit logging and retention history.</p>
                     </div>
-                    <button type="button" class="btn btn-primary" onclick="triggerManualBackup()" style="display: flex; align-items: center; gap: 6px;">
+                    <button type="button" class="btn btn-primary" onclick="triggerManualBackup()">
                         💾 Create Backup Snapshot Now
                     </button>
                 </div>
-                <div id="backup-status-area" style="font-size: 0.84rem; color: var(--text-muted); background: #f8fafc; padding: 10px 14px; border-radius: 6px; border: 1px solid var(--border-color);">
+                <div id="backup-status-area" style="font-size: 0.84rem; color: var(--color-text-muted); background: var(--color-bg-subtle); padding: 10px 14px; border-radius: 6px; border: 1px solid var(--color-bg-muted);">
                     <span id="backup-last-status">Recent Snapshot: System ready. Click button to create a new verified backup.</span>
                 </div>
             </div>
         </section>
-
-        <!-- ================= PATIENTS TAB ================= -->

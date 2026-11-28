@@ -30,8 +30,9 @@ def list_all(name_filter=""):
         LEFT JOIN rooms r ON p.room_id = r.room_id
     """
     if name_filter:
-        query += " WHERE p.full_name LIKE ? ORDER BY p.patient_id DESC"
-        rows = conn.execute(query, (f"%{name_filter}%",)).fetchall()
+        like = f"%{name_filter}%"
+        query += " WHERE (p.full_name LIKE ? OR p.uhid LIKE ? OR p.phone LIKE ?) ORDER BY p.patient_id DESC"
+        rows = conn.execute(query, (like, like, like)).fetchall()
     else:
         query += " ORDER BY p.patient_id DESC"
         rows = conn.execute(query).fetchall()
