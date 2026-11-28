@@ -231,6 +231,11 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'infection-control') window.hmsLoadInfectionControl && window.hmsLoadInfectionControl();
     if (tabId === 'patient-feedback') window.hmsLoadFeedback && window.hmsLoadFeedback();
     if (tabId === 'mm-reviews') window.hmsLoadMmReviews && window.hmsLoadMmReviews();
+
+    if (typeof syncModuleLayoutState === 'function') {
+        const activePanel = document.getElementById(`tab-${tabId}`);
+        if (activePanel) syncModuleLayoutState(activePanel);
+    }
 }
 
 // Q07 Feature: Input Masking for Phone (+91-XXXXX-XXXXX)
@@ -590,8 +595,7 @@ async function loadDoctors() {
     const res = await fetch('/api/doctors');
     const data = await res.json();
     const tbody = document.getElementById('doctors-table-body');
-    const canManageDoctors = ['Admin', 'Hospital Manager', 'HR Manager'].includes(activeUserRole) ||
-                             (currentPermissions && currentPermissions['people'] && currentPermissions['people'].includes('create'));
+    const canManageDoctors = hasModulePermission(currentPermissions, 'people', 'create');
     tbody.innerHTML = data.map(d => `
         <tr>
             <td><strong>#${d.doctor_id}</strong></td>
@@ -1425,13 +1429,79 @@ function applyRolePermissions(role, permissions) {
         backupCard.style.display = (role === 'Admin') ? 'block' : 'none';
     }
 
-    // Gate doctor add/edit form: strictly Admin, Hospital Manager, HR Manager or users with people.create
-    const doctorFormCard = document.getElementById('doctor-form-card');
-    if (doctorFormCard) {
-        const canManageDoctors = ['Admin', 'Hospital Manager', 'HR Manager'].includes(role) ||
-                                 (permissions && permissions['people'] && permissions['people'].includes('create'));
-        doctorFormCard.style.display = canManageDoctors ? 'block' : 'none';
-    }
+    // Gate doctor add/edit form & all other module form-cards globally via RBAC create permission
+    const TAB_CREATE_PERMISSIONS = {
+        'tab-patients': ['front_office', 'create'],
+        'tab-doctors': ['people', 'create'],
+        'tab-appointments': ['front_office', 'create'],
+        'tab-queue': ['front_office', 'create'],
+        'tab-visitors': ['front_office', 'create'],
+        'tab-health-packages': ['health_packages', 'create'],
+        'tab-referrals': ['referrals', 'create'],
+        'tab-staff': ['people', 'create'],
+        'tab-rooms': ['inpatient', 'create'],
+        'tab-admissions': ['inpatient', 'create'],
+        'tab-billing': ['finance', 'create'],
+        'tab-opd-desk': ['opd_desk', 'create'],
+        'tab-prescriptions': ['clinical', 'create'],
+        'tab-telemedicine': ['telemedicine', 'create'],
+        'tab-dialysis': ['dialysis', 'create'],
+        'tab-maternity': ['maternity', 'create'],
+        'tab-physiotherapy': ['physiotherapy', 'create'],
+        'tab-vaccination': ['vaccination', 'create'],
+        'tab-mrd': ['mrd', 'create'],
+        'tab-pharmacy': ['pharmacy', 'create'],
+        'tab-pharmacy-returns': ['pharmacy_returns', 'create'],
+        'tab-defects': ['quality', 'create'],
+        'tab-departments': ['admin', 'create'],
+        'tab-infection-control': ['infection_control', 'create'],
+        'tab-patient-feedback': ['feedback', 'create'],
+        'tab-mm-reviews': ['mm_reviews', 'create'],
+        'tab-cssd': ['cssd', 'create'],
+        'tab-laundry': ['laundry', 'create'],
+        'tab-mortuary': ['mortuary', 'create'],
+        'tab-security-log': ['security', 'create'],
+        'tab-safety-checklists': ['safety_checklists', 'create']
+    };
+
+    Object.entries(TAB_CREATE_PERMISSIONS).forEach(([tabId, [mod, action]]) => {
+        const panel = document.getElementById(tabId);
+        if (!panel) return;
+        const layout = panel.querySelector('.module-layout, .grid-2col');
+        if (!layout) return;
+        const formCard = layout.querySelector(':scope > .form-card:not(.opd-summary-card)');
+        if (!formCard) return;
+        const allowed = hasModulePermission(permissions, mod, action);
+        formCard.hidden = !allowed;
+        formCard.style.removeProperty('display');
+        layout.classList.toggle('module-layout--single', !allowed);
+    });
+
+    // Gate modal-trigger create buttons on single-table Finance tabs (Advances, Insurance)
+    const canCreateFinance = hasModulePermission(permissions, 'finance', 'create');
+    ['tab-advances', 'tab-insurance'].forEach(tabId => {
+        const panel = document.getElementById(tabId);
+        if (!panel) return;
+        panel.querySelectorAll('.table-header .btn-primary').forEach(btn => {
+            btn.hidden = !canCreateFinance;
+        });
+    });
+
+    syncModuleLayoutState();
+}
+
+function hasModulePermission(permissions, moduleKey, action = 'create') {
+    const actions = permissions && permissions[moduleKey];
+    return Array.isArray(actions) && actions.includes(action);
+}
+
+function syncModuleLayoutState(root = document) {
+    root.querySelectorAll('.module-layout, .grid-2col').forEach(layout => {
+        const cards = Array.from(layout.children).filter(el => el.classList.contains('form-card') && !el.classList.contains('opd-summary-card'));
+        const formCard = cards[0];
+        const isSingle = !formCard || formCard.hidden || formCard.style.display === 'none';
+        layout.classList.toggle('module-layout--single', isSingle);
+    });
 }
 
 function setupIdleSession(timeoutSeconds) {

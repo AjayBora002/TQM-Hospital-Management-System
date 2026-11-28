@@ -222,6 +222,11 @@ body:not(.hms-app-body) main {
     color: var(--text-dark);
 }
 
+/* Honor native [hidden] attribute across all cards and controls */
+[hidden] {
+    display: none !important;
+}
+
 /* Layout Container for Form + Table */
 .module-layout {
     display: grid;
@@ -230,12 +235,48 @@ body:not(.hms-app-body) main {
     align-items: start;
 }
 
-.module-layout > * {
+.module-layout.module-layout--1-2 {
+    grid-template-columns: 1fr 2fr;
+}
+
+.grid-2col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.module-layout > *,
+.grid-2col > * {
     min-width: 0;
 }
 
+/* Collapse globally to a single full-width column when the side form-card is hidden or removed */
+.module-layout:has(> .form-card[hidden]),
+.module-layout:has(> .form-card[style*="display: none"]),
+.module-layout:has(> .form-card[style*="display:none"]),
+.module-layout:not(:has(> .form-card)),
+.module-layout.module-layout--single,
+.grid-2col:has(> .form-card[hidden]),
+.grid-2col.module-layout--single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.module-layout:has(> .form-card[hidden]) > .table-card,
+.module-layout:has(> .form-card[style*="display: none"]) > .table-card,
+.module-layout:has(> .form-card[style*="display:none"]) > .table-card,
+.module-layout:not(:has(> .form-card)) > .table-card,
+.module-layout.module-layout--single > .table-card,
+.grid-2col:has(> .form-card[hidden]) > .form-card,
+.grid-2col.module-layout--single > .form-card {
+    grid-column: 1 / -1;
+    width: 100%;
+}
+
 @media (max-width: 1024px) {
-    .module-layout {
+    .module-layout,
+    .module-layout.module-layout--1-2,
+    .grid-2col {
         grid-template-columns: 1fr;
     }
 }
@@ -421,6 +462,29 @@ td {
 
 tr:hover td {
     background: var(--color-primary-subtle, #f8fafc);
+}
+
+/* Doctors Table: prevent horizontal scrollbar at >=1024px while keeping Phone in full */
+@media (min-width: 769px) {
+    #tab-doctors table th,
+    #tab-doctors table td {
+        padding: 0.65rem 0.6rem;
+    }
+    #tab-doctors table th.sortable-th {
+        padding-right: 1.2rem;
+    }
+    #tab-doctors table th:nth-child(4),
+    #tab-doctors table td:nth-child(4),
+    #tab-doctors table td:nth-child(1),
+    #tab-doctors table td:nth-child(6) {
+        white-space: nowrap;
+    }
+    #tab-doctors table td:nth-child(5) {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
 }
 
 /* Badges (WCAG AA contrast in light & dark) */

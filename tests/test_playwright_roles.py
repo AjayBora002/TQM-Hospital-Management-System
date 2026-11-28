@@ -218,6 +218,115 @@ class TestPlaywrightRoles(unittest.TestCase):
 
             browser.close()
 
+    def test_receptionist_doctors_full_width_and_no_overflow(self):
+        """Receptionist on #doctors sees full-width table (>=80% content area), no horizontal scroll at >=1024px, full phone, and 390px card layout."""
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            context = browser.new_context(viewport={"width": 1440, "height": 900})
+            page = context.new_page()
+
+            errors = []
+            page.on("pageerror", lambda err: errors.append(str(err)))
+
+            # Log in as Receptionist
+            page.goto(f"{BASE_URL}/login")
+            page.wait_for_load_state("networkidle")
+            page.fill("#username", "receptionist")
+            page.fill("#password", "recep123")
+            page.click("#submitBtn")
+            page.wait_for_url(f"{BASE_URL}/", timeout=10000)
+            page.wait_for_selector("#roleWorkspaceContainer .role-workspace-banner", timeout=8000)
+
+            # Navigate to #doctors
+            page.evaluate("window.switchTab('doctors')")
+            page.wait_for_selector("#doctors-table-body tr", timeout=8000)
+            time.sleep(0.4)
+
+            for vp_w, vp_h in [(1440, 900), (1024, 768)]:
+                page.set_viewport_size({"width": vp_w, "height": vp_h})
+                time.sleep(0.25)
+
+                metrics = page.evaluate("""() => {
+                    const panel = document.getElementById('tab-doctors');
+                    const layout = panel.querySelector('.module-layout');
+                    const formCard = document.getElementById('doctor-form-card');
+                    const tableCard = panel.querySelector('.table-card');
+                    const tableWrap = panel.querySelector('.table-responsive');
+                    const viewport = document.querySelector('.content-viewport') || document.querySelector('main');
+                    const firstPhoneCell = document.querySelector('#doctors-table-body tr td:nth-child(4)');
+                    return {
+                        formHiddenAttr: formCard ? formCard.hidden : null,
+                        formVisible: formCard ? (formCard.offsetWidth > 0 && formCard.offsetHeight > 0) : false,
+                        hasSingleClass: layout ? layout.classList.contains('module-layout--single') : false,
+                        tableCardWidth: tableCard ? tableCard.getBoundingClientRect().width : 0,
+                        viewportInnerWidth: viewport ? viewport.clientWidth - parseFloat(getComputedStyle(viewport).paddingLeft) - parseFloat(getComputedStyle(viewport).paddingRight) : 0,
+                        scrollWidth: tableWrap ? tableWrap.scrollWidth : 0,
+                        clientWidth: tableWrap ? tableWrap.clientWidth : 0,
+                        phoneText: firstPhoneCell ? firstPhoneCell.textContent.trim() : '',
+                        phoneTruncated: firstPhoneCell ? (firstPhoneCell.scrollWidth > firstPhoneCell.clientWidth + 1) : true
+                    };
+                }""")
+
+                self.assertTrue(metrics["formHiddenAttr"], f"Doctor form should have hidden attribute at {vp_w}px")
+                self.assertFalse(metrics["formVisible"], f"Doctor form should not be visible at {vp_w}px")
+                self.assertTrue(metrics["hasSingleClass"], f".module-layout should have module-layout--single at {vp_w}px")
+                self.assertGreaterEqual(
+                    metrics["tableCardWidth"],
+                    0.80 * metrics["viewportInnerWidth"],
+                    f"Doctors table-card width {metrics['tableCardWidth']} < 80% of content area {metrics['viewportInnerWidth']} at {vp_w}px"
+                )
+                self.assertLessEqual(
+                    metrics["scrollWidth"],
+                    metrics["clientWidth"],
+                    f"Doctors table overflows horizontally at {vp_w}px: scrollWidth={metrics['scrollWidth']} clientWidth={metrics['clientWidth']}"
+                )
+                self.assertRegex(metrics["phoneText"], r"\+91-\d{5}-\d{5}|\d{10}", "Doctor phone must display in full")
+                self.assertFalse(metrics["phoneTruncated"], f"Doctor phone cell truncated at {vp_w}px")
+
+            # Verify 390px mobile card layout is intact
+            page.set_viewport_size({"width": 390, "height": 844})
+            time.sleep(0.3)
+            mobile_styles = page.evaluate("""() => {
+                const tr = document.querySelector('#doctors-table-body tr');
+                const td = document.querySelector('#doctors-table-body tr td:nth-child(4)');
+                const tbl = document.querySelector('#tab-doctors table');
+                return {
+                    hasMobileClass: tbl ? tbl.classList.contains('mobile-card-table') : false,
+                    trDisplay: tr ? getComputedStyle(tr).display : '',
+                    tdDisplay: td ? getComputedStyle(td).display : '',
+                    phoneLabel: td ? td.getAttribute('data-label') : ''
+                };
+            }""")
+            self.assertTrue(mobile_styles["hasMobileClass"], "Doctors table must retain mobile-card-table class")
+            self.assertEqual(mobile_styles["trDisplay"], "block", "Mobile card row must be display:block at 390px")
+            self.assertEqual(mobile_styles["tdDisplay"], "flex", "Mobile card cell must be display:flex at 390px")
+            self.assertEqual((mobile_styles["phoneLabel"] or "").lower(), "phone")
+
+            # Also verify Receptionist on #billing collapses .module-layout to single column
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.evaluate("window.switchTab('billing')")
+            time.sleep(0.3)
+            billing_metrics = page.evaluate("""() => {
+                const panel = document.getElementById('tab-billing');
+                const layout = panel.querySelector('.module-layout');
+                const formCard = layout.querySelector('.form-card');
+                const tableCard = layout.querySelector('.table-card');
+                const viewport = document.querySelector('.content-viewport') || document.querySelector('main');
+                return {
+                    formHidden: formCard ? formCard.hidden : null,
+                    hasSingleClass: layout ? layout.classList.contains('module-layout--single') : false,
+                    tableWidth: tableCard ? tableCard.getBoundingClientRect().width : 0,
+                    viewportInner: viewport ? viewport.clientWidth - parseFloat(getComputedStyle(viewport).paddingLeft) - parseFloat(getComputedStyle(viewport).paddingRight) : 0
+                };
+            }""")
+            self.assertTrue(billing_metrics["formHidden"])
+            self.assertTrue(billing_metrics["hasSingleClass"])
+            self.assertGreaterEqual(billing_metrics["tableWidth"], 0.80 * billing_metrics["viewportInner"])
+
+            self.assertEqual(errors, [], f"Unexpected JS errors: {errors}")
+            context.close()
+            browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()

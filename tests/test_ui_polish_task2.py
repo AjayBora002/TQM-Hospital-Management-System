@@ -96,6 +96,25 @@ class TestUiPolishTask2(unittest.TestCase):
         self.assertIn("mobile-card-table", comp_txt)
         comp_res.close()
 
+    def test_module_layout_single_column_collapse_rules_present(self):
+        """Global CSS and JS collapse .module-layout when .form-card is hidden by RBAC."""
+        css_res = self.client.get("/static/css/style.css")
+        self.assertEqual(css_res.status_code, 200)
+        css_txt = css_res.get_data(as_text=True)
+        self.assertIn(".module-layout:has(> .form-card[hidden])", css_txt)
+        self.assertIn(".module-layout.module-layout--single", css_txt)
+        self.assertIn("grid-column: 1 / -1", css_txt)
+        self.assertIn("#tab-doctors table", css_txt)
+        css_res.close()
+
+        app_res = self.client.get("/static/js/app.js")
+        self.assertEqual(app_res.status_code, 200)
+        app_txt = app_res.get_data(as_text=True)
+        self.assertIn("syncModuleLayoutState", app_txt)
+        self.assertIn("module-layout--single", app_txt)
+        self.assertIn("TAB_CREATE_PERMISSIONS", app_txt)
+        app_res.close()
+
 
 if __name__ == "__main__":
     unittest.main()
