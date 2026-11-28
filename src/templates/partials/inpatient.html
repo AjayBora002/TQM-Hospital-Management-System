@@ -244,9 +244,9 @@
                     <span class="stat-label">Available Beds</span>
                     <span class="stat-value" id="bb-stat-available">0</span>
                 </div>
-                <div class="stat-card" style="border-top: 4px solid #ef4444;">
+                <div class="stat-card danger">
                     <span class="stat-label">Occupied Beds</span>
-                    <span class="stat-value" id="bb-stat-occupied" style="color:#ef4444;">0</span>
+                    <span class="stat-value" id="bb-stat-occupied">0</span>
                 </div>
                 <div class="stat-card amber">
                     <span class="stat-label">Cleaning / Sanitizing</span>
@@ -266,63 +266,68 @@
 
         <!-- ================= VISITOR MANAGEMENT TAB ================= -->
         <section id="tab-emergency" class="tab-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="table-toolbar">
                 <div>
-                    <h2 style="margin:0; color:#0f172a;">Emergency Department &amp; Casualty Trauma Board</h2>
-                    <p style="color:#64748b; font-size:13px; margin:2px 0 0 0;">Live Red/Yellow/Green acuity board with crash team dispatch and resuscitation status.</p>
+                    <h2 class="module-title">Emergency Department &amp; Casualty Trauma Board</h2>
+                    <p class="module-subtitle">Live Red/Yellow/Green acuity board with crash team dispatch and resuscitation status.</p>
                 </div>
                 <button class="btn btn-primary" onclick="window.hmsOpenEmergencyIntakeModal()">+ Intake Emergency Case</button>
             </div>
             <div id="emergencyBoardContainer">
-                <div class="table-responsive" style="background:#fff; border-radius:8px; border:1px solid #e2e8f0;">
-                    <table>
-                        <thead>
-                            <tr><th>Case No</th><th>Patient</th><th>Triage Color</th><th>Chief Complaint</th><th>GCS</th><th>Assigned Bed</th><th>Attending Doctor</th><th>Status</th><th>Actions</th></tr>
-                        </thead>
-                        <tbody id="emergencyTableBody">
-                            <tr><td colspan="9" style="text-align:center; color:var(--text-muted);">Loading emergency cases...</td></tr>
-                        </tbody>
-                    </table>
+                <div class="table-card">
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr><th>Case No</th><th>Patient</th><th>Triage Color</th><th>Chief Complaint</th><th>GCS</th><th>Assigned Bed</th><th>Attending Doctor</th><th>Status</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody id="emergencyTableBody">
+                                <tr><td colspan="9" class="empty-state-cell">Loading emergency cases...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </section>
 
         <!-- ================= ICU VITAL CHART TAB ================= -->
         <section id="tab-icu" class="tab-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="table-toolbar">
                 <div>
-                    <h2 style="margin:0; color:#0f172a;">Intensive Care Unit (ICU) Multi-Parameter Flowsheet</h2>
-                    <p style="color:#64748b; font-size:13px; margin:2px 0 0 0;">Hourly telemetry, invasive arterial lines, ventilator parameters, inotrope titration, and urine output.</p>
+                    <h2 class="module-title">Intensive Care Unit (ICU) Multi-Parameter Flowsheet</h2>
+                    <p class="module-subtitle">Hourly telemetry, invasive arterial lines, ventilator parameters, inotrope titration, and urine output.</p>
                 </div>
                 <button class="btn btn-primary" onclick="window.hmsOpenIcuLogModal()">+ Log Hourly ICU Vitals</button>
             </div>
-            <div class="table-responsive" style="background:#fff; border-radius:8px; border:1px solid #e2e8f0;">
-                <table>
-                    <thead>
-                        <tr><th>Time</th><th>Patient (Bed)</th><th>Heart Rate</th><th>BP (MAP)</th><th>SpO2</th><th>Vent Mode / FiO2</th><th>Inotropes</th><th>GCS</th><th>Urine (mL/h)</th></tr>
-                    </thead>
-                    <tbody id="icuTableBody">
-                        <tr><td colspan="9" style="text-align:center; color:var(--text-muted);">Loading ICU flowsheet...</td></tr>
-                    </tbody>
-                </table>
+            <div class="table-card">
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr><th>Time</th><th>Patient (Bed)</th><th>Heart Rate</th><th>BP (MAP)</th><th>SpO2</th><th>Vent Mode / FiO2</th><th>Inotropes</th><th>GCS</th><th>Urine (mL/h)</th></tr>
+                        </thead>
+                        <tbody id="icuTableBody">
+                            <tr><td colspan="9" class="empty-state-cell">Loading ICU flowsheet...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
         <!-- ================= OPERATION THEATRE TAB ================= -->
         <section id="tab-ot" class="tab-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="table-toolbar">
                 <div>
-                    <h2 style="margin:0; color:#0f172a;">Operation Theatre (OT) Schedules &amp; Surgical Checklists</h2>
-                    <p style="color:#64748b; font-size:13px; margin:2px 0 0 0;">Theatre allocation, surgical team roster, and WHO Surgical Safety Checklist (Sign In, Time Out, Sign Out).</p>
+                    <h2 class="module-title">Operation Theatre (OT) Schedules &amp; Surgical Checklists</h2>
+                    <p class="module-subtitle">Theatre allocation, surgical team roster, and WHO Surgical Safety Checklist (Sign In, Time Out, Sign Out).</p>
                 </div>
                 <button class="btn btn-primary" onclick="window.hmsOpenOtScheduleModal()">+ Schedule Surgery</button>
             </div>
-            <div class="table-responsive" style="background:#fff; border-radius:8px; border:1px solid #e2e8f0;">
-                <table>
-                    <thead>
-                        <tr><th>OT Room</th><th>Scheduled Time</th><th>Patient</th><th>Procedure</th><th>Lead Surgeon</th><th>Anaesthetist</th><th>WHO Checklist</th><th>Status</th><th>Actions</th></tr>
-                    </thead>
-                    <tbody id="otTableBody">
+            <div class="table-card">
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr><th>OT Room</th><th>Scheduled Time</th><th>Patient</th><th>Procedure</th><th>Lead Surgeon</th><th>Anaesthetist</th><th>WHO Checklist</th><th>Status</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody id="otTableBody">
                         <tr><td colspan="9" style="text-align:center; color:var(--text-muted);">Loading OT schedule...</td></tr>
                     </tbody>
                 </table>

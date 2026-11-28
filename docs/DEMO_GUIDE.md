@@ -6,7 +6,7 @@
 ```bash
 python run.py --web --demo
 ```
-Launching with `--web --demo` sets `HMS_DEMO_MODE=1`, seeds clearly labeled `[SYNTHETIC DEMO]` sample records if transactional tables are empty, and opens the **One-Click Demo Access Login Portal** at `http://127.0.0.1:5000/login`.
+Launching with `--web --demo` sets `HMS_DEMO_MODE=1`, seeds clearly labeled `[SYNTHETIC DEMO]` sample records if transactional tables are empty, and opens the **Clinical Editorial Two-Pane Demo Access Portal** at `http://127.0.0.1:5000/login` (zero CDN calls; Paper light / Ink dark themes; see `docs/UI_DESIGN_SYSTEM.md`).
 
 ---
 

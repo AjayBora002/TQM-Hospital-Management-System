@@ -16,8 +16,8 @@ The Hospital Management System is an enterprise-grade clinical and administrativ
 ### Architectural Highlights:
 - **Zero-Trust Server-Side RBAC**: Every REST API route is protected by the `@require_permission(module, action)` decorator in `src/auth/permissions.py`. Unauthorized calls return `401 Unauthorized` or `403 Forbidden` and write to the immutable security audit trail.
 - **Enterprise Authentication**: Werkzeug PBKDF2-HMAC password hashing, secure session management, **15-minute idle timeout** with 2-minute proactive warning, and **5-attempt account lockout** protection.
-- **Modular Frontend Architecture**: Collapsible sidebar navigation with 11 domain groupings and SVG icons, sticky persistent patient context banner, topbar with breadcrumbs, branch selector, and instant global search (`/` keyboard shortcut).
-- **Dedicated Print Views**: Clean `@media print` layouts for Prescriptions, Lab Reports, Discharge Summaries, and Invoices.
+- **Clinical Editorial Interface (Offline-First)**: Flat `224px` sidebar navigation with 11 domain groupings and bundled `1.5px` SVG icons, `Newsreader` + `Instrument Sans` + tabular `IBM Plex Mono` self-hosted `.woff2` fonts (`~202.4 KB`), Paper/Ink themes, breadcrumb topbar, global search (`/` keyboard shortcut), and dot+text status indicators (see [`docs/UI_DESIGN_SYSTEM.md`](UI_DESIGN_SYSTEM.md)).
+- **Dedicated Print Views**: Ink-clean `@media print` and standalone `report_generator.py` sheets locked to Paper light styling for Prescriptions, Lab Reports, Discharge Summaries, and Itemized Bills.
 - **21 Stakeholder Roles**: Complete separation of duty across administrative, medical, nursing, diagnostic, allied healthcare, and patient roles.
 - **Automated Verification**: Comprehensive test suite with 176 automated tests passing in under 5 seconds.
 

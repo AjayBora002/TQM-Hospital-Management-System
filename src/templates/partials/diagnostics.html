@@ -1,12 +1,12 @@
         <section id="tab-radiology" class="tab-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="table-toolbar">
                 <div>
-                    <h2 style="margin:0; color:#0f172a;">Radiology &amp; Medical Imaging Department</h2>
-                    <p style="color:#64748b; font-size:13px; margin:2px 0 0 0;">Digital imaging workflow: Order &rarr; Modality Scan &rarr; Radiologist Review &rarr; Report Release.</p>
+                    <h2 class="module-title">Radiology &amp; Medical Imaging Department</h2>
+                    <p class="module-subtitle">Digital imaging workflow: Order &rarr; Modality Scan &rarr; Radiologist Review &rarr; Report Release.</p>
                 </div>
                 <button class="btn btn-primary" onclick="window.hmsOpenRadiologyOrderModal()">+ New Imaging Order</button>
             </div>
-            <div class="table-responsive" style="background:#fff; border-radius:8px; border:1px solid #e2e8f0;">
+            <div class="table-card"><div class="table-responsive">
                 <table>
                     <thead>
                         <tr><th>Accession No</th><th>Patient</th><th>Modality</th><th>Body Region</th><th>Ordered By</th><th>Radiologist</th><th>Status</th><th>Report Findings</th><th>Actions</th></tr>
@@ -15,19 +15,19 @@
                         <tr><td colspan="9" style="text-align:center; color:var(--text-muted);">Loading imaging orders...</td></tr>
                     </tbody>
                 </table>
-            </div>
+            </div></div>
         </section>
 
         <!-- ================= LABORATORY LIS TAB ================= -->
         <section id="tab-lab" class="tab-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="table-toolbar">
                 <div>
-                    <h2 style="margin:0; color:#0f172a;">Laboratory Information System (LIS)</h2>
-                    <p style="color:#64748b; font-size:13px; margin:2px 0 0 0;">Phlebotomy barcode collection, hematology/biochemistry analyzers, critical value alerts, and TAT tracking.</p>
+                    <h2 class="module-title">Laboratory Information System (LIS)</h2>
+                    <p class="module-subtitle">Phlebotomy barcode collection, hematology/biochemistry analyzers, critical value alerts, and TAT tracking.</p>
                 </div>
                 <button class="btn btn-primary" onclick="window.hmsOpenLabOrderModal()">+ New Lab Investigation</button>
             </div>
-            <div class="table-responsive" style="background:#fff; border-radius:8px; border:1px solid #e2e8f0;">
+            <div class="table-card"><div class="table-responsive">
                 <table>
                     <thead>
                         <tr><th>Order ID</th><th>Patient</th><th>Test Name</th><th>Department</th><th>Sample Status</th><th>Result</th><th>Reference Range</th><th>Pathologist Verification</th><th>Action</th></tr>
@@ -36,15 +36,15 @@
                         <tr><td colspan="9" style="text-align:center; color:var(--text-muted);">Loading lab orders...</td></tr>
                     </tbody>
                 </table>
-            </div>
+            </div></div>
         </section>
 
         <!-- ================= BLOOD BANK TAB ================= -->
         <section id="tab-bloodbank" class="tab-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="table-toolbar">
                 <div>
-                    <h2 style="margin:0; color:#0f172a;">Blood Bank Management &amp; Transfusion Safety</h2>
-                    <p style="color:#64748b; font-size:13px; margin:2px 0 0 0;">Donor registry, serology clearance, component inventory (PRBC, FFP, Platelets), and cross-match reserve.</p>
+                    <h2 class="module-title">Blood Bank Management &amp; Transfusion Safety</h2>
+                    <p class="module-subtitle">Donor registry, serology clearance, component inventory (PRBC, FFP, Platelets), and cross-match reserve.</p>
                 </div>
                 <div style="display:flex; gap:8px;">
                     <button class="btn btn-secondary" onclick="window.hmsOpenDonorModal()">+ Register Donor</button>

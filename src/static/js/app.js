@@ -812,11 +812,25 @@ async function loadPatients(query = '') {
 }
 
 async function loadRoomChoices() {
-    const res = await fetch('/api/rooms/choices?available_only=1');
-    const choices = await res.json();
     const sel = document.getElementById('patient-room');
-    sel.innerHTML = '<option value="">-- None / Outpatient --</option>' +
-        choices.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+    if (!sel) return;
+    const inpatientPerms = (currentPermissions && currentPermissions.inpatient) || [];
+    if (!inpatientPerms.includes('view')) {
+        sel.innerHTML = '<option value="">-- None / Outpatient --</option>';
+        return;
+    }
+    try {
+        const res = await fetch('/api/rooms/choices?available_only=1');
+        if (!res.ok) {
+            sel.innerHTML = '<option value="">-- None / Outpatient --</option>';
+            return;
+        }
+        const choices = await res.json();
+        sel.innerHTML = '<option value="">-- None / Outpatient --</option>' +
+            (Array.isArray(choices) ? choices.map(c => `<option value="${c.id}">${c.label}</option>`).join('') : '');
+    } catch (_) {
+        sel.innerHTML = '<option value="">-- None / Outpatient --</option>';
+    }
 }
 
 async function savePatient(e) {
@@ -1000,11 +1014,20 @@ function confirmDeleteDoctor(id, name) {
 
 // --- APPOINTMENTS API ---
 async function loadDoctorChoices() {
-    const res = await fetch('/api/doctors/choices');
-    const choices = await res.json();
     const sel = document.getElementById('appt-doctor-id');
-    sel.innerHTML = '<option value="">-- Select Doctor --</option>' +
-        choices.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+    if (!sel) return;
+    try {
+        const res = await fetch('/api/doctors/choices');
+        if (!res.ok) {
+            sel.innerHTML = '<option value="">-- Select Doctor --</option>';
+            return;
+        }
+        const choices = await res.json();
+        sel.innerHTML = '<option value="">-- Select Doctor --</option>' +
+            (Array.isArray(choices) ? choices.map(c => `<option value="${c.id}">${c.label}</option>`).join('') : '');
+    } catch (_) {
+        sel.innerHTML = '<option value="">-- Select Doctor --</option>';
+    }
 }
 
 async function loadAppointments() {

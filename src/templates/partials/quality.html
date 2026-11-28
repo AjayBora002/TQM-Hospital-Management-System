@@ -322,46 +322,48 @@
 
         <!-- ================= BED BOARD MATRIX TAB ================= -->
         <section id="tab-capa" class="tab-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="table-toolbar">
                 <div>
-                    <h2 style="margin:0; color:#0f172a;">Quality Incidents &amp; CAPA Workflow (NABH Core)</h2>
-                    <p style="color:#64748b; font-size:13px; margin:2px 0 0 0;">Medication errors, needle stick injuries, falls, sentinel events with Root Cause Analysis (RCA) and Corrective &amp; Preventive Actions.</p>
+                    <h2 class="module-title">Quality Incidents &amp; CAPA Workflow (NABH Core)</h2>
+                    <p class="module-subtitle">Medication errors, needle stick injuries, falls, sentinel events with Root Cause Analysis (RCA) and Corrective &amp; Preventive Actions.</p>
                 </div>
                 <button class="btn btn-primary" onclick="window.hmsOpenIncidentModal()">+ Report Incident</button>
             </div>
-            <div class="table-responsive" style="background:#fff; border-radius:8px; border:1px solid #e2e8f0;">
-                <table>
-                    <thead>
-                        <tr><th>Incident ID</th><th>Category</th><th>Severity</th><th>Location</th><th>Description</th><th>Reported Date</th><th>CAPA Status</th><th>Actions</th></tr>
-                    </thead>
-                    <tbody id="incidentsTableBody">
-                        <tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Loading incidents &amp; CAPA records...</td></tr>
-                    </tbody>
-                </table>
+            <div class="table-card">
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr><th>Incident ID</th><th>Category</th><th>Severity</th><th>Location</th><th>Description</th><th>Reported Date</th><th>CAPA Status</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody id="incidentsTableBody">
+                            <tr><td colspan="8" class="empty-state-cell">Loading incidents &amp; CAPA records...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
         <!-- ================= SPC & SIX SIGMA CHARTS TAB ================= -->
         <section id="tab-spc" class="tab-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div class="table-toolbar">
                 <div>
-                    <h2 style="margin:0; color:#0f172a;">Statistical Process Control (SPC) &amp; Six Sigma Quality Control</h2>
-                    <p style="color:#64748b; font-size:13px; margin:2px 0 0 0;">Q07 Metric Control Charts (Upper Control Limit UCL, Lower Control Limit LCL, Mean Centerline) and process capability indices.</p>
+                    <h2 class="module-title">Statistical Process Control (SPC) &amp; Six Sigma Quality Control</h2>
+                    <p class="module-subtitle">Q07 Metric Control Charts (Upper Control Limit UCL, Lower Control Limit LCL, Mean Centerline) and process capability indices.</p>
                 </div>
                 <button class="btn btn-secondary btn-sm" onclick="window.hmsRefreshSpcCharts()">Recalculate 3-Sigma Limits</button>
             </div>
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
-                <div class="card" style="padding:16px;">
-                    <h4 style="margin:0 0 8px 0; color:#0f766e;">OPD Patient Waiting Time (X-Bar Chart)</h4>
-                    <p style="font-size:12px; color:#64748b;">Target Mean: 18.5 min | UCL: 34.2 min | LCL: 5.1 min</p>
-                    <div style="height:220px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:13px;" id="spcWaitingChart">
+            <div class="spc-grid">
+                <div class="card spc-card">
+                    <h4 class="spc-card-title">OPD Patient Waiting Time (X-Bar Chart)</h4>
+                    <p class="module-subtitle">Target Mean: 18.5 min | UCL: 34.2 min | LCL: 5.1 min</p>
+                    <div class="spc-placeholder" id="spcWaitingChart">
                         [Statistical Process Control Chart: 28 Days In-Control (Zero Points Out of Limits)]
                     </div>
                 </div>
-                <div class="card" style="padding:16px;">
-                    <h4 style="margin:0 0 8px 0; color:#0f766e;">Laboratory Turnaround Time (p-Chart)</h4>
-                    <p style="font-size:12px; color:#64748b;">Target Compliance: 98.5% | Lower Threshold: 95.0%</p>
-                    <div style="height:220px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:13px;" id="spcTatChart">
+                <div class="card spc-card">
+                    <h4 class="spc-card-title">Laboratory Turnaround Time (p-Chart)</h4>
+                    <p class="module-subtitle">Target Compliance: 98.5% | Lower Threshold: 95.0%</p>
+                    <div class="spc-placeholder" id="spcTatChart">
                         [Process Capability Cpk = 1.48: Six Sigma Level Quality Standard Achieved]
                     </div>
                 </div>

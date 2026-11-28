@@ -298,10 +298,10 @@
         <section class="upcoming-panel" aria-label="Upcoming waiting tokens">
             <div class="upcoming-header">
                 <span class="upcoming-title">Next In Line</span>
-                <span class="mono-num" style="font-size:13px; color:#A9B1AE;" id="waitingCount">0 Waiting</span>
+                <span class="mono-num" style="font-size:13px; color:var(--color-text-muted);" id="waitingCount">0 Waiting</span>
             </div>
             <div class="upcoming-list" id="upcomingList">
-                <div style="color:#A9B1AE; font-size:14px; text-align:center; padding-top:40px;">No upcoming tokens in queue</div>
+                <div style="color:var(--color-text-muted); font-size:14px; text-align:center; padding-top:40px;">No upcoming tokens in queue</div>
             </div>
         </section>
     </main>
@@ -352,7 +352,7 @@
                 document.getElementById('waitingCount').textContent = `${upcoming.length} Next`;
 
                 if (upcoming.length === 0) {
-                    listEl.innerHTML = '<div style="color:#A9B1AE; font-size:14px; text-align:center; padding-top:40px;">No upcoming tokens in queue</div>';
+                    listEl.innerHTML = '<div style="color:var(--color-text-muted); font-size:14px; text-align:center; padding-top:40px;">No upcoming tokens in queue</div>';
                 } else {
                     listEl.innerHTML = upcoming.map((tok, idx) => `
                         <div class="upcoming-item">

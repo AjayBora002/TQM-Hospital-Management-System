@@ -349,6 +349,106 @@ class TestPlaywrightRoles(unittest.TestCase):
             context.close()
             browser.close()
 
+    def test_clinical_editorial_visual_smoke(self):
+        """Smoke-test login, dashboard, doctors, patients, and opd-desk across 4 roles, 3 widths, and 2 themes."""
+        # 1. Verify self-hosted font payload stays under 400 KB budget
+        fonts_dir = os.path.join(os.path.dirname(__file__), "..", "src", "static", "fonts")
+        font_files = [
+            os.path.join(fonts_dir, f)
+            for f in os.listdir(fonts_dir)
+            if f.endswith(".woff2")
+        ]
+        self.assertGreaterEqual(len(font_files), 3, "Self-hosted WOFF2 fonts must exist offline")
+        total_font_bytes = sum(os.path.getsize(f) for f in font_files)
+        self.assertLessEqual(total_font_bytes, 400 * 1024, f"Font bundle too large: {total_font_bytes} bytes")
+
+        role_screens = [
+            ("admin", "admin123", ["dashboard", "doctors", "patients", "opd-desk"]),
+            ("receptionist", "recep123", ["dashboard", "doctors", "patients"]),
+            ("doctor", "doctor123", ["dashboard", "doctors", "patients"]),
+            ("desk_ent", "desk123", ["dashboard", "opd-desk", "patients"]),
+        ]
+        viewports = [(1440, 900), (820, 900), (390, 844)]
+        themes = ["light", "dark"]
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+
+            # Verify /login across viewports and themes
+            login_ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+            login_page = login_ctx.new_page()
+            login_errors = []
+            login_failed_http = []
+            login_page.on("pageerror", lambda err: login_errors.append(str(err)))
+            login_page.on("console", lambda msg: login_errors.append(msg.text) if msg.type == "error" else None)
+            login_page.on("response", lambda res: login_failed_http.append(f"{res.status} {res.url}") if res.status >= 400 else None)
+
+            login_page.goto(f"{BASE_URL}/login", wait_until="networkidle")
+            for theme in themes:
+                login_page.evaluate(f"document.documentElement.setAttribute('data-theme', '{theme}')")
+                for w, h in viewports:
+                    login_page.set_viewport_size({"width": w, "height": h})
+                    time.sleep(0.1)
+                    ov = login_page.evaluate("() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })")
+                    self.assertLessEqual(
+                        ov["sw"],
+                        ov["cw"] + 1,
+                        f"/login horizontal overflow in {theme} at {w}x{h}: {ov['sw']} > {ov['cw']}"
+                    )
+            self.assertEqual(login_errors, [], f"/login console/page errors: {login_errors}")
+            self.assertEqual(login_failed_http, [], f"/login HTTP >=400 assets: {login_failed_http}")
+            login_ctx.close()
+
+            # Verify 4 roles across their permitted screens, 3 widths, and both themes
+            for username, password, screens in role_screens:
+                ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+                page = ctx.new_page()
+                errors = []
+                page.on("pageerror", lambda err: errors.append(str(err)))
+                page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+
+                page.goto(f"{BASE_URL}/login", wait_until="networkidle")
+                page.fill("#username", username)
+                page.fill("#password", password)
+                page.click("#submitBtn")
+                page.wait_for_url(f"{BASE_URL}/", timeout=10000)
+                page.wait_for_load_state("networkidle")
+                time.sleep(0.35)
+
+                for screen in screens:
+                    page.evaluate(f"if (typeof window.switchTab === 'function') window.switchTab('{screen}')")
+                    time.sleep(0.25)
+                    for theme in themes:
+                        page.evaluate(f"document.documentElement.setAttribute('data-theme', '{theme}')")
+                        for w, h in viewports:
+                            page.set_viewport_size({"width": w, "height": h})
+                            time.sleep(0.1)
+                            ov = page.evaluate(
+                                "() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })"
+                            )
+                            self.assertLessEqual(
+                                ov["sw"],
+                                ov["cw"] + 1,
+                                f"Role={username} screen=#{screen} theme={theme} {w}x{h} horizontal overflow: {ov['sw']} > {ov['cw']}"
+                            )
+
+                self.assertEqual(errors, [], f"Visual smoke errors for {username}: {errors}")
+                ctx.close()
+
+            # Verify public OPD display board at 1440x900
+            disp_ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+            disp_page = disp_ctx.new_page()
+            disp_errors = []
+            disp_page.on("pageerror", lambda err: disp_errors.append(str(err)))
+            disp_page.on("console", lambda msg: disp_errors.append(msg.text) if msg.type == "error" else None)
+            disp_page.goto(f"{BASE_URL}/display/ENT", wait_until="networkidle")
+            disp_ov = disp_page.evaluate("() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })")
+            self.assertLessEqual(disp_ov["sw"], disp_ov["cw"] + 1)
+            self.assertEqual(disp_errors, [])
+            disp_ctx.close()
+
+            browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()

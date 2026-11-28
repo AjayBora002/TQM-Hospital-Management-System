@@ -145,12 +145,13 @@ In accordance with the **Base Project Guideline (Sections 1 to 26)**, the system
 | [`docs/PROCESS_WORKFLOW_MAPS.md`](docs/PROCESS_WORKFLOW_MAPS.md) | Lean Waste Analysis (Muda), Multi-Role Swimlanes | Finite State Machines (FSM) for Appointment, Lab Order, and Bed lifecycles. |
 | [`docs/REVIEW_DEFENSE_GUIDE.md`](docs/REVIEW_DEFENSE_GUIDE.md) | Review-1 & Review-2 Defense Dossier | 7-step live demo script, 5 verified negative error-prevention tests, Top 10 viva Q&As. |
 | [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) | Live Demonstration & 7-Minute Script | Role-by-role directory (What to Click / What to Show) + 7-minute OPD walkthrough. |
+| [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md) | Clinical Editorial UI Architecture & Accessibility | Paper/Ink design tokens, offline WOFF2 typography (`~202.4 KB`), hairline tables, dot+text semantics, A4 print sheets. |
 
 ---
 
 ## One-Click Demo Access & Visual Showcase
 
-Launch `python run.py --web --demo` (`HMS_DEMO_MODE=1`) to browse all **28 hospital roles (31 seeded accounts)** from the login page (`POST /api/auth/demo-login`), jump directly into each role's dedicated workspace via `config.ROLE_LANDING`, toggle light/dark themes, inspect inline SVG KPI charts, and hop between personas via the header **Switch Role** button. See [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) for the complete walkthrough.
+Launch `python run.py --web --demo` (`HMS_DEMO_MODE=1`) to experience the **Clinical Editorial** interface (`Newsreader` headings, `Instrument Sans` UI, tabular `IBM Plex Mono` clinical data, self-hosted offline without CDN dependencies). Browse all **28 hospital roles (31 seeded accounts)** from the two-pane Demo Access directory (`POST /api/auth/demo-login`), jump directly into each role's dedicated workspace via `config.ROLE_LANDING`, toggle Paper (light) / Ink (dark) themes, inspect inline sparklines and SVG KPI charts, and hop between personas via the header **Switch Role** link. See [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) and [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md).
 
 | View | Desktop (`1440px`) | Mobile (`390px`) |
 |---|---|---|

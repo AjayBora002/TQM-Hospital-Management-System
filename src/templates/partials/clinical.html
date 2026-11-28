@@ -96,11 +96,11 @@
                         <div class="form-group">
                             <label>Triage Category (ESI / Acuity) *</label>
                             <select id="tr-category" class="form-control" required>
-                                <option value="Level 1 - Resuscitation" style="color:#b91c1c; font-weight:bold;">Level 1 - Resuscitation (Immediate STAT)</option>
-                                <option value="Level 2 - Emergent" style="color:#ea580c; font-weight:bold;">Level 2 - Emergent (&lt; 15 min)</option>
-                                <option value="Level 3 - Urgent" selected style="color:#ca8a04; font-weight:bold;">Level 3 - Urgent (&lt; 30 min)</option>
-                                <option value="Level 4 - Semi-Urgent" style="color:#16a34a;">Level 4 - Semi-Urgent (&lt; 60 min)</option>
-                                <option value="Level 5 - Non-Urgent" style="color:#2563eb;">Level 5 - Non-Urgent (&lt; 120 min)</option>
+                                <option value="Level 1 - Resuscitation">Level 1 - Resuscitation (Immediate STAT)</option>
+                                <option value="Level 2 - Emergent">Level 2 - Emergent (&lt; 15 min)</option>
+                                <option value="Level 3 - Urgent" selected>Level 3 - Urgent (&lt; 30 min)</option>
+                                <option value="Level 4 - Semi-Urgent">Level 4 - Semi-Urgent (&lt; 60 min)</option>
+                                <option value="Level 5 - Non-Urgent">Level 5 - Non-Urgent (&lt; 120 min)</option>
                             </select>
                         </div>
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
@@ -155,10 +155,10 @@
                 <button class="btn btn-primary" onclick="window.hmsSearchEmrTimeline()">Load Patient EMR</button>
             </div>
             <div id="emrTimelineContainer">
-                <div class="empty-state" style="padding:40px; text-align:center; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">
-                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                    <h3 style="color:#475569; margin:12px 0 4px 0;">360° Comprehensive Electronic Medical Record</h3>
-                    <p style="color:#94a3b8; font-size:14px;">Select a patient from the search bar above or Persistent Patient Banner to inspect clinical SOAP history, vital graphs, allergy alerts, prescriptions, and lab investigations.</p>
+                <div class="empty-state-box">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    <div class="empty-state-title">360° Comprehensive Electronic Medical Record</div>
+                    <div class="empty-state-sub">Select a patient from the search bar above or Persistent Patient Banner to inspect clinical SOAP history, vital graphs, allergy alerts, prescriptions, and lab investigations.</div>
                 </div>
             </div>
         </section>
