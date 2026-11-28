@@ -323,6 +323,28 @@ class TestPlaywrightRoles(unittest.TestCase):
             self.assertTrue(billing_metrics["hasSingleClass"])
             self.assertGreaterEqual(billing_metrics["tableWidth"], 0.80 * billing_metrics["viewportInner"])
 
+            # Verify Receptionist switching to #dashboard renders 'Front Desk Overview' without Admin/revenue grids
+            page.evaluate("window.switchTab('dashboard')")
+            page.wait_for_selector("#roleDashboardContainer .role-dash-kpi-grid", timeout=8000)
+            dash_state = page.evaluate("""() => {
+                const title = document.getElementById('dashboardPageTitle')?.textContent?.trim();
+                const adminStats = document.getElementById('adminDashboardStatsGrid');
+                const adminAudit = document.getElementById('dashboardAuditCard');
+                const roleDashText = document.getElementById('roleDashboardContainer')?.textContent || '';
+                return {
+                    title,
+                    adminHidden: adminStats ? adminStats.hidden : false,
+                    auditVisible: adminAudit ? (adminAudit.offsetWidth > 0 && adminAudit.offsetHeight > 0) : false,
+                    hasRevenueWord: /Total Revenue|Revenue Collected/i.test(roleDashText),
+                    hasFrontDeskMetrics: roleDashText.includes(\"Today's Appointments\") && roleDashText.includes('No-Show Rate')
+                };
+            }""")
+            self.assertEqual(dash_state["title"], "Front Desk Overview")
+            self.assertTrue(dash_state["adminHidden"])
+            self.assertFalse(dash_state["auditVisible"])
+            self.assertFalse(dash_state["hasRevenueWord"])
+            self.assertTrue(dash_state["hasFrontDeskMetrics"])
+
             self.assertEqual(errors, [], f"Unexpected JS errors: {errors}")
             context.close()
             browser.close()

@@ -28,17 +28,34 @@ def _parse_iso(ts_str):
         return None
 
 
-def get_opd_waiting_time_kpi(threshold_minutes: float = 30.0):
+def _today_dates_tuple():
+    from datetime import date
+    today = date.today().isoformat()
+    return (today,)
+
+
+def get_opd_waiting_time_kpi(threshold_minutes: float = 30.0, department_ids=None):
     """
     Computes OPD Waiting Time: duration from patient check_in_time to consult_start_time (or call_time).
+    Optionally scoped to a list of department_ids.
     """
     conn = get_connection()
     try:
-        rows = conn.execute("""
-            SELECT check_in_time, consult_start_time, call_time
-            FROM opd_queue
-            WHERE check_in_time IS NOT NULL AND (consult_start_time IS NOT NULL OR call_time IS NOT NULL)
-        """).fetchall()
+        if department_ids:
+            placeholders = ",".join("?" for _ in department_ids)
+            rows = conn.execute(f"""
+                SELECT check_in_time, consult_start_time, call_time
+                FROM opd_queue
+                WHERE check_in_time IS NOT NULL
+                  AND (consult_start_time IS NOT NULL OR call_time IS NOT NULL)
+                  AND department_id IN ({placeholders})
+            """, tuple(department_ids)).fetchall()
+        else:
+            rows = conn.execute("""
+                SELECT check_in_time, consult_start_time, call_time
+                FROM opd_queue
+                WHERE check_in_time IS NOT NULL AND (consult_start_time IS NOT NULL OR call_time IS NOT NULL)
+            """).fetchall()
 
         diffs = []
         for r in rows:
@@ -70,18 +87,28 @@ def get_opd_waiting_time_kpi(threshold_minutes: float = 30.0):
         conn.close()
 
 
-def get_doctor_cycle_time_kpi(threshold_minutes: float = 15.0):
+def get_doctor_cycle_time_kpi(threshold_minutes: float = 15.0, doctor_id: int | None = None):
     """
     Computes Doctor Cycle Time: duration from consult_start_time (or call_time) to consult_end_time (or complete_time).
+    Optionally scoped to a single doctor_id.
     """
     conn = get_connection()
     try:
-        rows = conn.execute("""
-            SELECT consult_start_time, consult_end_time, call_time, complete_time
-            FROM opd_queue
-            WHERE (consult_start_time IS NOT NULL OR call_time IS NOT NULL)
-              AND (consult_end_time IS NOT NULL OR complete_time IS NOT NULL)
-        """).fetchall()
+        if doctor_id is not None:
+            rows = conn.execute("""
+                SELECT consult_start_time, consult_end_time, call_time, complete_time
+                FROM opd_queue
+                WHERE doctor_id = ?
+                  AND (consult_start_time IS NOT NULL OR call_time IS NOT NULL)
+                  AND (consult_end_time IS NOT NULL OR complete_time IS NOT NULL)
+            """, (doctor_id,)).fetchall()
+        else:
+            rows = conn.execute("""
+                SELECT consult_start_time, consult_end_time, call_time, complete_time
+                FROM opd_queue
+                WHERE (consult_start_time IS NOT NULL OR call_time IS NOT NULL)
+                  AND (consult_end_time IS NOT NULL OR complete_time IS NOT NULL)
+            """).fetchall()
 
         diffs = []
         for r in rows:
@@ -181,16 +208,25 @@ def get_noshow_rate_kpi(threshold_pct: float = 10.0):
         conn.close()
 
 
-def get_bed_occupancy_kpi(threshold_pct: float = 85.0):
+def get_bed_occupancy_kpi(threshold_pct: float = 85.0, ward_ids=None):
     """
     Computes Inpatient Bed Occupancy Rate strictly from stored room records:
-    occupied beds / total beds.
+    occupied beds / total beds. Optionally scoped to specific ward_ids.
     """
     conn = get_connection()
     try:
-        total = conn.execute("SELECT COUNT(*) AS c FROM rooms").fetchone()["c"]
-        occupied = conn.execute("SELECT COUNT(*) AS c FROM rooms WHERE status = 'Occupied'").fetchone()["c"]
-        available = conn.execute("SELECT COUNT(*) AS c FROM rooms WHERE status = 'Available'").fetchone()["c"]
+        if ward_ids:
+            placeholders = ",".join("?" for _ in ward_ids)
+            total = conn.execute(f"SELECT COUNT(*) AS c FROM rooms WHERE ward_id IN ({placeholders})", tuple(ward_ids)).fetchone()["c"]
+            occupied = conn.execute(f"SELECT COUNT(*) AS c FROM rooms WHERE ward_id IN ({placeholders}) AND status = 'Occupied'", tuple(ward_ids)).fetchone()["c"]
+            available = conn.execute(f"SELECT COUNT(*) AS c FROM rooms WHERE ward_id IN ({placeholders}) AND status = 'Available'", tuple(ward_ids)).fetchone()["c"]
+            cleaning = conn.execute(f"SELECT COUNT(*) AS c FROM rooms WHERE ward_id IN ({placeholders}) AND status LIKE 'Cleaning%'", tuple(ward_ids)).fetchone()["c"]
+        else:
+            total = conn.execute("SELECT COUNT(*) AS c FROM rooms").fetchone()["c"]
+            occupied = conn.execute("SELECT COUNT(*) AS c FROM rooms WHERE status = 'Occupied'").fetchone()["c"]
+            available = conn.execute("SELECT COUNT(*) AS c FROM rooms WHERE status = 'Available'").fetchone()["c"]
+            cleaning = conn.execute("SELECT COUNT(*) AS c FROM rooms WHERE status LIKE 'Cleaning%'").fetchone()["c"]
+
         rate = round((occupied / total * 100.0), 2) if total > 0 else 0.0
         breached = rate > threshold_pct
 
@@ -200,6 +236,7 @@ def get_bed_occupancy_kpi(threshold_pct: float = 85.0):
             "total_beds": total,
             "occupied_beds": occupied,
             "available_beds": available,
+            "cleaning_beds": cleaning,
             "occupancy_pct": rate,
             "threshold_pct": threshold_pct,
             "breached": breached
@@ -218,3 +255,551 @@ def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
         "no_show_rate": get_noshow_rate_kpi(noshow_threshold),
         "bed_occupancy": get_bed_occupancy_kpi(occupancy_threshold)
     }
+
+
+def _resolve_doctor_id(conn, user_id=None, full_name: str = ""):
+    if user_id:
+        row = conn.execute("SELECT doctor_id FROM doctor_profiles WHERE user_id = ? LIMIT 1", (user_id,)).fetchone()
+        if row:
+            return row["doctor_id"]
+    if full_name:
+        base_name = full_name.split("(")[0].strip()
+        row = conn.execute("SELECT doctor_id FROM doctors WHERE full_name LIKE ? LIMIT 1", (f"%{base_name}%",)).fetchone()
+        if row:
+            return row["doctor_id"]
+    return None
+
+
+def _resolve_patient_id(conn, user_id=None):
+    if not user_id:
+        return None
+    u_row = conn.execute("SELECT full_name, email FROM users WHERE user_id = ?", (user_id,)).fetchone()
+    if not u_row:
+        return None
+    first_token = (u_row["full_name"] or "").split()[0] if u_row["full_name"] else ""
+    if first_token or u_row["email"]:
+        pat = conn.execute(
+            "SELECT patient_id FROM patients WHERE full_name LIKE ? OR address LIKE ? LIMIT 1",
+            (f"%{first_token}%", f"%{u_row['email'] or ''}%"),
+        ).fetchone()
+        if pat:
+            return pat["patient_id"]
+    first = conn.execute("SELECT patient_id FROM patients ORDER BY patient_id LIMIT 1").fetchone()
+    return first["patient_id"] if first else None
+
+
+def _get_user_department_ids(conn, user_id):
+    if not user_id:
+        return []
+    rows = conn.execute(
+        """
+        SELECT d.department_id, d.name, d.code
+        FROM user_departments ud
+        JOIN departments d ON d.department_id = ud.department_id
+        WHERE ud.user_id = ?
+        """,
+        (user_id,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def _get_user_ward_ids(conn, user_id):
+    if not user_id:
+        return []
+    rows = conn.execute(
+        """
+        SELECT w.ward_id, w.name, w.ward_type
+        FROM user_wards uw
+        JOIN wards w ON w.ward_id = uw.ward_id
+        WHERE uw.user_id = ?
+        """,
+        (user_id,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def _build_welcome_links(role: str) -> dict:
+    from auth.permissions import get_user_permissions
+    from config import get_role_landing_tab
+
+    module_nav = {
+        "front_office": ("Patients & Appointments", "patients"),
+        "clinical": ("Clinical EMR & Orders", "emr"),
+        "diagnostics": ("Lab & Diagnostics", "lab"),
+        "inpatient": ("Bed Board & Nursing", "bedboard"),
+        "opd_desk": ("OPD Token Desk", "opd-desk"),
+        "formulary": ("Drug Formulary", "formulary"),
+        "finance": ("Billing & Insurance", "billing"),
+        "support_services": ("Support Operations", "housekeeping"),
+        "people": ("Staff & Shifts", "staff"),
+        "quality": ("NABH Audits & Quality", "audit"),
+        "admin": ("System Admin & Users", "users"),
+        "mrd": ("Medical Records (MRD)", "mrd"),
+        "mortuary": ("Mortuary Register", "mortuary"),
+        "cssd": ("CSSD Sterilization", "cssd"),
+        "laundry": ("Laundry & Linen", "laundry"),
+        "infection_control": ("Infection Control", "infection-control"),
+        "dialysis": ("Dialysis Unit", "dialysis"),
+        "maternity": ("Maternity & Nursery", "maternity"),
+        "physiotherapy": ("Physiotherapy", "physiotherapy"),
+        "health_packages": ("Health Packages", "health-packages"),
+        "vaccination": ("Immunization", "vaccination"),
+        "referrals": ("Referrals Desk", "referrals"),
+        "feedback": ("Patient Feedback", "patient-feedback"),
+        "telemedicine": ("Telemedicine", "telemedicine"),
+        "security": ("Security Gate Log", "security-log"),
+        "mm_reviews": ("M&M Reviews", "mm-reviews"),
+        "safety_checklists": ("Facility Safety Checklists", "safety-checklists"),
+        "patient_portal": ("Patient Self-Service Portal", "portal"),
+    }
+    perms = get_user_permissions(role)
+    links = []
+    seen_tabs = set()
+    for mod in perms:
+        if mod in module_nav:
+            label, tab = module_nav[mod]
+            if tab not in seen_tabs:
+                seen_tabs.add(tab)
+                links.append({"module": mod, "label": label, "tab": tab})
+    return {
+        "role": role,
+        "landing_tab": get_role_landing_tab(role),
+        "permitted_modules": links,
+    }
+
+
+def _compute_widget_payload(widget_name: str, role: str, user_id=None, full_name: str = "", thresholds=None, _ctx=None):
+    """Computes a single allowed dashboard widget strictly from stored DB rows."""
+    t = thresholds or {}
+    ctx = _ctx or {}
+    conn = ctx["conn"]
+    today_str = _today_dates_tuple()[0]
+
+    # Receptionist / Front Office widgets
+    if widget_name == "today_appointments":
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM appointments WHERE appt_date = ?", (today_str,)).fetchone()["c"]
+        rows = conn.execute(
+            """
+            SELECT a.appointment_id, a.appt_date, a.appt_time, a.status,
+                   p.full_name AS patient_name, d.full_name AS doctor_name
+            FROM appointments a
+            JOIN patients p ON p.patient_id = a.patient_id
+            JOIN doctors d ON d.doctor_id = a.doctor_id
+            WHERE a.appt_date = ?
+            ORDER BY a.appt_time ASC LIMIT 8
+            """,
+            (today_str,),
+        ).fetchall()
+        return {"count": cnt, "date": today_str, "items": [dict(r) for r in rows]}
+
+    if widget_name == "checkins_waiting":
+        q_cnt = conn.execute("SELECT COUNT(*) AS c FROM opd_queue WHERE status IN ('Waiting','Called')").fetchone()["c"]
+        a_cnt = conn.execute("SELECT COUNT(*) AS c FROM appointments WHERE status IN ('Checked-in','Waiting')").fetchone()["c"]
+        rows = conn.execute(
+            """
+            SELECT q.queue_id, q.token_display, q.status, q.priority, q.check_in_time,
+                   p.full_name AS patient_name, d.full_name AS doctor_name
+            FROM opd_queue q
+            JOIN patients p ON p.patient_id = q.patient_id
+            JOIN doctors d ON d.doctor_id = q.doctor_id
+            WHERE q.status IN ('Waiting','Called')
+            ORDER BY q.check_in_time ASC LIMIT 8
+            """
+        ).fetchall()
+        return {"waiting_count": q_cnt, "appointments_checked_in": a_cnt, "items": [dict(r) for r in rows]}
+
+    if widget_name == "registrations_today":
+        today_cnt = conn.execute("SELECT COUNT(*) AS c FROM patients WHERE substr(created_at, 1, 10) = ?", (today_str,)).fetchone()["c"]
+        total_cnt = conn.execute("SELECT COUNT(*) AS c FROM patients").fetchone()["c"]
+        return {"today_count": today_cnt, "total_registered": total_cnt, "date": today_str}
+
+    # OPD Desk Attendant widgets (department scoped)
+    if widget_name == "department_queue":
+        depts = ctx.get("user_depts")
+        if depts is None:
+            depts = _get_user_department_ids(conn, user_id)
+            ctx["user_depts"] = depts
+        dept_ids = [d["department_id"] for d in depts]
+        if not dept_ids:
+            return {"departments": [], "waiting_count": 0, "in_consultation_count": 0, "completed_count": 0, "items": []}
+        ph = ",".join("?" for _ in dept_ids)
+        rows = conn.execute(
+            f"""
+            SELECT q.queue_id, q.token_number, q.token_display, q.status, q.priority, q.check_in_time,
+                   p.full_name AS patient_name, d.full_name AS doctor_name
+            FROM opd_queue q
+            JOIN patients p ON p.patient_id = q.patient_id
+            JOIN doctors d ON d.doctor_id = q.doctor_id
+            WHERE q.department_id IN ({ph}) AND q.queue_date = ?
+            ORDER BY q.token_number ASC LIMIT 15
+            """,
+            tuple(dept_ids) + (today_str,),
+        ).fetchall()
+        waiting = conn.execute(f"SELECT COUNT(*) AS c FROM opd_queue WHERE department_id IN ({ph}) AND status IN ('Waiting','Called')", tuple(dept_ids)).fetchone()["c"]
+        consult = conn.execute(f"SELECT COUNT(*) AS c FROM opd_queue WHERE department_id IN ({ph}) AND status = 'In Consultation'", tuple(dept_ids)).fetchone()["c"]
+        done = conn.execute(f"SELECT COUNT(*) AS c FROM opd_queue WHERE department_id IN ({ph}) AND status = 'Completed'", tuple(dept_ids)).fetchone()["c"]
+        return {
+            "departments": [d["name"] for d in depts],
+            "department_ids": dept_ids,
+            "waiting_count": waiting,
+            "in_consultation_count": consult,
+            "completed_count": done,
+            "items": [dict(r) for r in rows],
+        }
+
+    if widget_name == "next_token":
+        depts = ctx.get("user_depts")
+        if depts is None:
+            depts = _get_user_department_ids(conn, user_id)
+            ctx["user_depts"] = depts
+        dept_ids = [d["department_id"] for d in depts]
+        if not dept_ids:
+            return {"token": None, "departments": []}
+        ph = ",".join("?" for _ in dept_ids)
+        row = conn.execute(
+            f"""
+            SELECT q.queue_id, q.token_number, q.token_display, q.priority, q.status, q.check_in_time,
+                   p.full_name AS patient_name, d.full_name AS doctor_name
+            FROM opd_queue q
+            JOIN patients p ON p.patient_id = q.patient_id
+            JOIN doctors d ON d.doctor_id = q.doctor_id
+            WHERE q.department_id IN ({ph}) AND q.status = 'Waiting'
+            ORDER BY CASE q.priority WHEN 'Emergency' THEN 0 WHEN 'Urgent' THEN 1 ELSE 2 END, q.token_number ASC
+            LIMIT 1
+            """,
+            tuple(dept_ids),
+        ).fetchone()
+        return {"token": dict(row) if row else None, "departments": [d["name"] for d in depts]}
+
+    # Doctor widgets
+    if widget_name in ("my_appointments_today", "my_queue", "my_avg_cycle_time", "my_pending_lab_results"):
+        if "doctor_id" not in ctx:
+            ctx["doctor_id"] = _resolve_doctor_id(conn, user_id=user_id, full_name=full_name)
+        doc_id = ctx["doctor_id"]
+        if widget_name == "my_appointments_today":
+            if doc_id is None:
+                return {"doctor_id": None, "count": 0, "items": []}
+            cnt = conn.execute("SELECT COUNT(*) AS c FROM appointments WHERE doctor_id = ? AND appt_date = ?", (doc_id, today_str)).fetchone()["c"]
+            rows = conn.execute(
+                """
+                SELECT a.appointment_id, a.appt_date, a.appt_time, a.status, p.full_name AS patient_name
+                FROM appointments a
+                JOIN patients p ON p.patient_id = a.patient_id
+                WHERE a.doctor_id = ? AND a.appt_date = ?
+                ORDER BY a.appt_time ASC LIMIT 8
+                """,
+                (doc_id, today_str),
+            ).fetchall()
+            return {"doctor_id": doc_id, "count": cnt, "items": [dict(r) for r in rows]}
+        if widget_name == "my_queue":
+            if doc_id is None:
+                return {"doctor_id": None, "waiting_count": 0, "items": []}
+            rows = conn.execute(
+                """
+                SELECT q.queue_id, q.token_display, q.status, q.priority, p.full_name AS patient_name
+                FROM opd_queue q
+                JOIN patients p ON p.patient_id = q.patient_id
+                WHERE q.doctor_id = ? AND q.status IN ('Waiting','Called','In Consultation')
+                ORDER BY CASE q.priority WHEN 'Emergency' THEN 0 WHEN 'Urgent' THEN 1 ELSE 2 END, q.token_number ASC
+                LIMIT 10
+                """,
+                (doc_id,),
+            ).fetchall()
+            return {"doctor_id": doc_id, "waiting_count": len(rows), "items": [dict(r) for r in rows]}
+        if widget_name == "my_avg_cycle_time":
+            return get_doctor_cycle_time_kpi(float(t.get("cycle_threshold", 15.0)), doctor_id=doc_id)
+        if widget_name == "my_pending_lab_results":
+            if doc_id is None:
+                return {"doctor_id": None, "count": 0, "items": []}
+            cnt = conn.execute("SELECT COUNT(*) AS c FROM lab_tests WHERE doctor_id = ? AND status NOT IN ('Released','Completed','Cancelled')", (doc_id,)).fetchone()["c"]
+            rows = conn.execute(
+                """
+                SELECT lt.test_id, lt.test_name, lt.status, lt.abnormal_flag, p.full_name AS patient_name
+                FROM lab_tests lt
+                JOIN patients p ON p.patient_id = lt.patient_id
+                WHERE lt.doctor_id = ? AND lt.status NOT IN ('Released','Completed','Cancelled')
+                ORDER BY lt.test_id DESC LIMIT 8
+                """,
+                (doc_id,),
+            ).fetchall()
+            return {"doctor_id": doc_id, "count": cnt, "items": [dict(r) for r in rows]}
+
+    # Nurse / Ward Manager widgets
+    if widget_name in ("ward_bed_occupancy", "pending_nursing_tasks", "medication_due"):
+        if "user_wards" not in ctx:
+            ctx["user_wards"] = _get_user_ward_ids(conn, user_id)
+        wards = ctx["user_wards"]
+        ward_ids = [w["ward_id"] for w in wards]
+        if widget_name == "ward_bed_occupancy":
+            occ = get_bed_occupancy_kpi(float(t.get("occupancy_threshold", 85.0)), ward_ids=ward_ids or None)
+            occ["wards"] = [w["name"] for w in wards]
+            return occ
+        if widget_name == "pending_nursing_tasks":
+            if ward_ids:
+                ph = ",".join("?" for _ in ward_ids)
+                cnt = conn.execute(f"SELECT COUNT(*) AS c FROM clinical_orders WHERE status IN ('Ordered','Acknowledged','In Progress') AND (ward_id IN ({ph}) OR ward_id IS NULL)", tuple(ward_ids)).fetchone()["c"]
+                rows = conn.execute(
+                    f"""
+                    SELECT co.order_id, co.order_type, co.order_text, co.urgency, co.status, p.full_name AS patient_name
+                    FROM clinical_orders co
+                    JOIN patients p ON p.patient_id = co.patient_id
+                    WHERE co.status IN ('Ordered','Acknowledged','In Progress') AND (co.ward_id IN ({ph}) OR co.ward_id IS NULL)
+                    ORDER BY co.order_id DESC LIMIT 8
+                    """,
+                    tuple(ward_ids),
+                ).fetchall()
+            else:
+                cnt = conn.execute("SELECT COUNT(*) AS c FROM clinical_orders WHERE status IN ('Ordered','Acknowledged','In Progress')").fetchone()["c"]
+                rows = conn.execute(
+                    """
+                    SELECT co.order_id, co.order_type, co.order_text, co.urgency, co.status, p.full_name AS patient_name
+                    FROM clinical_orders co
+                    JOIN patients p ON p.patient_id = co.patient_id
+                    WHERE co.status IN ('Ordered','Acknowledged','In Progress')
+                    ORDER BY co.order_id DESC LIMIT 8
+                    """
+                ).fetchall()
+            return {"count": cnt, "items": [dict(r) for r in rows]}
+        if widget_name == "medication_due":
+            if ward_ids:
+                ph = ",".join("?" for _ in ward_ids)
+                cnt = conn.execute(
+                    f"""
+                    SELECT COUNT(*) AS c FROM nursing_mar m
+                    JOIN patients p ON p.patient_id = m.patient_id
+                    LEFT JOIN rooms r ON r.room_id = p.room_id
+                    WHERE m.status = 'Scheduled' AND (r.ward_id IN ({ph}) OR r.ward_id IS NULL)
+                    """,
+                    tuple(ward_ids),
+                ).fetchone()["c"]
+                rows = conn.execute(
+                    f"""
+                    SELECT m.mar_id, m.medicine_name, m.dosage, m.route, m.scheduled_time, p.full_name AS patient_name
+                    FROM nursing_mar m
+                    JOIN patients p ON p.patient_id = m.patient_id
+                    LEFT JOIN rooms r ON r.room_id = p.room_id
+                    WHERE m.status = 'Scheduled' AND (r.ward_id IN ({ph}) OR r.ward_id IS NULL)
+                    ORDER BY m.scheduled_time ASC LIMIT 8
+                    """,
+                    tuple(ward_ids),
+                ).fetchall()
+            else:
+                cnt = conn.execute("SELECT COUNT(*) AS c FROM nursing_mar WHERE status = 'Scheduled'").fetchone()["c"]
+                rows = conn.execute(
+                    """
+                    SELECT m.mar_id, m.medicine_name, m.dosage, m.route, m.scheduled_time, p.full_name AS patient_name
+                    FROM nursing_mar m
+                    JOIN patients p ON p.patient_id = m.patient_id
+                    WHERE m.status = 'Scheduled'
+                    ORDER BY m.scheduled_time ASC LIMIT 8
+                    """
+                ).fetchall()
+            return {"count": cnt, "items": [dict(r) for r in rows]}
+
+    # Lab Technician widgets
+    if widget_name == "pending_samples":
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM lab_tests WHERE status IN ('Ordered','Billing Pending','Paid','Sample Pending','Collected','Processing')").fetchone()["c"]
+        rows = conn.execute(
+            """
+            SELECT lt.test_id, lt.test_name, lt.category, lt.status, p.full_name AS patient_name
+            FROM lab_tests lt
+            JOIN patients p ON p.patient_id = lt.patient_id
+            WHERE lt.status IN ('Ordered','Billing Pending','Paid','Sample Pending','Collected','Processing')
+            ORDER BY lt.test_id DESC LIMIT 10
+            """
+        ).fetchall()
+        return {"count": cnt, "items": [dict(r) for r in rows]}
+
+    if widget_name == "lab_tat_breaches":
+        tat = get_lab_tat_kpi(float(t.get("tat_threshold", 240.0)))
+        return {
+            "breached_count": tat["breached_count"],
+            "breach_percentage": tat["breach_percentage"],
+            "total_measured": tat["count"],
+            "threshold": tat["threshold"],
+        }
+
+    if widget_name == "critical_lab_values":
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM lab_tests WHERE abnormal_flag = 1").fetchone()["c"]
+        rows = conn.execute(
+            """
+            SELECT lt.test_id, lt.test_name, lt.result_value, lt.unit, lt.ref_min, lt.ref_max, lt.status,
+                   p.full_name AS patient_name
+            FROM lab_tests lt
+            JOIN patients p ON p.patient_id = lt.patient_id
+            WHERE lt.abnormal_flag = 1
+            ORDER BY lt.test_id DESC LIMIT 8
+            """
+        ).fetchall()
+        return {"count": cnt, "items": [dict(r) for r in rows]}
+
+    # Cashier widgets
+    if widget_name == "unpaid_bills":
+        row = conn.execute("SELECT COUNT(*) AS c, COALESCE(SUM(total_amount), 0) AS amt FROM bills WHERE payment_status IN ('Pending','Partially Paid')").fetchone()
+        rows = conn.execute(
+            """
+            SELECT b.bill_id, b.total_amount, b.payment_status, b.created_at, p.full_name AS patient_name
+            FROM bills b
+            JOIN patients p ON p.patient_id = b.patient_id
+            WHERE b.payment_status IN ('Pending','Partially Paid')
+            ORDER BY b.bill_id DESC LIMIT 8
+            """
+        ).fetchall()
+        return {"count": row["c"], "pending_amount": round(float(row["amt"]), 2), "items": [dict(r) for r in rows]}
+
+    if widget_name == "today_collections":
+        row = conn.execute("SELECT COUNT(*) AS c, COALESCE(SUM(total_amount), 0) AS amt FROM bills WHERE payment_status = 'Paid' AND substr(created_at, 1, 10) = ?", (today_str,)).fetchone()
+        all_paid = conn.execute("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM bills WHERE payment_status = 'Paid'").fetchone()["amt"]
+        return {"count": row["c"], "collected_today": round(float(row["amt"]), 2), "total_collected_all_time": round(float(all_paid), 2), "date": today_str}
+
+    if widget_name == "pending_insurance_claims":
+        row = conn.execute("SELECT COUNT(*) AS c, COALESCE(SUM(claim_amount), 0) AS amt FROM insurance_claims WHERE claim_status IN ('Draft','Submitted','In Review') OR pre_auth_status = 'Pending'").fetchone()
+        rows = conn.execute(
+            """
+            SELECT ic.claim_id, ic.tpa_name, ic.claim_amount, ic.pre_auth_status, ic.claim_status, p.full_name AS patient_name
+            FROM insurance_claims ic
+            JOIN patients p ON p.patient_id = ic.patient_id
+            WHERE ic.claim_status IN ('Draft','Submitted','In Review') OR ic.pre_auth_status = 'Pending'
+            ORDER BY ic.claim_id DESC LIMIT 8
+            """
+        ).fetchall()
+        return {"count": row["c"], "pending_amount": round(float(row["amt"]), 2), "items": [dict(r) for r in rows]}
+
+    # Quality Manager / Shared KPI & Admin widgets
+    if widget_name == "opd_waiting_time":
+        if role == "OPD Desk Attendant":
+            depts = ctx.get("user_depts")
+            if depts is None:
+                depts = _get_user_department_ids(conn, user_id)
+                ctx["user_depts"] = depts
+            dept_ids = [d["department_id"] for d in depts]
+            return get_opd_waiting_time_kpi(float(t.get("wait_threshold", 30.0)), department_ids=dept_ids or [-1])
+        return get_opd_waiting_time_kpi(float(t.get("wait_threshold", 30.0)))
+
+    if widget_name == "doctor_cycle_time":
+        return get_doctor_cycle_time_kpi(float(t.get("cycle_threshold", 15.0)))
+
+    if widget_name == "lab_tat":
+        return get_lab_tat_kpi(float(t.get("tat_threshold", 240.0)))
+
+    if widget_name == "no_show_rate":
+        return get_noshow_rate_kpi(float(t.get("noshow_threshold", 10.0)))
+
+    if widget_name == "bed_occupancy":
+        return get_bed_occupancy_kpi(float(t.get("occupancy_threshold", 85.0)))
+
+    if widget_name == "dpmo_sigma":
+        from utils.sigma_calculator import get_system_process_capability
+        return get_system_process_capability()
+
+    if widget_name == "open_capa":
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM capa_actions WHERE status IN ('Open','In Progress')").fetchone()["c"]
+        inc_cnt = conn.execute("SELECT COUNT(*) AS c FROM quality_incidents WHERE status != 'Closed'").fetchone()["c"]
+        rows = conn.execute("SELECT capa_id, incident_id, root_cause, assigned_to, due_date, status FROM capa_actions WHERE status IN ('Open','In Progress') ORDER BY capa_id DESC LIMIT 8").fetchall()
+        return {"count": cnt, "open_incidents_count": inc_cnt, "items": [dict(r) for r in rows]}
+
+    if widget_name == "defect_pareto":
+        rows = conn.execute("SELECT category, COUNT(*) AS count FROM defect_log GROUP BY category ORDER BY count DESC").fetchall()
+        total = sum(r["count"] for r in rows)
+        return {"total_defects": total, "categories": [dict(r) for r in rows]}
+
+    # Patient Portal dashboard widgets (row-level isolated)
+    if widget_name in ("my_upcoming_appointments", "my_recent_reports", "my_unpaid_bills"):
+        if "patient_id" not in ctx:
+            ctx["patient_id"] = _resolve_patient_id(conn, user_id)
+        pid = ctx["patient_id"]
+        if pid is None:
+            return {"count": 0, "items": [], "pending_amount": 0.0}
+        if widget_name == "my_upcoming_appointments":
+            rows = conn.execute(
+                """
+                SELECT a.appointment_id, a.appt_date, a.appt_time, a.status, d.full_name AS doctor_name, d.department
+                FROM appointments a
+                JOIN doctors d ON d.doctor_id = a.doctor_id
+                WHERE a.patient_id = ? AND a.status NOT IN ('Cancelled','Completed','No-show')
+                ORDER BY a.appt_date ASC, a.appt_time ASC LIMIT 8
+                """,
+                (pid,),
+            ).fetchall()
+            return {"count": len(rows), "items": [dict(r) for r in rows]}
+        if widget_name == "my_recent_reports":
+            rows = conn.execute(
+                """
+                SELECT test_id, test_name, category, result_value, unit, abnormal_flag, status, verified_at
+                FROM lab_tests
+                WHERE patient_id = ? AND status IN ('Released','Completed')
+                ORDER BY test_id DESC LIMIT 8
+                """,
+                (pid,),
+            ).fetchall()
+            return {"count": len(rows), "items": [dict(r) for r in rows]}
+        if widget_name == "my_unpaid_bills":
+            row = conn.execute("SELECT COUNT(*) AS c, COALESCE(SUM(total_amount), 0) AS amt FROM bills WHERE patient_id = ? AND payment_status != 'Paid'", (pid,)).fetchone()
+            rows = conn.execute(
+                "SELECT bill_id, total_amount, payment_status, created_at FROM bills WHERE patient_id = ? AND payment_status != 'Paid' ORDER BY bill_id DESC LIMIT 8",
+                (pid,),
+            ).fetchall()
+            return {"count": row["c"], "pending_amount": round(float(row["amt"]), 2), "items": [dict(r) for r in rows]}
+
+    # Hospital Manager / Admin global overview widgets
+    if widget_name == "total_patients":
+        return {"value": conn.execute("SELECT COUNT(*) AS c FROM patients").fetchone()["c"]}
+    if widget_name == "total_doctors":
+        return {"value": conn.execute("SELECT COUNT(*) AS c FROM doctors").fetchone()["c"]}
+    if widget_name == "scheduled_appts":
+        return {"value": conn.execute("SELECT COUNT(*) AS c FROM appointments WHERE status='Scheduled'").fetchone()["c"]}
+    if widget_name == "available_rooms":
+        return {"value": conn.execute("SELECT COUNT(*) AS c FROM rooms WHERE status='Available'").fetchone()["c"]}
+    if widget_name == "opd_queue_waiting":
+        return {"value": conn.execute("SELECT COUNT(*) AS c FROM opd_queue WHERE status='Waiting'").fetchone()["c"]}
+    if widget_name == "total_revenue":
+        rev = conn.execute("SELECT SUM(total_amount) AS rev FROM bills WHERE payment_status='Paid'").fetchone()["rev"]
+        return {"value": rev if rev else 0.0}
+    if widget_name == "appointment_status_breakdown":
+        rows = conn.execute("SELECT status, COUNT(*) AS count FROM appointments GROUP BY status ORDER BY count DESC").fetchall()
+        return [dict(r) for r in rows]
+    if widget_name == "room_status_breakdown":
+        rows = conn.execute("SELECT status, COUNT(*) AS count FROM rooms GROUP BY status ORDER BY count DESC").fetchall()
+        return [dict(r) for r in rows]
+    if widget_name == "recent_audit":
+        rows = conn.execute("SELECT * FROM audit_log ORDER BY log_id DESC LIMIT 10").fetchall()
+        return [dict(r) for r in rows]
+
+    if widget_name == "welcome_modules":
+        return _build_welcome_links(role)
+
+    return {}
+
+
+def get_role_dashboard_data(role: str, user_id=None, full_name: str = "", thresholds=None) -> dict:
+    """
+    Computes ONLY the widgets allowed for `role` per config.DASHBOARD_WIDGETS.
+    Unauthorized widgets are never queried or returned.
+    """
+    from config import get_dashboard_widgets, get_dashboard_title
+
+    allowed = get_dashboard_widgets(role)
+    conn = get_connection()
+    ctx = {"conn": conn}
+    try:
+        widgets = {}
+        for w in allowed:
+            widgets[w] = _compute_widget_payload(w, role=role, user_id=user_id, full_name=full_name, thresholds=thresholds, _ctx=ctx)
+    finally:
+        conn.close()
+
+    return {
+        "role": role,
+        "page_title": get_dashboard_title(role),
+        "allowed_widgets": allowed,
+        "widgets": widgets,
+    }
+
+
+def get_single_widget_data(role: str, widget_name: str, user_id=None, full_name: str = "", thresholds=None):
+    conn = get_connection()
+    ctx = {"conn": conn}
+    try:
+        return _compute_widget_payload(widget_name, role=role, user_id=user_id, full_name=full_name, thresholds=thresholds, _ctx=ctx)
+    finally:
+        conn.close()

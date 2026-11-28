@@ -115,6 +115,26 @@ def main():
             pg_m.screenshot(path=f"screenshots/role_{username}_mobile_390.png")
             ctx_m.close()
 
+        # 4. Role-Specific Dashboard Screenshots for 5 key roles
+        dashboard_roles = ["admin", "receptionist", "doctor", "lab_tech", "quality_mgr"]
+        for username in dashboard_roles:
+            ctx_d = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="light")
+            pg_d = ctx_d.new_page()
+            pg_d.goto(f"{BASE_URL}/login")
+            pg_d.wait_for_load_state("networkidle")
+            pg_d.click(f'button.demo-role-card[data-username="{username}"]')
+            pg_d.wait_for_selector("#roleWorkspaceContainer .role-workspace-banner", state="attached", timeout=10000)
+            pg_d.evaluate("window.switchTab('dashboard')")
+            pg_d.wait_for_selector("#tab-dashboard.active", timeout=10000)
+            if username == "admin":
+                pg_d.wait_for_selector("#kpiThresholdSvgChart svg", timeout=10000)
+            else:
+                pg_d.wait_for_selector("#roleDashboardContainer .role-dash-kpi-grid", timeout=10000)
+            pg_d.wait_for_load_state("networkidle")
+            time.sleep(0.4)
+            pg_d.screenshot(path=f"screenshots/dashboard_{username}_desktop.png")
+            ctx_d.close()
+
         browser.close()
     print("[+] Successfully regenerated desktop, tablet, and mobile demo screenshots in screenshots/")
 

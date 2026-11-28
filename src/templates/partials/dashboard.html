@@ -1,9 +1,21 @@
         <section id="tab-dashboard" class="tab-panel active">
+            <!-- Dynamic Role-Specific Page Header -->
+            <div class="dashboard-role-header" id="dashboardRoleHeader">
+                <div>
+                    <h2 id="dashboardPageTitle" class="dashboard-role-title">Hospital Overview</h2>
+                    <p id="dashboardPageSubtitle" class="dashboard-role-subtitle">Role-scoped real-time metrics</p>
+                </div>
+                <span class="badge badge-info" id="dashboardRoleBadge">Workspace</span>
+            </div>
+
             <!-- Dynamic Role-Tailored Workspace Banner -->
             <div id="roleWorkspaceContainer"></div>
 
-            <!-- Core Operational Counters + Timestamp-Derived Clinical KPIs -->
-            <div class="grid-dashboard" aria-label="Key performance indicators">
+            <!-- Role-Specific Dashboard Widgets Container (Non-Executive Roles) -->
+            <div id="roleDashboardContainer" hidden></div>
+
+            <!-- Core Operational Counters + Timestamp-Derived Clinical KPIs (Admin & Hospital Manager) -->
+            <div class="grid-dashboard" id="adminDashboardStatsGrid" aria-label="Key performance indicators">
                 <div class="stat-card">
                     <span class="stat-label">Total Patients</span>
                     <span class="stat-value" id="stat-patients">0</span>
@@ -73,7 +85,7 @@
             </div>
 
             <!-- Inline SVG Analytics Charts (No External Chart Dependencies) -->
-            <div class="dashboard-charts-grid">
+            <div class="dashboard-charts-grid" id="adminDashboardChartsGrid">
                 <div class="chart-card">
                     <div class="chart-card-header">
                         <h3 class="chart-card-title">KPI Performance vs SLA Thresholds</h3>
@@ -96,7 +108,7 @@
                 </div>
             </div>
 
-            <div class="dashboard-bottom-grid">
+            <div class="dashboard-bottom-grid" id="adminDashboardBottomGrid">
                 <div class="table-card" id="dashboardAuditCard">
                     <div class="table-header">
                         <h3>Recent Audit Log (Q07 Data Accuracy Verification)</h3>

@@ -76,6 +76,7 @@ These may be considered separately only if required later.
 | FR-38 | (SR-UX-002) The navigation shell shall provide a grouped collapsible sidebar, dynamic multi-segment breadcrumbs, user profile chip, global patient search by name/UHID/phone (`/`), and keyboard shortcuts (`/` search, `g then d` dashboard, `?` help, `Esc` close). |
 | FR-39 | (SR-UX-003) The role-aware dashboard shall display timestamp-driven KPI cards (OPD Wait, Doctor Cycle Time, Lab TAT, No-Show Rate, Bed Occupancy), pure inline SVG threshold/distribution charts, skeleton loaders, and friendly empty states. |
 | FR-40 | (SR-UX-004) Forms shall provide inline field-level error validation, disabled-while-submitting buttons, and toast notifications; data tables shall support sticky headers, column sorting, pagination, and responsive mobile card layouts across 390px, 820px, and 1440px viewports without breaking `@media print` templates. |
+| FR-41 | (SR-SEC-007) The `/#dashboard` view and dashboard APIs (`/api/dashboard/stats`, `/api/dashboard/widgets/<widget>`, `/api/dashboard/kpis`) shall adapt titles and widgets per role via `config.DASHBOARD_WIDGETS`, enforce widget authorization server-side, and refuse unauthorized widget queries with HTTP 403 and a `FORBIDDEN_ACCESS` audit entry while keeping `ROLE_LANDING` unchanged. |
 
 ## 4. Non-Functional Requirements
 

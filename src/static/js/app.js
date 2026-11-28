@@ -369,16 +369,56 @@ function applyKpiCardState(cardId, valId, subId, statusId, valText, subText, rat
 async function loadDashboardData() {
     try {
         const res = await fetch('/api/dashboard/stats');
+        if (!res.ok) return;
         const stats = await res.json();
-        document.getElementById('stat-patients').innerText = stats.total_patients;
-        document.getElementById('stat-doctors').innerText = stats.total_doctors;
-        document.getElementById('stat-appointments').innerText = stats.scheduled_appts;
-        document.getElementById('stat-rooms').innerText = stats.available_rooms;
+
+        const role = stats.role || activeUserRole || 'Staff';
+        const pageTitle = stats.page_title || 'Hospital Overview';
+        const titleEl = document.getElementById('dashboardPageTitle');
+        const subEl = document.getElementById('dashboardPageSubtitle');
+        const badgeEl = document.getElementById('dashboardRoleBadge');
+        if (titleEl) titleEl.textContent = pageTitle;
+        if (subEl) subEl.textContent = `Server-verified dashboard view scoped strictly for ${role}`;
+        if (badgeEl) badgeEl.textContent = role;
+        if (currentTab === 'dashboard') {
+            document.title = `${pageTitle} | Apex HMS`;
+            const bc = document.getElementById('currentBreadcrumb');
+            if (bc) bc.textContent = pageTitle;
+        }
+
+        const adminStatsGrid = document.getElementById('adminDashboardStatsGrid');
+        const adminChartsGrid = document.getElementById('adminDashboardChartsGrid');
+        const adminBottomGrid = document.getElementById('adminDashboardBottomGrid');
+        const backupCard = document.getElementById('dashboardBackupCard');
+        const roleDashEl = document.getElementById('roleDashboardContainer');
+
+        const isExecutive = ['Admin', 'Hospital Manager'].includes(role);
+        if (!isExecutive) {
+            if (adminStatsGrid) adminStatsGrid.hidden = true;
+            if (adminChartsGrid) adminChartsGrid.hidden = true;
+            if (adminBottomGrid) adminBottomGrid.hidden = true;
+            if (backupCard) { backupCard.hidden = true; backupCard.style.display = 'none'; }
+            if (roleDashEl) {
+                roleDashEl.hidden = false;
+                renderRoleSpecificDashboard(roleDashEl, stats);
+            }
+            return;
+        }
+
+        if (adminStatsGrid) adminStatsGrid.hidden = false;
+        if (adminChartsGrid) adminChartsGrid.hidden = false;
+        if (adminBottomGrid) adminBottomGrid.hidden = false;
+        if (roleDashEl) roleDashEl.hidden = true;
+
+        document.getElementById('stat-patients').innerText = stats.total_patients ?? 0;
+        document.getElementById('stat-doctors').innerText = stats.total_doctors ?? 0;
+        document.getElementById('stat-appointments').innerText = stats.scheduled_appts ?? 0;
+        document.getElementById('stat-rooms').innerText = stats.available_rooms ?? 0;
         const opdWaitingEl = document.getElementById('stat-opd-waiting');
         if (opdWaitingEl) opdWaitingEl.innerText = stats.opd_queue_waiting !== undefined ? stats.opd_queue_waiting : 0;
         const lowStockEl = document.getElementById('stat-low-stock');
         if (lowStockEl) lowStockEl.innerText = stats.low_stock_meds || 0;
-        document.getElementById('stat-revenue').innerText = `₹${stats.total_revenue.toLocaleString('en-IN')}`;
+        document.getElementById('stat-revenue').innerText = `₹${Number(stats.total_revenue || 0).toLocaleString('en-IN')}`;
 
         if (stats.kpis) {
             const w = stats.kpis.opd_waiting_time;
@@ -454,6 +494,270 @@ async function loadDashboardData() {
     } catch (err) {
         console.error(err);
     }
+}
+
+function renderDefectParetoSvg(pareto) {
+    const cats = (pareto && Array.isArray(pareto.categories)) ? pareto.categories : [];
+    if (cats.length === 0) {
+        return '<div style="padding:16px; color:var(--color-text-muted); font-size:0.85rem;">No defects logged yet.</div>';
+    }
+    const maxVal = Math.max(...cats.map(c => Number(c.count || 0)), 1);
+    const width = 460;
+    const leftPad = 120;
+    const barMaxW = 260;
+    const rowH = 34;
+    const height = cats.length * rowH + 24;
+    const rows = cats.map((c, idx) => {
+        const y = 14 + idx * rowH;
+        const w = Math.max(6, Math.round((Number(c.count || 0) / maxVal) * barMaxW));
+        return `
+            <g>
+                <text x="6" y="${y + 15}" fill="currentColor" font-size="11.5" font-weight="600">${escapeHtml(c.category)}</text>
+                <rect x="${leftPad}" y="${y + 3}" width="${barMaxW}" height="16" rx="4" fill="var(--color-bg-subtle)" stroke="var(--color-bg-muted)"></rect>
+                <rect x="${leftPad}" y="${y + 3}" width="${w}" height="16" rx="4" fill="#0284c7"></rect>
+                <text x="${leftPad + barMaxW + 10}" y="${y + 15}" fill="currentColor" font-size="11.5" font-weight="700">${c.count}</text>
+            </g>
+        `;
+    }).join('');
+    return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Defect Pareto Breakdown">${rows}</svg>`;
+}
+
+function renderMiniTableCard(title, columns, rows, actionLabel = '', actionTab = '') {
+    const headerBtn = actionLabel && actionTab
+        ? `<button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('${escapeHtml(actionTab)}')">${escapeHtml(actionLabel)} →</button>`
+        : '';
+    const thead = `<tr>${columns.map(c => `<th>${escapeHtml(c.label)}</th>`).join('')}</tr>`;
+    const tbody = rows.length
+        ? rows.map(r => `<tr>${columns.map(c => `<td>${c.render ? c.render(r) : escapeHtml(r[c.key] ?? '--')}</td>`).join('')}</tr>`).join('')
+        : `<tr><td colspan="${columns.length}" style="text-align:center; color:var(--color-text-muted); padding:16px;">No active records</td></tr>`;
+    return `
+        <div class="table-card">
+            <div class="table-header">
+                <h3>${escapeHtml(title)}</h3>
+                ${headerBtn}
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>${thead}</thead>
+                    <tbody>${tbody}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+function renderRoleSpecificDashboard(container, stats) {
+    const w = stats.widgets || {};
+    const role = stats.role || 'Staff';
+    const statCards = [];
+    const panels = [];
+
+    const addStat = (label, value, sub = '', tone = '') => {
+        statCards.push(`
+            <div class="stat-card ${tone}">
+                <span class="stat-label">${escapeHtml(label)}</span>
+                <span class="stat-value">${escapeHtml(String(value))}</span>
+                ${sub ? `<div style="font-size:0.78rem; color:var(--color-text-muted); margin-top:4px;">${escapeHtml(sub)}</div>` : ''}
+            </div>
+        `);
+    };
+
+    if (role === 'Receptionist') {
+        const ta = w.today_appointments || { count: 0, items: [] };
+        const cw = w.checkins_waiting || { waiting_count: 0, appointments_checked_in: 0, items: [] };
+        const rt = w.registrations_today || { today_count: 0, total_registered: 0 };
+        const ns = w.no_show_rate || { noshow_rate_pct: 0, noshow_count: 0, total_appointments: 0 };
+        addStat("Today's Appointments", ta.count || 0, `Date: ${ta.date || 'Today'}`, '');
+        addStat('Check-ins Waiting', cw.waiting_count || 0, `${cw.appointments_checked_in || 0} checked-in appts`, 'amber');
+        addStat('Registrations Today', rt.today_count || 0, `${rt.total_registered || 0} total directory`, 'teal');
+        addStat('No-Show Rate', `${ns.noshow_rate_pct || 0}%`, `${ns.noshow_count || 0} of ${ns.total_appointments || 0} appts`, ns.breached ? 'danger' : 'green');
+
+        panels.push(renderMiniTableCard("Today's Appointments", [
+            { label: 'Time', key: 'appt_time' },
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Doctor', key: 'doctor_name' },
+            { label: 'Status', render: r => `<span class="badge badge-info">${escapeHtml(r.status)}</span>` }
+        ], ta.items || [], 'Appointments', 'appointments'));
+
+        panels.push(renderMiniTableCard('Check-ins Waiting Queue', [
+            { label: 'Token', render: r => `<strong>${escapeHtml(r.token_display || '--')}</strong>` },
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Doctor', key: 'doctor_name' },
+            { label: 'Status', render: r => `<span class="badge badge-warning">${escapeHtml(r.status)}</span>` }
+        ], cw.items || [], 'Register Patient', 'patients'));
+    } else if (role === 'OPD Desk Attendant') {
+        const dq = w.department_queue || { waiting_count: 0, in_consultation_count: 0, completed_count: 0, departments: [], items: [] };
+        const wait = w.opd_waiting_time || { average: 0, median: 0, threshold: 30 };
+        const nt = (w.next_token && w.next_token.token) || null;
+        addStat('Dept Queue Waiting', dq.waiting_count || 0, (dq.departments || []).join(', ') || 'Assigned Dept', 'amber');
+        addStat('Avg OPD Wait', `${wait.average || 0}m`, `Median: ${wait.median || 0}m · Target ≤${wait.threshold || 30}m`, wait.average > wait.threshold ? 'danger' : 'teal');
+        addStat('Next Token', nt ? (nt.token_display || `#${nt.token_number}`) : 'None', nt ? `${nt.patient_name} (${nt.priority})` : 'Queue clear', 'green');
+        panels.push(renderMiniTableCard('Department OPD Queue', [
+            { label: 'Token', render: r => `<strong>${escapeHtml(r.token_display || `#${r.token_number}`)}</strong>` },
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Doctor', key: 'doctor_name' },
+            { label: 'Priority', key: 'priority' },
+            { label: 'Status', render: r => `<span class="badge badge-info">${escapeHtml(r.status)}</span>` }
+        ], dq.items || [], 'Open OPD Desk', 'opd-desk'));
+    } else if (role === 'Doctor') {
+        const ap = w.my_appointments_today || { count: 0, items: [] };
+        const q = w.my_queue || { waiting_count: 0, items: [] };
+        const cyc = w.my_avg_cycle_time || { average: 0, median: 0, threshold: 15 };
+        const labs = w.my_pending_lab_results || { count: 0, items: [] };
+        addStat('My Appointments Today', ap.count || 0, 'Assigned schedule', '');
+        addStat('My Queue Waiting', q.waiting_count || 0, 'Active waiting/in-consult', 'amber');
+        addStat('My Avg Cycle Time', `${cyc.average || 0}m`, `Median: ${cyc.median || 0}m · Target ≤${cyc.threshold || 15}m`, 'teal');
+        addStat('Pending Lab Results', labs.count || 0, 'For my patients', labs.count > 0 ? 'amber' : 'green');
+
+        panels.push(renderMiniTableCard('My Patient Queue', [
+            { label: 'Token', render: r => `<strong>${escapeHtml(r.token_display || '--')}</strong>` },
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Priority', key: 'priority' },
+            { label: 'Status', render: r => `<span class="badge badge-warning">${escapeHtml(r.status)}</span>` }
+        ], q.items || [], 'Open EMR', 'emr'));
+
+        panels.push(renderMiniTableCard('Pending Lab Results (My Patients)', [
+            { label: 'Test', key: 'test_name' },
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Status', render: r => `<span class="badge badge-info">${escapeHtml(r.status)}</span>` }
+        ], labs.items || [], 'Clinical Orders', 'orders'));
+    } else if (role === 'Nurse' || role === 'Ward Manager') {
+        const occ = w.ward_bed_occupancy || { occupancy_pct: 0, occupied_beds: 0, total_beds: 0, wards: [] };
+        const tasks = w.pending_nursing_tasks || { count: 0, items: [] };
+        const mar = w.medication_due || { count: 0, items: [] };
+        addStat('Ward Bed Occupancy', `${occ.occupancy_pct || 0}%`, `${occ.occupied_beds || 0} / ${occ.total_beds || 0} beds (${(occ.wards || []).join(', ') || 'Ward'})`, occ.breached ? 'danger' : 'teal');
+        addStat('Pending Nursing Tasks', tasks.count || 0, 'Ordered / In-progress orders', 'amber');
+        addStat('Medication Due (MAR)', mar.count || 0, 'Scheduled doses pending', mar.count > 0 ? 'amber' : 'green');
+
+        panels.push(renderMiniTableCard('Pending Nursing Tasks', [
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Order', key: 'order_text' },
+            { label: 'Urgency', key: 'urgency' },
+            { label: 'Status', render: r => `<span class="badge badge-warning">${escapeHtml(r.status)}</span>` }
+        ], tasks.items || [], 'Nursing Station', 'nursing'));
+
+        panels.push(renderMiniTableCard('Scheduled Medications Due (MAR)', [
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Medicine', key: 'medicine_name' },
+            { label: 'Dosage', key: 'dosage' },
+            { label: 'Time', key: 'scheduled_time' }
+        ], mar.items || [], 'Bed Board', 'bedboard'));
+    } else if (role === 'Lab Technician') {
+        const ps = w.pending_samples || { count: 0, items: [] };
+        const tat = w.lab_tat || { average: 0, median: 0, threshold: 240 };
+        const br = w.lab_tat_breaches || { breached_count: 0, breach_percentage: 0, threshold: 240 };
+        const crit = w.critical_lab_values || { count: 0, items: [] };
+        addStat('Pending Samples / Orders', ps.count || 0, 'Awaiting completion', 'amber');
+        addStat('Avg Lab TAT', `${tat.average || 0}m`, `Median: ${tat.median || 0}m`, 'teal');
+        addStat('TAT Breaches', br.breached_count || 0, `${br.breach_percentage || 0}% > ${br.threshold || 240}m`, (br.breached_count || 0) > 0 ? 'danger' : 'green');
+        addStat('Critical / Abnormal Values', crit.count || 0, 'Flagged out-of-range', (crit.count || 0) > 0 ? 'danger' : 'green');
+
+        panels.push(renderMiniTableCard('Pending Lab Queue', [
+            { label: 'ID', render: r => `#${r.test_id}` },
+            { label: 'Test', key: 'test_name' },
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Status', render: r => `<span class="badge badge-info">${escapeHtml(r.status)}</span>` }
+        ], ps.items || [], 'Lab Workbench', 'lab'));
+
+        panels.push(renderMiniTableCard('Critical / Abnormal Lab Alerts', [
+            { label: 'Test', key: 'test_name' },
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Result', render: r => `<strong style="color:var(--danger);">${escapeHtml(r.result_value ?? '--')} ${escapeHtml(r.unit || '')}</strong>` },
+            { label: 'Status', key: 'status' }
+        ], crit.items || [], 'Open LIS', 'lab'));
+    } else if (role === 'Cashier') {
+        const ub = w.unpaid_bills || { count: 0, pending_amount: 0, items: [] };
+        const tc = w.today_collections || { collected_today: 0, count: 0 };
+        const ic = w.pending_insurance_claims || { count: 0, pending_amount: 0, items: [] };
+        addStat('Unpaid Bills', ub.count || 0, `₹${Number(ub.pending_amount || 0).toLocaleString('en-IN')} pending`, 'amber');
+        addStat("Today's Collections", `₹${Number(tc.collected_today || 0).toLocaleString('en-IN')}`, `${tc.count || 0} settled today`, 'green');
+        addStat('Pending Insurance Claims', ic.count || 0, `₹${Number(ic.pending_amount || 0).toLocaleString('en-IN')} in claims`, 'teal');
+
+        panels.push(renderMiniTableCard('Unpaid Patient Invoices', [
+            { label: 'Bill #', render: r => `#${r.bill_id}` },
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'Amount', render: r => `₹${Number(r.total_amount || 0).toLocaleString('en-IN')}` },
+            { label: 'Status', render: r => `<span class="badge badge-warning">${escapeHtml(r.payment_status)}</span>` }
+        ], ub.items || [], 'Invoices & Billing', 'billing'));
+
+        panels.push(renderMiniTableCard('Pending TPA / Insurance Claims', [
+            { label: 'Claim #', render: r => `#${r.claim_id}` },
+            { label: 'Patient', key: 'patient_name' },
+            { label: 'TPA', key: 'tpa_name' },
+            { label: 'Status', render: r => `<span class="badge badge-info">${escapeHtml(r.claim_status)}</span>` }
+        ], ic.items || [], 'Insurance / TPA', 'insurance'));
+    } else if (role === 'Quality Manager') {
+        const wait = w.opd_waiting_time || { average: 0, breach_percentage: 0 };
+        const tat = w.lab_tat || { average: 0, breach_percentage: 0 };
+        const ns = w.no_show_rate || { noshow_rate_pct: 0 };
+        const sig = w.dpmo_sigma || { current_sigma_level: 0, dpmo: 0 };
+        const capa = w.open_capa || { count: 0, open_incidents_count: 0, items: [] };
+        const pareto = w.defect_pareto || { total_defects: 0, categories: [] };
+        addStat('OPD Wait (Avg)', `${wait.average || 0}m`, `Breach: ${wait.breach_percentage || 0}%`, '');
+        addStat('Lab TAT (Avg)', `${tat.average || 0}m`, `Breach: ${tat.breach_percentage || 0}%`, 'teal');
+        addStat('No-Show Rate', `${ns.noshow_rate_pct || 0}%`, 'Appointment adherence', 'amber');
+        addStat('Process Sigma / DPMO', `${sig.current_sigma_level || 0}σ`, `DPMO: ${Number(sig.dpmo || 0).toLocaleString('en-IN')}`, 'green');
+        addStat('Open CAPA Actions', capa.count || 0, `${capa.open_incidents_count || 0} open incidents`, (capa.count || 0) > 0 ? 'amber' : 'green');
+
+        panels.push(`
+            <div class="chart-card">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">Defect Checksheet Pareto (${pareto.total_defects || 0} logged)</h3>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('defects')">Defects →</button>
+                </div>
+                ${renderDefectParetoSvg(pareto)}
+            </div>
+        `);
+        panels.push(renderMiniTableCard('Open CAPA Actions', [
+            { label: 'CAPA #', render: r => `#${r.capa_id}` },
+            { label: 'Root Cause', key: 'root_cause' },
+            { label: 'Owner', key: 'assigned_to' },
+            { label: 'Status', render: r => `<span class="badge badge-warning">${escapeHtml(r.status)}</span>` }
+        ], capa.items || [], 'CAPA Board', 'capa'));
+    } else if (role === 'Patient') {
+        const ap = w.my_upcoming_appointments || { count: 0, items: [] };
+        const rep = w.my_recent_reports || { count: 0, items: [] };
+        const bil = w.my_unpaid_bills || { count: 0, pending_amount: 0, items: [] };
+        addStat('Upcoming Appointments', ap.count || 0, 'Scheduled visits', '');
+        addStat('Released Lab Reports', rep.count || 0, 'Verified & available', 'teal');
+        addStat('My Unpaid Bills', bil.count || 0, `₹${Number(bil.pending_amount || 0).toLocaleString('en-IN')} due`, bil.count > 0 ? 'amber' : 'green');
+
+        panels.push(renderMiniTableCard('My Upcoming Appointments', [
+            { label: 'Date', key: 'appt_date' },
+            { label: 'Time', key: 'appt_time' },
+            { label: 'Doctor', key: 'doctor_name' },
+            { label: 'Status', render: r => `<span class="badge badge-info">${escapeHtml(r.status)}</span>` }
+        ], ap.items || [], 'My Health Portal', 'portal'));
+
+        panels.push(renderMiniTableCard('My Released Reports', [
+            { label: 'Test', key: 'test_name' },
+            { label: 'Result', render: r => `${escapeHtml(r.result_value ?? '--')} ${escapeHtml(r.unit || '')}` },
+            { label: 'Verified At', key: 'verified_at' }
+        ], rep.items || [], 'View All Reports', 'portal'));
+    } else {
+        const wm = w.welcome_modules || { permitted_modules: [] };
+        const links = wm.permitted_modules || [];
+        const cardsHtml = links.map(m => `
+            <button type="button" class="welcome-module-card" onclick="switchTab('${escapeHtml(m.tab)}')">
+                <div style="font-size:0.75rem; color:var(--color-primary); font-weight:700; text-transform:uppercase;">Permitted Module</div>
+                <div style="font-size:1rem; font-weight:700; color:var(--color-text-main); margin-top:4px;">${escapeHtml(m.label)}</div>
+                <div style="font-size:0.78rem; color:var(--color-text-muted); margin-top:4px;">Open workspace →</div>
+            </button>
+        `).join('');
+        container.innerHTML = `
+            <div class="table-card" style="padding:1.25rem;">
+                <h3 style="margin:0 0 6px;">Welcome, ${escapeHtml(role)}</h3>
+                <p style="margin:0 0 12px; color:var(--color-text-muted); font-size:0.86rem;">Quick access to your authorized hospital modules:</p>
+                <div class="welcome-modules-grid">${cardsHtml || '<p>No modules assigned.</p>'}</div>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = `
+        <div class="role-dash-kpi-grid">${statCards.join('')}</div>
+        <div class="role-dash-panels-grid">${panels.join('')}</div>
+    `;
 }
 
 // --- PATIENTS API ---

@@ -212,6 +212,145 @@ def get_role_landing_route(role: str) -> str:
     return f"/#{get_role_landing_tab(role)}"
 
 
+# ---- Role-Specific Dashboard Widgets (Single Source of Truth) --------------
+DASHBOARD_WIDGETS = {
+    "Receptionist": [
+        "today_appointments",
+        "checkins_waiting",
+        "registrations_today",
+        "no_show_rate",
+    ],
+    "OPD Desk Attendant": [
+        "department_queue",
+        "opd_waiting_time",
+        "next_token",
+    ],
+    "Doctor": [
+        "my_appointments_today",
+        "my_queue",
+        "my_avg_cycle_time",
+        "my_pending_lab_results",
+    ],
+    "Nurse": [
+        "ward_bed_occupancy",
+        "pending_nursing_tasks",
+        "medication_due",
+    ],
+    "Ward Manager": [
+        "ward_bed_occupancy",
+        "pending_nursing_tasks",
+        "medication_due",
+    ],
+    "Lab Technician": [
+        "pending_samples",
+        "lab_tat",
+        "lab_tat_breaches",
+        "critical_lab_values",
+    ],
+    "Cashier": [
+        "unpaid_bills",
+        "today_collections",
+        "pending_insurance_claims",
+    ],
+    "Quality Manager": [
+        "opd_waiting_time",
+        "lab_tat",
+        "no_show_rate",
+        "dpmo_sigma",
+        "open_capa",
+        "defect_pareto",
+    ],
+    "Hospital Manager": [
+        "total_patients",
+        "total_doctors",
+        "scheduled_appts",
+        "available_rooms",
+        "opd_queue_waiting",
+        "total_revenue",
+        "opd_waiting_time",
+        "doctor_cycle_time",
+        "lab_tat",
+        "no_show_rate",
+        "bed_occupancy",
+        "appointment_status_breakdown",
+        "room_status_breakdown",
+        "dpmo_sigma",
+        "recent_audit",
+    ],
+    "Admin": [
+        "total_patients",
+        "total_doctors",
+        "scheduled_appts",
+        "available_rooms",
+        "opd_queue_waiting",
+        "total_revenue",
+        "opd_waiting_time",
+        "doctor_cycle_time",
+        "lab_tat",
+        "no_show_rate",
+        "bed_occupancy",
+        "appointment_status_breakdown",
+        "room_status_breakdown",
+        "dpmo_sigma",
+        "recent_audit",
+    ],
+    "Patient": [
+        "my_upcoming_appointments",
+        "my_recent_reports",
+        "my_unpaid_bills",
+    ],
+}
+
+DASHBOARD_TITLES = {
+    "Receptionist": "Front Desk Overview",
+    "OPD Desk Attendant": "OPD Desk Overview",
+    "Doctor": "Clinical Overview",
+    "Nurse": "Nursing Station Overview",
+    "Ward Manager": "Ward Overview",
+    "Lab Technician": "Lab Overview",
+    "Cashier": "Billing & Collections Overview",
+    "Quality Manager": "Quality & TQM Overview",
+    "Hospital Manager": "Hospital Operations Overview",
+    "Admin": "Hospital Command Overview",
+    "Patient": "My Health Portal Overview",
+}
+
+DASHBOARD_WIDGET_ALIASES = {
+    "revenue": "total_revenue",
+    "quality": "dpmo_sigma",
+    "sigma": "dpmo_sigma",
+    "dpmo": "dpmo_sigma",
+    "audit": "recent_audit",
+    "audit_log": "recent_audit",
+    "opd_wait": "opd_waiting_time",
+    "cycle_time": "doctor_cycle_time",
+    "tat": "lab_tat",
+    "noshow": "no_show_rate",
+    "capa": "open_capa",
+    "pareto": "defect_pareto",
+}
+
+
+def resolve_dashboard_widget_name(widget_name: str) -> str:
+    """Normalizes widget name aliases to canonical DASHBOARD_WIDGETS keys."""
+    key = (widget_name or "").strip().lower().replace("-", "_")
+    return DASHBOARD_WIDGET_ALIASES.get(key, key)
+
+
+def get_dashboard_widgets(role: str) -> list:
+    """Returns allowed dashboard widget IDs for a role (or minimal welcome for unlisted roles)."""
+    if role in DASHBOARD_WIDGETS:
+        return list(DASHBOARD_WIDGETS[role])
+    return ["welcome_modules"]
+
+
+def get_dashboard_title(role: str) -> str:
+    """Returns role-tailored Dashboard page title."""
+    if role in DASHBOARD_TITLES:
+        return DASHBOARD_TITLES[role]
+    return f"{role} Workspace Overview" if role else "Workspace Overview"
+
+
 DEMO_ROLE_GROUPS = [
     "Front Office",
     "Clinical",

@@ -116,6 +116,7 @@ graph LR
 | **SR-UX-002** | Navigation shall include a collapsible grouped sidebar, breadcrumbs, user chip, Switch Role control, global patient search (name/UHID/phone), and keyboard shortcuts (`/`, `g d`, `?`, `Esc`). | P1 | Automated + Browser Test |
 | **SR-UX-003** | Dashboard shall display role-aware landing workspaces, 5 threshold KPI cards, inline SVG analytics charts, skeleton loaders, and empty states. | P1 | Automated Test |
 | **SR-UX-004** | Forms shall enforce inline field error messages and submit-lock buttons; tables shall offer sticky headers, sorting, pagination, and 390px mobile card layouts while preserving print views. | P1 | Automated + Browser Test |
+| **SR-SEC-007** | Dashboard endpoints and views shall enforce `config.DASHBOARD_WIDGETS` server-side per role, adapt titles/layouts, isolate role metrics, and reject unauthorized widget access with HTTP 403 + audit entry. | P0 | Automated + Browser Test |
 
 ---
 
@@ -163,6 +164,7 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-UX-002** | Receptionist, Doctor, Admin | Global Search (`/`) & Shortcuts (`g d`, `?`) | `patients (full_name, uhid, phone)` | `#globalSearchModal`, `#shortcutsModal`, Topbar | `tests/test_ui_polish_task2.py::test_02` | **PASS** |
 | **SR-UX-003** | Hospital Manager, Admin | Role-Aware KPI Cards & SVG Charts | `opd_queue`, `lab_tests`, `appointments`, `rooms` | `#kpiThresholdSvgChart`, `#apptBreakdownSvgChart` | `tests/test_ui_polish_task2.py::test_01` | **PASS** |
 | **SR-UX-004** | Front Desk, Mobile Staff | Inline Form Validation & Mobile Tables | All UI forms & data tables | `ui_polish.js`, `components.css` (`@media 768px`) | `tests/test_ui_polish_task2.py::test_03` | **PASS** |
+| **SR-SEC-007** | All Stakeholder Roles | Role-Specific Server-Enforced Dashboard | `appointments`, `opd_queue`, `lab_tests`, `bills`, `audit_log` | `src/config.py`, `src/api/dashboard.py`, `dashboard.html` | `tests/test_role_dashboard.py` | **PASS** |
 | **SR-DRP-001** | IT Admin, Hospital Supt | Disaster Recovery & Backup | `scripts/restore_backup.py`, SQLite snapshot | CLI Restore Utility, `DOWNTIME_PLAN.md` | `tests/test_backup_restore_task7.py::test_01` | **PASS** |
 
 ---

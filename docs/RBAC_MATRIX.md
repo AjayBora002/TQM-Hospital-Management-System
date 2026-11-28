@@ -81,6 +81,27 @@ In addition to modular permissions, the following data-isolation rules are enfor
 
 ---
 
+## 3.5 Role-Specific Dashboard Widgets & Server-Side Filtering (`DASHBOARD_WIDGETS`)
+
+`/api/dashboard/stats`, `/api/dashboard/widgets/<widget_name>`, and `/api/dashboard/kpis` enforce role scoping strictly on the backend using `src/config.py::DASHBOARD_WIDGETS` and `src/models/kpi.py`:
+
+| Role | Dashboard Title | Allowed Server Widgets | Explicitly Blocked (HTTP 403 + Audit) |
+|---|---|---|---|
+| **Receptionist** | Front Desk Overview | `today_appointments`, `checkins_waiting`, `registrations_today`, `no_show_rate` | Revenue, collections, clinical labs, quality/DPMO |
+| **OPD Desk Attendant** | OPD Desk Overview | `department_queue`, `opd_waiting_time` (dept scoped), `next_token` | Other departments, revenue, quality |
+| **Doctor** | Clinical Overview | `my_appointments_today`, `my_queue`, `my_avg_cycle_time`, `my_pending_lab_results` | Hospital revenue, billing, quality CAPA |
+| **Nurse / Ward Manager** | Nursing Station / Ward Overview | `ward_bed_occupancy`, `pending_nursing_tasks`, `medication_due` | Billing/revenue, quality DPMO |
+| **Lab Technician** | Lab Overview | `pending_samples`, `lab_tat`, `lab_tat_breaches`, `critical_lab_values` | Revenue, billing, appointments |
+| **Cashier** | Billing & Collections Overview | `unpaid_bills`, `today_collections`, `pending_insurance_claims` | Clinical queues, lab values, quality |
+| **Quality Manager** | Quality & TQM Overview | `opd_waiting_time`, `lab_tat`, `no_show_rate`, `dpmo_sigma`, `open_capa`, `defect_pareto` | Patient revenue ledgers |
+| **Hospital Manager / Admin** | Hospital Operations / Command Overview | All hospital-wide KPIs, bed occupancy, revenue, queues, breakdowns, audit | N/A |
+| **Patient** | My Health Portal Overview | `my_upcoming_appointments`, `my_recent_reports`, `my_unpaid_bills` (own records only) | All other patients & hospital metrics |
+| **Other Roles (Default)** | `<Role> Workspace Overview` | `welcome_modules` (links strictly to role's permitted modules) | All KPI/revenue/quality widgets |
+
+Direct queries to unauthorized widgets (e.g. `GET /api/dashboard/widgets/revenue` or `/api/dashboard/stats?widget=dpmo_sigma` by a Receptionist) immediately return **HTTP 403 Forbidden** and record a `FORBIDDEN_ACCESS` entry in `audit_log`.
+
+---
+
 ## 4. Verification & Testing Evidence
 
 The RBAC implementation is validated by automated test suites in `tests/test_rbac_matrix.py`:
