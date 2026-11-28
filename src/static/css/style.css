@@ -3,6 +3,10 @@
    Cleanly consumes tokens.css, layout.css, and components.css (no dead CSS)
    ============================================================================= */
 
+:root {
+  --primary: var(--color-primary, #0E4A47);
+}
+
 * {
   box-sizing: border-box;
 }
