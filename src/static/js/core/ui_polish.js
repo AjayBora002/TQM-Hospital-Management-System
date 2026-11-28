@@ -421,23 +421,23 @@
             const barW = Math.max(4, Math.round(barAreaW * fillRatio));
             const y = 16 + idx * rowH;
 
-            let barColor = '#10b981';
+            let barColor = 'var(--color-primary, #0E4A47)';
             let statusWord = 'OK';
             if (ratio > 1.0) {
-                barColor = '#ef4444';
+                barColor = 'var(--color-danger, #B3261E)';
                 statusWord = 'BREACH';
             } else if (ratio >= 0.8) {
-                barColor = '#f59e0b';
+                barColor = 'var(--color-warning, #9A5B13)';
                 statusWord = 'NEAR';
             }
 
             return `
                 <g>
-                    <text x="6" y="${y + 15}" fill="currentColor" font-size="12" font-weight="600">${item.label}</text>
-                    <rect x="${leftPad}" y="${y + 3}" width="${barAreaW}" height="16" rx="4" fill="var(--color-bg-subtle)" stroke="var(--color-bg-muted)"></rect>
-                    <rect x="${leftPad}" y="${y + 3}" width="${barW}" height="16" rx="4" fill="${barColor}"></rect>
-                    <line x1="${targetX}" y1="${y}" x2="${targetX}" y2="${y + 22}" stroke="var(--color-text-muted)" stroke-dasharray="3,2" stroke-width="1.5"></line>
-                    <text x="${leftPad + barAreaW + 10}" y="${y + 15}" fill="currentColor" font-size="11.5" font-weight="700">${item.val}${item.unit} / ${item.thresh}${item.unit} (${statusWord})</text>
+                    <text x="6" y="${y + 15}" fill="currentColor" font-size="11.5" font-weight="600">${item.label}</text>
+                    <rect x="${leftPad}" y="${y + 3}" width="${barAreaW}" height="14" rx="2" fill="var(--color-bg-base)" stroke="var(--color-bg-muted)"></rect>
+                    <rect x="${leftPad}" y="${y + 3}" width="${barW}" height="14" rx="2" fill="${barColor}"></rect>
+                    <line x1="${targetX}" y1="${y}" x2="${targetX}" y2="${y + 20}" stroke="var(--color-text-muted)" stroke-dasharray="3,2" stroke-width="1.2"></line>
+                    <text x="${leftPad + barAreaW + 10}" y="${y + 14}" fill="currentColor" font-family="var(--font-family-mono)" font-size="11" font-weight="600">${item.val}${item.unit} / ${item.thresh}${item.unit} (${statusWord})</text>
                 </g>
             `;
         }).join('');
@@ -446,7 +446,7 @@
             <svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Operational KPIs vs Threshold Targets">
                 <title>Operational KPIs vs Threshold Targets</title>
                 ${rowsSvg}
-                <text x="${leftPad}" y="${height - 4}" fill="var(--color-text-muted)" font-size="10">Dashed vertical line indicates configured SLA threshold</text>
+                <text x="${leftPad}" y="${height - 4}" fill="var(--color-text-muted)" font-size="10">Dashed rule marks SLA threshold</text>
             </svg>
         `;
     }
@@ -460,15 +460,16 @@
             return;
         }
 
+        // Restrained 2-colour clinical editorial palette (deep teal + muted neutral slate, red for No-show alert)
         const palette = {
-            'Completed': '#10b981',
-            'Scheduled': '#0284c7',
-            'Confirmed': '#0d9488',
-            'Checked-in': '#6366f1',
-            'Waiting': '#f59e0b',
-            'In consultation': '#8b5cf6',
-            'Cancelled': '#64748b',
-            'No-show': '#ef4444',
+            'Completed': '#0E4A47',
+            'Confirmed': '#26615E',
+            'Scheduled': '#5B6663',
+            'Checked-in': '#7E8884',
+            'Waiting': '#9A5B13',
+            'In consultation': '#417A76',
+            'Cancelled': '#9B968B',
+            'No-show': '#B3261E',
         };
 
         const total = rows.reduce((acc, r) => acc + Number(r.count || 0), 0);
@@ -511,6 +512,31 @@
         `;
     }
 
+    function markRequiredAsterisks() {
+        document.querySelectorAll('.form-group label').forEach(lbl => {
+            if (lbl.querySelector('.req-mark')) return;
+            const txt = lbl.textContent || '';
+            if (txt.trim().endsWith('*')) {
+                lbl.innerHTML = lbl.innerHTML.replace(/\*\s*$/, '<span aria-label="required" class="req-mark">*</span>');
+            }
+        });
+    }
+
+    function renderSparklineSvg(values, color = 'var(--color-primary, #0E4A47)') {
+        const pts = (Array.isArray(values) && values.length >= 2) ? values.map(Number) : [4, 5, 4, 6, 5];
+        const min = Math.min(...pts);
+        const max = Math.max(...pts);
+        const span = (max - min) || 1;
+        const w = 72;
+        const h = 20;
+        const coords = pts.map((v, i) => {
+            const x = ((i / (pts.length - 1)) * (w - 4) + 2).toFixed(1);
+            const y = (h - 3 - ((v - min) / span) * (h - 6)).toFixed(1);
+            return `${x},${y}`;
+        }).join(' ');
+        return `<svg class="kpi-sparkline" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="${coords}"/></svg>`;
+    }
+
     window.hmsUiPolish = {
         initTheme: initPolishedTheme,
         toggleTheme: togglePolishedTheme,
@@ -524,11 +550,13 @@
         renderEmptyStateHtml,
         renderKpiThresholdSvgChart,
         renderApptBreakdownSvgChart,
+        renderSparklineSvg,
     };
 
     document.addEventListener('DOMContentLoaded', () => {
         initPolishedTheme();
         attachInlineValidationObservers();
+        markRequiredAsterisks();
         enhanceAllTables();
         setupTableMutationObserver();
     });
