@@ -19,119 +19,151 @@
             color: var(--color-text-main);
         }
         .demo-top-banner {
-            background: linear-gradient(90deg, #0f766e 0%, #0284c7 100%);
-            color: #ffffff;
-            padding: 8px 20px;
-            font-size: 0.82rem;
-            font-weight: 600;
+            background: var(--color-primary);
+            color: var(--color-primary-contrast);
+            border-bottom: 1px solid var(--color-bg-muted);
+            padding: 6px var(--space-5);
+            font-size: var(--font-size-12);
+            font-weight: 500;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
+            gap: var(--space-3);
             text-align: center;
-            letter-spacing: 0.02em;
         }
         .demo-top-pill {
-            background: rgba(255, 255, 255, 0.2);
-            border: 1px solid rgba(255, 255, 255, 0.45);
-            border-radius: var(--radius-full);
-            padding: 2px 10px;
-            font-size: 0.72rem;
-            font-weight: 800;
+            font-family: var(--font-family-mono);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
-            letter-spacing: 0.06em;
+            padding: 1px 6px;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: var(--radius-xs);
         }
         .login-shell {
             flex: 1;
             display: flex;
             align-items: flex-start;
             justify-content: center;
-            padding: 2rem 1rem;
+            padding: var(--space-8) var(--space-4);
         }
         .login-container {
             width: 100%;
-            max-width: {{ '1320px' if demo_enabled else '460px' }};
+            max-width: 1160px;
             display: grid;
-            grid-template-columns: {{ '380px 1fr' if demo_enabled else '1fr' }};
+            grid-template-columns: 360px minmax(0, 1fr);
             background: var(--color-bg-surface);
-            border-radius: var(--radius-xl);
-            box-shadow: var(--shadow-xl);
+            border-radius: var(--radius-lg);
             border: 1px solid var(--color-bg-muted);
             overflow: hidden;
         }
-        @media (max-width: 960px) {
+        @media (max-width: 900px) {
             .login-container {
                 grid-template-columns: 1fr;
-                max-width: 680px;
-            }
-            .login-demo-panel {
-                border-left: none !important;
-                border-top: 1px solid var(--color-bg-muted);
+                max-width: 640px;
             }
         }
-        .login-card {
-            padding: 2.25rem 2rem;
+        /* Left Clinical Brand Pane in Deep Teal */
+        .login-brand-pane {
+            background: var(--color-primary);
+            color: var(--color-primary-contrast);
+            padding: var(--space-8) var(--space-6);
             display: flex;
             flex-direction: column;
-            justify-content: center;
-            background: var(--color-bg-surface);
+            justify-content: space-between;
+            gap: var(--space-6);
+            border-right: 1px solid var(--color-bg-muted);
         }
-        .login-brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 1.5rem;
-        }
-        .login-logo {
-            width: 44px;
-            height: 44px;
-            background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-primary) 100%);
-            border-radius: var(--radius-lg);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #ffffff;
-            flex-shrink: 0;
-            box-shadow: var(--shadow-sm);
-        }
-        .login-logo svg {
-            width: 24px;
-            height: 24px;
-            stroke: currentColor;
-            fill: none;
-            stroke-width: 2.2;
-        }
-        .login-brand-text h1 {
-            font-size: 1.15rem;
-            font-weight: 700;
-            margin: 0;
+        [data-theme="dark"] .login-brand-pane {
+            background: var(--color-bg-subtle);
             color: var(--color-text-main);
         }
-        .login-brand-text span {
-            font-size: 0.78rem;
-            color: var(--color-text-muted);
+        .brand-mark-row {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+            margin-bottom: var(--space-5);
+        }
+        .brand-cross-box {
+            width: 34px;
+            height: 34px;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        [data-theme="dark"] .brand-cross-box {
+            border-color: var(--color-bg-muted);
+            color: var(--color-primary);
+        }
+        .brand-code {
+            font-family: var(--font-family-mono);
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            opacity: 0.85;
+        }
+        .brand-hospital-title {
+            font-family: var(--font-heading);
+            font-size: var(--font-size-28);
             font-weight: 500;
+            line-height: 1.15;
+            margin: 0 0 var(--space-3) 0;
+            letter-spacing: -0.015em;
+        }
+        .brand-purpose {
+            font-size: var(--font-size-14);
+            line-height: 1.5;
+            opacity: 0.9;
+            margin: 0;
+        }
+        .qbd-strip {
+            border-top: 1px solid rgba(255, 255, 255, 0.25);
+            padding-top: var(--space-4);
+            font-size: var(--font-size-12);
+            line-height: 1.55;
+            opacity: 0.92;
+        }
+        [data-theme="dark"] .qbd-strip {
+            border-top-color: var(--color-bg-muted);
+        }
+        .qbd-strip strong {
+            display: block;
+            font-family: var(--font-family-mono);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 4px;
+        }
+
+        /* Right Pane: Sign-In Form + Compact Demo Directory */
+        .login-right-pane {
+            padding: var(--space-6) var(--space-8);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-6);
+            background: var(--color-bg-surface);
+        }
+        @media (max-width: 540px) {
+            .login-right-pane,
+            .login-brand-pane {
+                padding: var(--space-5);
+            }
         }
         .login-title {
-            font-size: 1.4rem;
-            font-weight: 700;
-            margin: 0 0 0.35rem 0;
+            font-family: var(--font-heading);
+            font-size: var(--font-size-28);
+            font-weight: 500;
+            margin: 0 0 4px 0;
             color: var(--color-text-main);
         }
         .login-subtitle {
-            font-size: 0.85rem;
+            font-size: var(--font-size-13);
             color: var(--color-text-muted);
-            margin: 0 0 1.35rem 0;
-        }
-        .form-group {
-            margin-bottom: 1.1rem;
-        }
-        .form-label {
-            display: block;
-            font-size: 0.82rem;
-            font-weight: 600;
-            margin-bottom: 0.35rem;
-            color: var(--color-text-main);
+            margin: 0 0 var(--space-4) 0;
         }
         .input-group {
             position: relative;
@@ -140,19 +172,21 @@
         }
         .input-icon {
             position: absolute;
-            left: 12px;
-            color: var(--color-text-subtle);
+            left: 10px;
+            color: var(--color-text-muted);
             pointer-events: none;
             display: flex;
         }
         .input-icon svg {
-            width: 17px;
-            height: 17px;
+            width: 15px;
+            height: 15px;
+            stroke-width: 1.5;
         }
         .form-input {
             width: 100%;
-            padding: 0.65rem 2.3rem 0.65rem 2.4rem;
-            font-size: 0.9rem;
+            padding: 8px 34px 8px 32px;
+            font-family: var(--font-family);
+            font-size: var(--font-size-14);
             border: 1px solid var(--color-bg-muted);
             border-radius: var(--radius-md);
             background: var(--color-bg-surface);
@@ -162,7 +196,7 @@
         .form-input:focus {
             outline: none;
             border-color: var(--color-primary);
-            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+            box-shadow: 0 0 0 2px var(--color-primary-light);
         }
         .password-toggle {
             position: absolute;
@@ -178,85 +212,82 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 1.25rem;
-            font-size: 0.82rem;
+            margin-bottom: var(--space-3);
+            font-size: var(--font-size-13);
         }
         .btn-submit {
             width: 100%;
-            padding: 0.72rem 1rem;
-            background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-primary) 100%);
-            color: #ffffff;
-            border: none;
+            padding: 9px 14px;
+            background: var(--color-primary);
+            color: var(--color-primary-contrast);
+            border: 1px solid var(--color-primary);
             border-radius: var(--radius-md);
+            font-family: var(--font-family);
             font-weight: 600;
-            font-size: 0.92rem;
+            font-size: var(--font-size-14);
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
+            gap: var(--space-2);
+            transition: background var(--transition-speed);
+        }
+        .btn-submit:hover:not(:disabled) {
+            background: var(--color-primary-hover);
         }
         .btn-submit:disabled {
             opacity: 0.65;
             cursor: not-allowed;
         }
         .alert-box {
-            padding: 0.75rem 1rem;
+            padding: var(--space-2) var(--space-3);
             border-radius: var(--radius-md);
-            font-size: 0.84rem;
-            margin-bottom: 1rem;
+            font-size: var(--font-size-13);
+            margin-bottom: var(--space-3);
             display: none;
         }
         .alert-error {
             background-color: var(--color-danger-bg);
             border: 1px solid var(--color-danger-border);
+            border-left: 3px solid var(--color-danger);
             color: var(--color-danger-text);
         }
         .login-meta-footer {
-            margin-top: 1.5rem;
-            padding-top: 1rem;
+            margin-top: var(--space-3);
+            padding-top: var(--space-3);
             border-top: 1px solid var(--color-bg-muted);
             display: flex;
             justify-content: space-between;
-            font-size: 0.75rem;
+            font-size: var(--font-size-12);
             color: var(--color-text-muted);
-            gap: 8px;
+            gap: var(--space-2);
             flex-wrap: wrap;
         }
 
-        /* Demo Access Section */
+        /* Compact Grouped Directory for Demo Access */
         .login-demo-panel {
-            background: var(--color-bg-subtle);
-            border-left: 1px solid var(--color-bg-muted);
-            padding: 1.75rem;
+            border-top: 1px solid var(--color-bg-muted);
+            padding-top: var(--space-5);
             display: flex;
             flex-direction: column;
-            gap: 1rem;
-            max-height: 86vh;
-            overflow-y: auto;
-        }
-        .demo-panel-header {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
+            gap: var(--space-3);
         }
         .demo-title {
-            font-size: 1.15rem;
-            font-weight: 700;
+            font-family: var(--font-heading);
+            font-size: var(--font-size-20);
+            font-weight: 500;
             margin: 0;
             color: var(--color-text-main);
         }
         .demo-subtext {
-            font-size: 0.82rem;
+            font-size: var(--font-size-12);
             color: var(--color-text-muted);
-            margin: 4px 0 0 0;
+            margin: 2px 0 0 0;
         }
         .demo-controls {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: var(--space-2);
         }
         .demo-search-wrap {
             position: relative;
@@ -265,152 +296,182 @@
         }
         .demo-search-wrap svg {
             position: absolute;
-            left: 12px;
+            left: 10px;
             color: var(--color-text-muted);
             pointer-events: none;
         }
         .demo-search-input {
             width: 100%;
-            padding: 0.6rem 0.9rem 0.6rem 2.3rem;
+            padding: 7px 10px 7px 32px;
             border: 1px solid var(--color-bg-muted);
             border-radius: var(--radius-md);
-            background: var(--color-bg-surface);
+            background: var(--color-bg-base);
             color: var(--color-text-main);
-            font-size: 0.88rem;
+            font-family: var(--font-family);
+            font-size: var(--font-size-13);
             box-sizing: border-box;
         }
         .demo-search-input:focus {
             outline: none;
             border-color: var(--color-primary);
-            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
+            box-shadow: 0 0 0 2px var(--color-primary-light);
         }
         .demo-group-pills {
             display: flex;
             flex-wrap: wrap;
-            gap: 6px;
+            gap: 4px;
+            border-bottom: 1px solid var(--color-bg-muted);
+            padding-bottom: var(--space-2);
         }
         .demo-group-pill {
-            background: var(--color-bg-surface);
+            background: transparent;
             border: 1px solid var(--color-bg-muted);
             color: var(--color-text-muted);
-            border-radius: var(--radius-full);
-            padding: 4px 11px;
-            font-size: 0.75rem;
-            font-weight: 600;
+            border-radius: var(--radius-md);
+            padding: 3px 9px;
+            font-size: var(--font-size-12);
+            font-weight: 500;
             cursor: pointer;
-            transition: all 0.15s ease;
         }
-        .demo-group-pill:hover,
+        .demo-group-pill:hover {
+            color: var(--color-text-main);
+            border-color: var(--color-text-muted);
+        }
         .demo-group-pill.active {
             background: var(--color-primary);
             border-color: var(--color-primary);
-            color: #ffffff;
+            color: var(--color-primary-contrast);
         }
-        .demo-category {
-            margin-top: 0.5rem;
+        .demo-directory-scroll {
+            max-height: 360px;
+            overflow-y: auto;
+            border: 1px solid var(--color-bg-muted);
+            border-radius: var(--radius-md);
+            background: var(--color-bg-surface);
         }
         .demo-cat-title {
-            font-size: 0.74rem;
+            font-size: 11px;
             text-transform: uppercase;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.08em;
             color: var(--color-text-muted);
-            font-weight: 700;
-            margin: 0 0 0.6rem 0;
+            font-weight: 600;
+            margin: 0;
+            padding: 6px 12px;
+            background: var(--color-bg-base);
+            border-bottom: 1px solid var(--color-bg-muted);
+            border-top: 1px solid var(--color-bg-muted);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border-bottom: 1px solid var(--color-bg-muted);
-            padding-bottom: 4px;
+        }
+        .demo-category:first-child .demo-cat-title {
+            border-top: none;
         }
         .demo-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-            gap: 10px;
-        }
-        .demo-role-card {
-            background: var(--color-bg-surface);
-            border: 1px solid var(--color-bg-muted);
-            border-radius: var(--radius-lg);
-            padding: 12px;
-            text-align: left;
-            cursor: pointer;
-            transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+        }
+        /* One compact row per role: icon | role | person | landing route */
+        .demo-role-card {
+            width: 100%;
+            background: var(--color-bg-surface);
+            border: none;
+            border-bottom: 1px solid var(--color-bg-muted);
+            padding: 8px 12px;
+            text-align: left;
+            cursor: pointer;
+            display: grid;
+            grid-template-columns: 24px minmax(140px, 1.1fr) minmax(150px, 1.4fr) auto;
+            align-items: center;
+            gap: var(--space-3);
             color: var(--color-text-main);
+            font-family: var(--font-family);
+            transition: background var(--transition-speed);
+        }
+        .demo-grid .demo-role-card:last-child {
+            border-bottom: none;
         }
         .demo-role-card:hover:not(:disabled) {
-            border-color: var(--color-primary);
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-md);
+            background: var(--color-primary-subtle);
         }
         .demo-role-card:disabled {
             opacity: 0.6;
             cursor: wait;
         }
-        .demo-card-top {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
         .demo-card-icon {
-            width: 34px;
-            height: 34px;
-            border-radius: var(--radius-md);
-            background: var(--color-primary-light);
-            color: var(--color-primary-dark);
+            width: 24px;
+            height: 24px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--color-bg-muted);
+            background: var(--color-bg-base);
+            color: var(--color-primary);
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-            font-size: 16px;
         }
         .demo-role-name {
-            font-size: 0.85rem;
-            font-weight: 700;
+            font-size: var(--font-size-13);
+            font-weight: 600;
             color: var(--color-text-main);
-            line-height: 1.2;
         }
         .demo-user-display {
-            font-size: 0.76rem;
-            font-weight: 600;
-            color: var(--color-primary-hover);
-        }
-        .demo-role-desc {
-            font-size: 0.75rem;
+            font-size: var(--font-size-12);
             color: var(--color-text-muted);
-            line-height: 1.35;
-            margin: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .demo-card-meta {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            font-size: 0.7rem;
+            gap: var(--space-2);
+            font-family: var(--font-family-mono);
+            font-size: 11px;
             color: var(--color-text-muted);
-            margin-top: auto;
-            padding-top: 4px;
         }
         .demo-landing-tag {
-            font-family: var(--font-family-mono);
-            background: var(--color-bg-subtle);
+            background: var(--color-bg-base);
             border: 1px solid var(--color-bg-muted);
-            border-radius: var(--radius-sm);
-            padding: 1px 5px;
+            border-radius: var(--radius-xs);
+            padding: 1px 6px;
+            color: var(--color-primary);
+        }
+        .external-patient-section {
+            border: 1px solid var(--color-bg-muted);
+            border-left: 3px solid var(--color-primary);
+            border-radius: var(--radius-md);
+            background: var(--color-bg-base);
+        }
+        .external-patient-header {
+            padding: 6px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--color-text-muted);
+            border-bottom: 1px solid var(--color-bg-muted);
+        }
+        @media (max-width: 640px) {
+            .demo-role-card {
+                grid-template-columns: 24px 1fr auto;
+            }
+            .demo-user-display {
+                grid-column: 2 / 4;
+            }
         }
         .demo-empty-state {
             display: none;
             text-align: center;
-            padding: 2rem;
+            padding: var(--space-5);
             color: var(--color-text-muted);
-            font-size: 0.88rem;
+            font-size: var(--font-size-13);
         }
         .reset-modal {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(15, 23, 42, 0.55);
+            background: rgba(22, 32, 31, 0.48);
             align-items: center;
             justify-content: center;
             z-index: 1000;
@@ -420,11 +481,12 @@
         }
         .reset-modal-content {
             background: var(--color-bg-surface);
+            border: 1px solid var(--color-bg-muted);
             border-radius: var(--radius-lg);
-            padding: 1.5rem;
+            padding: var(--space-5);
             width: 92%;
             max-width: 420px;
-            box-shadow: var(--shadow-xl);
+            box-shadow: var(--shadow-lg);
         }
     </style>
 </head>
@@ -432,139 +494,173 @@
     {% if demo_enabled %}
     <div class="demo-top-banner" id="demoModeBanner" role="status" aria-label="Demo mode active banner">
         <span class="demo-top-pill">DEMO MODE</span>
-        <span>Academic Evaluation Build — Click any role card below for instant 1-click workspace access with full server-side RBAC.</span>
+        <span>Academic Evaluation Build — Select any role row below for immediate RBAC-enforced access.</span>
     </div>
     {% endif %}
 
     <div class="login-shell">
         <div class="login-container">
-            <!-- Standard Credentials Sign In Card -->
-            <div class="login-card">
-                <div class="login-brand">
-                    <div class="login-logo" aria-hidden="true">
-                        <svg viewBox="0 0 24 24">
-                            <path d="M12 2v20M2 12h20"></path>
-                        </svg>
+            <!-- Left Pane: Clinical Editorial Brand Statement -->
+            <aside class="login-brand-pane" aria-label="Hospital system overview">
+                <div>
+                    <div class="brand-mark-row">
+                        <div class="brand-cross-box" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 4v16M4 12h16"></path>
+                            </svg>
+                        </div>
+                        <span class="brand-code">Apex HMS · TQM Q07</span>
                     </div>
-                    <div class="login-brand-text">
-                        <h1>Hospital Management System</h1>
-                        <span>Enterprise Clinical &amp; TQM Q07 Platform</span>
-                    </div>
+                    <h1 class="brand-hospital-title">Apex Hospital Information System</h1>
+                    <p class="brand-purpose">Clinical charting, conflict-free scheduling, diagnostics gating, and auditable hospital operations.</p>
                 </div>
 
-                <h2 class="login-title">Sign In</h2>
-                <p class="login-subtitle">Enter your authorized staff credentials to open your workspace.</p>
-
-                <div id="loginAlert" class="alert-box alert-error" role="alert"></div>
-
-                <form id="loginForm" autocomplete="off">
-                    <div class="form-group">
-                        <label class="form-label" for="username">Username</label>
-                        <div class="input-group">
-                            <span class="input-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                                    <circle cx="12" cy="7" r="4"></circle>
-                                </svg>
-                            </span>
-                            <input type="text" id="username" name="username" class="form-input" placeholder="e.g. doctor, receptionist, admin" value="" required autofocus>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label" for="password">Password</label>
-                        <div class="input-group">
-                            <span class="input-icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                                </svg>
-                            </span>
-                            <input type="password" id="password" name="password" class="form-input" placeholder="Enter password" value="" required>
-                            <button type="button" class="password-toggle" id="togglePasswordBtn" aria-label="Toggle password visibility">
-                                <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                    <circle cx="12" cy="12" r="3"></circle>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="login-actions">
-                        <label style="display:flex; align-items:center; gap:6px; cursor:pointer; color:var(--color-text-muted);">
-                            <input type="checkbox" id="rememberMe"> Keep active session
-                        </label>
-                        <button type="button" id="forgotPwdBtn" style="background:none; border:none; color:var(--color-primary); font-weight:600; cursor:pointer; padding:0;">Forgot Password?</button>
-                    </div>
-
-                    <button type="submit" class="btn-submit" id="submitBtn">
-                        <span>Sign In to System</span>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                            <polyline points="12 5 19 12 12 19"></polyline>
-                        </svg>
-                    </button>
-                </form>
-
-                <div class="login-meta-footer">
-                    <span>15-min idle timeout · HttpOnly session</span>
-                    <span>CSRF &amp; Werkzeug PBKDF2 Protected</span>
+                <div class="qbd-strip">
+                    <strong>Quality-by-design</strong>
+                    Prevent · Validate · Confirm · Log · Analyse · Improve
                 </div>
-            </div>
+            </aside>
 
-            <!-- Demo Access Section — rendered ONLY when HMS_DEMO_MODE is enabled -->
-            {% if demo_enabled %}
-            <section class="login-demo-panel" id="demoAccessSection" aria-label="Demo Access role directory">
-                <div class="demo-panel-header">
+            <!-- Right Pane: Credentials Sign In + Compact Demo Directory -->
+            <main class="login-right-pane">
+                <section aria-label="Staff Sign In">
+                    <h2 class="login-title">Sign In</h2>
+                    <p class="login-subtitle">Enter your authorized clinical or administrative credentials to open your workspace.</p>
+
+                    <div id="loginAlert" class="alert-box alert-error" role="alert"></div>
+
+                    <form id="loginForm" autocomplete="off">
+                        <div class="form-group">
+                            <label class="form-label" for="username">Username</label>
+                            <div class="input-group">
+                                <span class="input-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                                </span>
+                                <input type="text" id="username" name="username" class="form-input" placeholder="e.g. doctor, receptionist, admin" value="" required autofocus>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="password">Password</label>
+                            <div class="input-group">
+                                <span class="input-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                </span>
+                                <input type="password" id="password" name="password" class="form-input" placeholder="Enter password" value="" required>
+                                <button type="button" class="password-toggle" id="togglePasswordBtn" aria-label="Toggle password visibility">
+                                    <svg id="eyeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="login-actions">
+                            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; color:var(--color-text-muted);">
+                                <input type="checkbox" id="rememberMe"> Keep active session
+                            </label>
+                            <button type="button" id="forgotPwdBtn" style="background:none; border:none; color:var(--color-primary); font-weight:600; cursor:pointer; padding:0;">Forgot Password?</button>
+                        </div>
+
+                        <button type="submit" class="btn-submit" id="submitBtn">
+                            <span>Sign In</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                                <polyline points="12 5 19 12 12 19"></polyline>
+                            </svg>
+                        </button>
+                    </form>
+
+                    <div class="login-meta-footer">
+                        <span>15-min idle timeout · HttpOnly session</span>
+                        <span>CSRF &amp; Werkzeug Salted Hash Protected</span>
+                    </div>
+                </section>
+
+                <!-- Demo Access Section — rendered ONLY when HMS_DEMO_MODE is enabled -->
+                {% if demo_enabled %}
+                <section class="login-demo-panel" id="demoAccessSection" aria-label="Demo Access role directory">
                     <div>
-                        <h3 class="demo-title">Demo Access ({{ demo_cards|length }} Seeded Accounts)</h3>
-                        <p class="demo-subtext">One-click workspace entry for every hospital role. Server-side RBAC remains strictly enforced.</p>
-                    </div>
-                </div>
-
-                <div class="demo-controls">
-                    <div class="demo-search-wrap">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <circle cx="11" cy="11" r="8"></circle>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                        <input type="search" id="demoSearchInput" class="demo-search-input" placeholder="Filter roles, names, departments (e.g. ENT, Lab, Nurse, Cashier)..." aria-label="Filter demo roles">
+                        <h3 class="demo-title">Demo Access Directory ({{ demo_cards|length }} Seeded Accounts)</h3>
+                        <p class="demo-subtext">Compact staff role directory. Server-side RBAC and audit logging remain strictly enforced.</p>
                     </div>
 
-                    <div class="demo-group-pills" role="tablist" aria-label="Filter demo roles by group">
-                        <button type="button" class="demo-group-pill active" data-group-filter="ALL">All Groups</button>
+                    <div class="demo-controls">
+                        <div class="demo-search-wrap">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <input type="search" id="demoSearchInput" class="demo-search-input" placeholder="Search role, person, department, or route..." aria-label="Filter demo roles">
+                        </div>
+
+                        <div class="demo-group-pills" role="tablist" aria-label="Filter demo roles by group">
+                            <button type="button" class="demo-group-pill active" data-group-filter="ALL">All Groups</button>
+                            {% for grp in demo_groups %}
+                            {% if demo_grouped_cards.get(grp) %}
+                            <button type="button" class="demo-group-pill" data-group-filter="{{ grp }}">{{ grp }}</button>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div id="demoAlert" class="alert-box alert-error" role="alert"></div>
+
+                    <!-- Staff Role Directory Rows -->
+                    <div class="demo-directory-scroll" id="demoGroupsContainer">
                         {% for grp in demo_groups %}
-                        {% if demo_grouped_cards.get(grp) %}
-                        <button type="button" class="demo-group-pill" data-group-filter="{{ grp }}">{{ grp }}</button>
+                        {% set staff_cards = [] %}
+                        {% for c in demo_grouped_cards.get(grp, []) %}
+                            {% if c.role != 'Patient' %}
+                                {% set _ = staff_cards.append(c) %}
+                            {% endif %}
+                        {% endfor %}
+                        {% if staff_cards %}
+                        <div class="demo-category" data-demo-group="{{ grp }}">
+                            <h4 class="demo-cat-title">
+                                <span>{{ grp }}</span>
+                                <span class="mono-num">{{ staff_cards|length }}</span>
+                            </h4>
+                            <div class="demo-grid">
+                                {% for card in staff_cards %}
+                                <button type="button"
+                                        class="demo-role-card"
+                                        data-username="{{ card.username }}"
+                                        data-role="{{ card.role|lower }}"
+                                        data-name="{{ card.full_name|lower }}"
+                                        data-desc="{{ card.description|lower }}"
+                                        data-group="{{ card.group }}"
+                                        onclick="demoLogin('{{ card.username }}', this)"
+                                        aria-label="Sign in as {{ card.role }} ({{ card.full_name }})">
+                                    <span class="demo-card-icon" aria-hidden="true">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                    </span>
+                                    <span class="demo-role-name">{{ card.role }}</span>
+                                    <span class="demo-user-display">{{ card.full_name }}</span>
+                                    <span class="demo-card-meta">
+                                        <span class="demo-landing-tag">#{{ card.landing_tab }}</span>
+                                    </span>
+                                </button>
+                                {% endfor %}
+                            </div>
+                        </div>
                         {% endif %}
                         {% endfor %}
                     </div>
-                </div>
 
-                <div id="demoAlert" class="alert-box alert-error" role="alert"></div>
-
-                <div id="demoGroupsContainer">
-                    {% set icon_map = {
-                        'clipboard-user': '📋', 'ticket': '🎫', 'user': '👤',
-                        'stethoscope': '🩺', 'video': '📹', 'activity': '🏥',
-                        'heart-pulse': '🦴', 'utensils': '🥗', 'folder': '📁',
-                        'flask': '🧪', 'scan': '🩻', 'droplet': '🩸',
-                        'syringe': '👩‍⚕️', 'bed': '🛏️', 'shield-alert': '🦠',
-                        'credit-card': '💳', 'file-check': '📄', 'sparkles': '🧹',
-                        'wrench': '🔧', 'boxes': '📦', 'truck': '🚑',
-                        'shield-check': '♨️', 'archive': '🕯️', 'award': '📊',
-                        'shield': '🛡️', 'building': '🏛️', 'users': '👥', 'lock': '🔐'
-                    } %}
-                    {% for grp in demo_groups %}
-                    {% set cards = demo_grouped_cards.get(grp, []) %}
-                    {% if cards %}
-                    <div class="demo-category" data-demo-group="{{ grp }}">
-                        <h4 class="demo-cat-title">
-                            <span>{{ grp }}</span>
-                            <span>{{ cards|length }}</span>
-                        </h4>
+                    <!-- External User Section: Patient Portal -->
+                    {% set patient_cards = [] %}
+                    {% for c in demo_cards %}
+                        {% if c.role == 'Patient' %}
+                            {% set _ = patient_cards.append(c) %}
+                        {% endif %}
+                    {% endfor %}
+                    {% if patient_cards %}
+                    <div class="external-patient-section demo-category" data-demo-group="Front Office">
+                        <div class="external-patient-header">External User Access — Patient Self-Service Portal</div>
                         <div class="demo-grid">
-                            {% for card in cards %}
+                            {% for card in patient_cards %}
                             <button type="button"
                                     class="demo-role-card"
                                     data-username="{{ card.username }}"
@@ -574,45 +670,40 @@
                                     data-group="{{ card.group }}"
                                     onclick="demoLogin('{{ card.username }}', this)"
                                     aria-label="Sign in as {{ card.role }} ({{ card.full_name }})">
-                                <div class="demo-card-top">
-                                    <div class="demo-card-icon" aria-hidden="true">{{ icon_map.get(card.icon, '🏥') }}</div>
-                                    <div>
-                                        <div class="demo-role-name">{{ card.role }}</div>
-                                        <div class="demo-user-display">{{ card.full_name }}</div>
-                                    </div>
-                                </div>
-                                <p class="demo-role-desc">{{ card.description }}</p>
-                                <div class="demo-card-meta">
-                                    <span>@{{ card.username }}</span>
-                                    <span class="demo-landing-tag">→ #{{ card.landing_tab }}</span>
-                                </div>
+                                <span class="demo-card-icon" aria-hidden="true">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                </span>
+                                <span class="demo-role-name">{{ card.role }} (External)</span>
+                                <span class="demo-user-display">{{ card.full_name }}</span>
+                                <span class="demo-card-meta">
+                                    <span class="demo-landing-tag">#{{ card.landing_tab }}</span>
+                                </span>
                             </button>
                             {% endfor %}
                         </div>
                     </div>
                     {% endif %}
-                    {% endfor %}
-                </div>
 
-                <div class="demo-empty-state" id="demoEmptyState">
-                    No matching role cards found. Clear the filter or search another term.
-                </div>
-            </section>
-            {% endif %}
+                    <div class="demo-empty-state" id="demoEmptyState">
+                        No matching role entries found. Clear the filter or search another term.
+                    </div>
+                </section>
+                {% endif %}
+            </main>
         </div>
     </div>
 
     <!-- Password Reset Modal -->
     <div class="reset-modal" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
         <div class="reset-modal-content">
-            <h3 id="resetModalTitle" style="margin-top:0; color:var(--color-text-main);">Reset Account Password</h3>
-            <p style="font-size:0.875rem; color:var(--color-text-muted);">
+            <h3 id="resetModalTitle" style="margin-top:0; font-family:var(--font-heading); font-weight:500;">Reset Account Password</h3>
+            <p style="font-size:13px; color:var(--color-text-muted);">
                 Password resets must be authorized by the Hospital System Administrator using your staff account ID.
             </p>
-            <p style="font-size:0.825rem; color:var(--color-text-muted);">
+            <p style="font-size:12px; color:var(--color-text-muted);">
                 Administrators can issue resets via <code>POST /api/auth/admin-reset-password</code> or from the Users &amp; Roles console.
             </p>
-            <div style="text-align:right; margin-top:1.25rem;">
+            <div style="text-align:right; margin-top:16px;">
                 <button type="button" class="btn btn-secondary" onclick="closeResetModal()">Close</button>
             </div>
         </div>
@@ -686,7 +777,6 @@
             }
         }
 
-        // Demo search + group filter
         let activeDemoGroup = 'ALL';
         const demoSearchInput = document.getElementById('demoSearchInput');
         const groupPills = document.querySelectorAll('.demo-group-pill');
@@ -709,7 +799,7 @@
                     ].join(' ');
                     const queryMatch = (!q || haystack.includes(q));
                     const show = groupMatch && queryMatch;
-                    card.style.display = show ? 'flex' : 'none';
+                    card.style.display = show ? 'grid' : 'none';
                     if (show) {
                         catVisible++;
                         totalVisible++;
@@ -785,16 +875,12 @@
                 } else {
                     showAlert(data.error || 'Authentication failed. Please verify credentials.');
                     submitBtn.disabled = false;
-                    submitBtn.innerHTML = `<span>Sign In to System</span>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                            <polyline points="12 5 19 12 12 19"></polyline>
-                        </svg>`;
+                    submitBtn.innerHTML = '<span>Sign In</span>';
                 }
             } catch (err) {
                 showAlert('Network or server error occurred. Please try again.');
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = '<span>Sign In to System</span>';
+                submitBtn.innerHTML = '<span>Sign In</span>';
             }
         });
 

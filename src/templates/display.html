@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,9 +12,9 @@
             padding: 0;
         }
         body {
-            background-color: #090d16;
-            color: #f8fafc;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121615;
+            color: #E7E4DC;
+            font-family: var(--font-family);
             height: 100vh;
             width: 100vw;
             overflow: hidden;
@@ -23,11 +23,11 @@
             user-select: none;
         }
 
-        /* Digital Board Header */
+        /* High-Contrast Editorial Display Header */
         .board-header {
-            background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%);
-            border-bottom: 2px solid #334155;
-            padding: 1.25rem 2.5rem;
+            background: #1A201F;
+            border-bottom: 1px solid #2B3231;
+            padding: 18px 36px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -36,133 +36,145 @@
         .header-brand {
             display: flex;
             align-items: center;
-            gap: 1rem;
+            gap: 14px;
         }
         .hospital-logo-badge {
-            background: #2563eb;
-            color: #ffffff;
-            width: 44px;
-            height: 44px;
-            border-radius: 10px;
+            background: #0E4A47;
+            border: 1px solid #5FB3AB;
+            color: #E7E4DC;
+            width: 40px;
+            height: 40px;
+            border-radius: 3px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.5rem;
-            font-weight: 800;
         }
         .hospital-title {
-            font-size: 1.6rem;
-            font-weight: 800;
-            letter-spacing: -0.02em;
-            color: #ffffff;
+            font-family: var(--font-heading);
+            font-size: 24px;
+            font-weight: 500;
+            color: #E7E4DC;
         }
         .dept-subtitle {
-            font-size: 1.05rem;
-            color: #38bdf8;
-            font-weight: 600;
+            font-size: 14px;
+            color: #5FB3AB;
+            font-weight: 500;
+            margin-top: 2px;
         }
         .header-clock-area {
             text-align: right;
         }
         .live-clock {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 2rem;
-            font-weight: 700;
-            color: #f1f5f9;
+            font-family: var(--font-family-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 28px;
+            font-weight: 600;
+            color: #E7E4DC;
         }
         .live-date {
-            font-size: 0.95rem;
-            color: #94a3b8;
+            font-size: 13px;
+            color: #A9B1AE;
         }
 
-        /* Board Content Area */
+        /* Calm Two-Column Board Layout */
         .board-content {
             flex: 1;
             display: grid;
-            grid-template-columns: 1.4fr 1fr;
-            gap: 2rem;
-            padding: 2.5rem;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 24px;
+            padding: 28px 36px;
             min-height: 0;
         }
+        @media (max-width: 820px) {
+            .board-content {
+                grid-template-columns: 1fr;
+                padding: 16px;
+            }
+        }
 
-        /* Left Hero: NOW SERVING */
+        /* Left Panel: NOW SERVING */
         .now-serving-panel {
-            background: #0f172a;
-            border: 2px solid #1e293b;
-            border-radius: 20px;
-            padding: 3rem 2.5rem;
+            background: #1A201F;
+            border: 1px solid #2B3231;
+            border-top: 3px solid #5FB3AB;
+            border-radius: 4px;
+            padding: 36px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             text-align: center;
-            position: relative;
-            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7);
         }
         .now-serving-badge {
-            display: inline-block;
-            background: rgba(37, 99, 235, 0.15);
-            border: 1px solid #3b82f6;
-            color: #60a5fa;
-            font-size: 1.25rem;
-            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #1F3533;
+            border: 1px solid #5FB3AB;
+            color: #8FD4CD;
+            font-size: 13px;
+            font-weight: 600;
             text-transform: uppercase;
-            letter-spacing: 0.15em;
-            padding: 0.5rem 1.75rem;
-            border-radius: 50px;
-            margin-bottom: 2rem;
-            animation: pulse-border 2s infinite;
+            letter-spacing: 0.12em;
+            padding: 6px 14px;
+            border-radius: 3px;
+            margin-bottom: 24px;
         }
-        @keyframes pulse-border {
-            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.5); }
-            70% { box-shadow: 0 0 0 14px rgba(59, 130, 246, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        .now-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #5FB3AB;
         }
         .current-token-number {
+            font-family: var(--font-family-mono);
+            font-variant-numeric: tabular-nums;
             font-size: 7.5rem;
-            font-weight: 900;
+            font-weight: 600;
             line-height: 1;
-            color: #ffffff;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            letter-spacing: -0.04em;
-            text-shadow: 0 10px 30px rgba(37, 99, 235, 0.4);
-            margin-bottom: 2rem;
+            color: #FFFFFF;
+            letter-spacing: -0.02em;
+            margin-bottom: 28px;
         }
         .current-token-number.empty {
-            font-size: 3.5rem;
-            color: #64748b;
+            font-size: 3rem;
+            color: #A9B1AE;
         }
         .doctor-info-box {
-            background: #1e293b;
-            border-radius: 14px;
-            padding: 1.25rem 2rem;
+            background: #121615;
+            border: 1px solid #2B3231;
+            border-radius: 3px;
+            padding: 14px 20px;
             width: 100%;
-            max-width: 480px;
+            max-width: 460px;
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 12px;
         }
         .doctor-name {
-            font-size: 1.4rem;
-            font-weight: 700;
-            color: #f8fafc;
+            font-family: var(--font-heading);
+            font-size: 20px;
+            font-weight: 500;
+            color: #E7E4DC;
         }
         .doctor-room {
-            font-size: 1.1rem;
+            font-family: var(--font-family-mono);
+            font-size: 13px;
             font-weight: 600;
-            color: #38bdf8;
-            background: #0f172a;
-            padding: 0.4rem 1rem;
-            border-radius: 8px;
-            border: 1px solid #334155;
+            color: #8FD4CD;
+            background: #1A201F;
+            padding: 4px 10px;
+            border-radius: 3px;
+            border: 1px solid #2B3231;
         }
 
         /* Right Panel: UPCOMING TOKENS */
         .upcoming-panel {
-            background: #0f172a;
-            border: 2px solid #1e293b;
-            border-radius: 20px;
-            padding: 2rem;
+            background: #1A201F;
+            border: 1px solid #2B3231;
+            border-radius: 4px;
+            padding: 24px;
             display: flex;
             flex-direction: column;
         }
@@ -170,91 +182,86 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border-bottom: 2px solid #1e293b;
-            padding-bottom: 1rem;
-            margin-bottom: 1.5rem;
+            border-bottom: 1px solid #2B3231;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
         }
         .upcoming-title {
-            font-size: 1.25rem;
-            font-weight: 700;
+            font-size: 13px;
+            font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.08em;
-            color: #94a3b8;
+            color: #A9B1AE;
         }
         .upcoming-list {
             display: flex;
             flex-direction: column;
-            gap: 1rem;
+            gap: 10px;
             flex: 1;
-            justify-content: flex-start;
         }
         .upcoming-item {
-            background: #1e293b;
-            border: 1px solid #334155;
-            border-radius: 12px;
-            padding: 1rem 1.5rem;
+            background: #121615;
+            border: 1px solid #2B3231;
+            border-radius: 3px;
+            padding: 12px 16px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            transition: all 0.2s ease;
         }
         .upcoming-item:first-child {
-            border-color: #38bdf8;
-            background: rgba(56, 189, 248, 0.08);
+            border-left: 3px solid #5FB3AB;
         }
         .token-index {
-            font-size: 1.1rem;
-            color: #64748b;
-            font-weight: 600;
+            font-family: var(--font-family-mono);
+            font-size: 14px;
+            color: #A9B1AE;
             width: 32px;
         }
         .upcoming-token {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 2.2rem;
-            font-weight: 800;
-            color: #ffffff;
-            letter-spacing: -0.02em;
+            font-family: var(--font-family-mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 32px;
+            font-weight: 600;
+            color: #FFFFFF;
         }
         .priority-badge {
-            font-size: 0.85rem;
-            font-weight: 700;
+            font-size: 12px;
+            font-weight: 600;
             text-transform: uppercase;
-            padding: 0.35rem 0.85rem;
-            border-radius: 20px;
+            padding: 3px 8px;
+            border-radius: 3px;
             letter-spacing: 0.05em;
+            border: 1px solid #2B3231;
         }
         .priority-Normal {
-            background: #334155;
-            color: #cbd5e1;
+            background: #1A201F;
+            color: #A9B1AE;
         }
         .priority-Urgent {
-            background: #f59e0b;
-            color: #000000;
+            background: #2D2315;
+            border-color: #DFA252;
+            color: #F2C98A;
         }
         .priority-Emergency {
-            background: #ef4444;
-            color: #ffffff;
-            animation: pulse-danger 1.5s infinite;
-        }
-        @keyframes pulse-danger {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.6; }
+            background: #321C1B;
+            border-color: #E66D66;
+            color: #F5B4B0;
         }
 
         /* Board Footer */
         .board-footer {
-            background: #0f172a;
-            border-top: 1px solid #1e293b;
-            padding: 0.75rem 2.5rem;
+            background: #1A201F;
+            border-top: 1px solid #2B3231;
+            padding: 10px 36px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            color: #64748b;
-            font-size: 0.9rem;
+            color: #A9B1AE;
+            font-size: 12px;
         }
         .privacy-notice {
-            color: #059669;
-            font-weight: 600;
+            color: #5EB889;
+            font-weight: 500;
             display: flex;
             align-items: center;
             gap: 6px;
@@ -262,11 +269,11 @@
     </style>
 </head>
 <body>
-
-    <!-- Header -->
     <header class="board-header">
         <div class="header-brand">
-            <div class="hospital-logo-badge">+</div>
+            <div class="hospital-logo-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v16M4 12h16"/></svg>
+            </div>
             <div>
                 <div class="hospital-title">Apex Hospital OPD</div>
                 <div class="dept-subtitle" id="boardDeptName">Loading Department...</div>
@@ -278,11 +285,9 @@
         </div>
     </header>
 
-    <!-- Content Area -->
     <main class="board-content">
-        <!-- Now Serving -->
-        <section class="now-serving-panel">
-            <div class="now-serving-badge">● Now Serving</div>
+        <section class="now-serving-panel" aria-label="Currently serving token">
+            <div class="now-serving-badge"><span class="now-dot" aria-hidden="true"></span>Now Serving</div>
             <div class="current-token-number" id="nowServingToken">--</div>
             <div class="doctor-info-box" id="doctorInfoBox" style="display:none;">
                 <div class="doctor-name" id="doctorName">Dr. Assigned</div>
@@ -290,22 +295,21 @@
             </div>
         </section>
 
-        <!-- Next in Line -->
-        <section class="upcoming-panel">
+        <section class="upcoming-panel" aria-label="Upcoming waiting tokens">
             <div class="upcoming-header">
                 <span class="upcoming-title">Next In Line</span>
-                <span style="font-size:0.9rem; color:#64748b;" id="waitingCount">0 Waiting</span>
+                <span class="mono-num" style="font-size:13px; color:#A9B1AE;" id="waitingCount">0 Waiting</span>
             </div>
             <div class="upcoming-list" id="upcomingList">
-                <div style="color:#64748b; font-size:1.1rem; text-align:center; padding-top:3rem;">No upcoming tokens in queue</div>
+                <div style="color:#A9B1AE; font-size:14px; text-align:center; padding-top:40px;">No upcoming tokens in queue</div>
             </div>
         </section>
     </main>
 
-    <!-- Footer -->
     <footer class="board-footer">
         <div class="privacy-notice">
-            <span>🔒 Patient Privacy Protected: Token Numbers Only</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Patient Privacy Protected: Token Numbers Only</span>
         </div>
         <div>Apex Hospital Management System · Department Token Desk</div>
     </footer>
@@ -321,8 +325,6 @@
         setInterval(updateClock, 1000);
         updateClock();
 
-        let lastToken = null;
-
         async function fetchBoardData() {
             try {
                 const res = await fetch(`/api/display-data/${DEPT_CODE}`);
@@ -331,7 +333,6 @@
 
                 document.getElementById('boardDeptName').textContent = `${data.department_name} (${data.department_code}) · ${data.location}`;
 
-                // Now Serving
                 const tokenEl = document.getElementById('nowServingToken');
                 const docBox = document.getElementById('doctorInfoBox');
                 if (data.now_serving && data.now_serving.token_display) {
@@ -340,23 +341,18 @@
                     docBox.style.display = 'flex';
                     document.getElementById('doctorName').textContent = data.now_serving.doctor_name || 'Consulting Doctor';
                     document.getElementById('doctorRoom').textContent = data.now_serving.room_number || 'OPD Desk';
-
-                    if (lastToken !== data.now_serving.token_display) {
-                        lastToken = data.now_serving.token_display;
-                    }
                 } else {
                     tokenEl.textContent = 'None';
                     tokenEl.classList.add('empty');
                     docBox.style.display = 'none';
                 }
 
-                // Upcoming Next 5
                 const listEl = document.getElementById('upcomingList');
                 const upcoming = data.upcoming_tokens || [];
                 document.getElementById('waitingCount').textContent = `${upcoming.length} Next`;
 
                 if (upcoming.length === 0) {
-                    listEl.innerHTML = '<div style="color:#64748b; font-size:1.1rem; text-align:center; padding-top:3rem;">No upcoming tokens in queue</div>';
+                    listEl.innerHTML = '<div style="color:#A9B1AE; font-size:14px; text-align:center; padding-top:40px;">No upcoming tokens in queue</div>';
                 } else {
                     listEl.innerHTML = upcoming.map((tok, idx) => `
                         <div class="upcoming-item">
@@ -372,9 +368,7 @@
         }
 
         fetchBoardData();
-        // Auto-refresh every 4 seconds
         setInterval(fetchBoardData, 4000);
     </script>
 </body>
 </html>
-

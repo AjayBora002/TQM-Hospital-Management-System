@@ -26,7 +26,7 @@ def generate_bill_receipt_html(bill_id: int) -> str:
         bill_dict = dict(bill)
         invoice_no = f"INV-{bill_dict['bill_id']:05d}"
         created_at = bill_dict.get("created_at", datetime.now().isoformat())
-        payment_badge_color = "#28a745" if bill_dict["payment_status"] == "Paid" else ("#ffc107" if bill_dict["payment_status"] == "Partially Paid" else "#dc3545")
+        payment_badge_color = "#1E6B47" if bill_dict["payment_status"] == "Paid" else ("#9A5B13" if bill_dict["payment_status"] == "Partially Paid" else "#B3261E")
 
         html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -34,140 +34,151 @@ def generate_bill_receipt_html(bill_id: int) -> str:
     <meta charset="UTF-8">
     <title>Medical Invoice - {invoice_no}</title>
     <style>
+        @page {{ size: A4; margin: 14mm; }}
         body {{
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #f4f6f9;
+            font-family: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #F5F3EE;
             margin: 0;
             padding: 20px;
-            color: #333;
+            color: #16201F;
         }}
         .invoice-card {{
             max-width: 800px;
             margin: 0 auto;
-            background: #fff;
-            padding: 40px;
-            border-radius: 8px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            background: #FFFFFF;
+            padding: 36px;
+            border: 1px solid #D9D5CB;
+            border-radius: 3px;
         }}
         .header {{
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 2px solid #0056b3;
-            padding-bottom: 20px;
-            margin-bottom: 25px;
+            border-bottom: 1.5px solid #0E4A47;
+            padding-bottom: 16px;
+            margin-bottom: 20px;
         }}
         .hospital-title {{
-            font-size: 24px;
-            font-weight: 700;
-            color: #0056b3;
+            font-family: "Newsreader", Georgia, serif;
+            font-size: 22px;
+            font-weight: 600;
+            color: #0E4A47;
             margin: 0;
         }}
         .hospital-sub {{
-            font-size: 13px;
-            color: #666;
-            margin-top: 4px;
+            font-size: 12px;
+            color: #5B6663;
+            margin-top: 3px;
         }}
         .invoice-meta {{
             text-align: right;
-            font-size: 14px;
+            font-size: 13px;
+            font-family: "IBM Plex Mono", monospace;
+            font-variant-numeric: tabular-nums;
         }}
         .invoice-num {{
-            font-size: 18px;
-            font-weight: bold;
-            color: #2c3e50;
+            font-size: 16px;
+            font-weight: 600;
+            color: #16201F;
         }}
         .patient-box {{
-            background: #f8f9fa;
-            border-left: 4px solid #0056b3;
-            padding: 15px 20px;
-            margin-bottom: 25px;
+            background: #F5F3EE;
+            border: 1px solid #D9D5CB;
+            border-left: 3px solid #0E4A47;
+            padding: 12px 16px;
+            margin-bottom: 20px;
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 10px;
-            font-size: 14px;
+            gap: 8px;
+            font-size: 13px;
         }}
         table {{
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 25px;
+            margin-bottom: 20px;
+            font-size: 13px;
         }}
         th, td {{
-            padding: 12px 15px;
+            padding: 9px 12px;
             text-align: left;
-            border-bottom: 1px solid #e9ecef;
+            border-bottom: 1px solid #D9D5CB;
         }}
         th {{
-            background: #f1f3f5;
-            color: #495057;
-            font-size: 13px;
+            background: #F5F3EE;
+            color: #5B6663;
+            font-size: 12px;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.05em;
+            border-top: 1px solid #D9D5CB;
+            border-bottom: 1px solid #16201F;
         }}
         .text-right {{
             text-align: right;
+            font-family: "IBM Plex Mono", monospace;
+            font-variant-numeric: tabular-nums;
         }}
         .totals-table {{
             width: 320px;
             margin-left: auto;
-            margin-bottom: 30px;
+            margin-bottom: 24px;
         }}
         .total-row {{
-            font-size: 16px;
-            font-weight: bold;
-            color: #0056b3;
-            border-top: 2px solid #0056b3;
+            font-size: 15px;
+            font-weight: 600;
+            color: #0E4A47;
+            border-top: 1.5px solid #0E4A47;
         }}
         .badge {{
             display: inline-block;
-            padding: 4px 12px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: bold;
-            color: #fff;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #FFFFFF;
             background: {payment_badge_color};
         }}
         .footer {{
-            border-top: 1px solid #e9ecef;
-            padding-top: 20px;
-            font-size: 12px;
-            color: #888;
+            border-top: 1px solid #D9D5CB;
+            padding-top: 16px;
+            font-size: 11.5px;
+            color: #5B6663;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }}
         .no-print {{
             text-align: center;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }}
         .btn-print {{
-            background: #0056b3;
-            color: #fff;
+            background: #0E4A47;
+            color: #FFFFFF;
             border: none;
-            padding: 10px 24px;
-            font-size: 15px;
-            border-radius: 5px;
+            padding: 8px 18px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 3px;
             cursor: pointer;
-            box-shadow: 0 2px 6px rgba(0,86,179,0.3);
         }}
         @media print {{
-            body {{
-                background: #fff;
+            html, body {{
+                background: #FFFFFF !important;
+                color: #16201F !important;
                 padding: 0;
             }}
             .invoice-card {{
-                box-shadow: none;
-                padding: 20px;
+                border: none;
+                padding: 8mm;
             }}
             .no-print {{
-                display: none;
+                display: none !important;
             }}
         }}
     </style>
 </head>
 <body>
     <div class="no-print">
-        <button class="btn-print" onclick="window.print()">🖨️ Print Invoice / Save as PDF</button>
+        <button class="btn-print" onclick="window.print()">Print Invoice / Save as PDF</button>
     </div>
 
     <div class="invoice-card">
@@ -315,130 +326,148 @@ def generate_discharge_summary_html(admission_id: int) -> str:
     <meta charset="UTF-8">
     <title>Clinical Discharge Summary - Inpatient #{adm['admission_id']}</title>
     <style>
+        @page {{ size: A4; margin: 14mm; }}
         body {{
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #f4f6f9;
+            font-family: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #F5F3EE;
             margin: 0;
             padding: 20px;
-            color: #333;
+            color: #16201F;
         }}
         .summary-card {{
             max-width: 850px;
             margin: 0 auto;
-            background: #fff;
-            padding: 40px;
-            border-radius: 8px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            background: #FFFFFF;
+            padding: 36px;
+            border: 1px solid #D9D5CB;
+            border-radius: 3px;
         }}
         .header {{
-            border-bottom: 2px solid #0056b3;
-            padding-bottom: 15px;
-            margin-bottom: 20px;
+            border-bottom: 1.5px solid #0E4A47;
+            padding-bottom: 14px;
+            margin-bottom: 18px;
             text-align: center;
         }}
         .hospital-title {{
+            font-family: "Newsreader", Georgia, serif;
             font-size: 22px;
-            font-weight: 700;
-            color: #0056b3;
+            font-weight: 600;
+            color: #0E4A47;
             margin: 0;
         }}
         .doc-title {{
+            font-family: "Newsreader", Georgia, serif;
             font-size: 16px;
-            font-weight: bold;
-            color: #495057;
-            margin-top: 5px;
+            font-weight: 600;
+            color: #16201F;
+            margin-top: 6px;
             text-transform: uppercase;
-            letter-spacing: 1px;
+            letter-spacing: 0.06em;
         }}
         .patient-grid {{
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 12px;
-            background: #f8f9fa;
-            padding: 15px 20px;
-            border-radius: 6px;
-            margin-bottom: 20px;
-            font-size: 14px;
+            gap: 10px;
+            background: #F5F3EE;
+            border: 1px solid #D9D5CB;
+            padding: 12px 16px;
+            border-radius: 2px;
+            margin-bottom: 18px;
+            font-size: 13px;
         }}
         .section-title {{
-            font-size: 15px;
-            font-weight: bold;
-            color: #0056b3;
-            border-bottom: 1px solid #dee2e6;
-            padding-bottom: 5px;
-            margin: 20px 0 10px 0;
+            font-family: "Newsreader", Georgia, serif;
+            font-size: 14px;
+            font-weight: 600;
+            color: #0E4A47;
+            border-bottom: 1px solid #D9D5CB;
+            padding-bottom: 4px;
+            margin: 18px 0 8px 0;
             text-transform: uppercase;
+            letter-spacing: 0.04em;
         }}
         .vitals-bar {{
             display: flex;
-            gap: 20px;
-            background: #e7f1ff;
-            padding: 10px 15px;
-            border-radius: 4px;
-            font-size: 13px;
+            flex-wrap: wrap;
+            gap: 18px;
+            background: #F5F3EE;
+            border: 1px solid #D9D5CB;
+            border-left: 3px solid #0E4A47;
+            padding: 9px 14px;
+            border-radius: 2px;
+            font-size: 12.5px;
+            font-family: "IBM Plex Mono", monospace;
+            font-variant-numeric: tabular-nums;
         }}
         table {{
             width: 100%;
             border-collapse: collapse;
-            margin-top: 10px;
-            font-size: 13px;
+            margin-top: 8px;
+            font-size: 12.5px;
         }}
         th, td {{
-            padding: 8px 12px;
+            padding: 8px 10px;
             text-align: left;
-            border-bottom: 1px solid #e9ecef;
+            border-bottom: 1px solid #D9D5CB;
         }}
         th {{
-            background: #f1f3f5;
+            background: #F5F3EE;
+            border-top: 1px solid #D9D5CB;
+            border-bottom: 1px solid #16201F;
+            font-size: 11.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
         }}
         .notes-box {{
-            background: #fff;
-            border: 1px solid #dee2e6;
-            border-radius: 4px;
-            padding: 12px;
-            font-size: 14px;
-            min-height: 50px;
+            background: #FFFFFF;
+            border: 1px solid #D9D5CB;
+            border-radius: 2px;
+            padding: 10px 12px;
+            font-size: 13px;
+            min-height: 44px;
         }}
         .footer {{
-            margin-top: 40px;
-            border-top: 1px solid #dee2e6;
-            padding-top: 20px;
+            margin-top: 32px;
+            border-top: 1px solid #D9D5CB;
+            padding-top: 16px;
             display: flex;
             justify-content: space-between;
-            font-size: 13px;
+            font-size: 12px;
+            color: #5B6663;
         }}
         .btn-print {{
-            background: #0056b3;
-            color: #fff;
+            background: #0E4A47;
+            color: #FFFFFF;
             border: none;
-            padding: 10px 24px;
-            font-size: 15px;
-            border-radius: 5px;
+            padding: 8px 18px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 3px;
             cursor: pointer;
-            box-shadow: 0 2px 6px rgba(0,86,179,0.3);
         }}
         .no-print {{
             text-align: center;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }}
         @media print {{
-            body {{
-                background: #fff;
+            html, body {{
+                background: #FFFFFF !important;
+                color: #16201F !important;
                 padding: 0;
             }}
             .summary-card {{
-                box-shadow: none;
-                padding: 10px;
+                border: none;
+                padding: 8mm;
             }}
             .no-print {{
-                display: none;
+                display: none !important;
             }}
         }}
     </style>
 </head>
 <body>
     <div class="no-print">
-        <button class="btn-print" onclick="window.print()">🖨️ Print Discharge Summary / Save as PDF</button>
+        <button class="btn-print" onclick="window.print()">Print Discharge Summary / Save as PDF</button>
     </div>
 
     <div class="summary-card">

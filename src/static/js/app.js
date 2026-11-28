@@ -421,50 +421,67 @@ async function loadDashboardData() {
         document.getElementById('stat-revenue').innerText = `₹${Number(stats.total_revenue || 0).toLocaleString('en-IN')}`;
 
         if (stats.kpis) {
+            const setSpark = (id, vals, ratio) => {
+                const el = document.getElementById(id);
+                if (el && window.hmsUiPolish && typeof window.hmsUiPolish.renderSparklineSvg === 'function') {
+                    const clr = ratio > 1 ? 'var(--color-danger, #B3261E)' : 'var(--color-primary, #0E4A47)';
+                    el.innerHTML = window.hmsUiPolish.renderSparklineSvg(vals, clr);
+                }
+            };
             const w = stats.kpis.opd_waiting_time;
             if (w) {
+                const wRatio = w.threshold > 0 ? w.average / w.threshold : 0;
                 applyKpiCardState(
                     'card-kpi-opd-wait', 'stat-kpi-opd-wait', 'kpi-sub-opd-wait', 'kpi-status-opd-wait',
                     `${w.average}m`,
                     `Median: ${w.median}m · Breach >${w.threshold}m: ${w.breach_percentage}%`,
-                    w.threshold > 0 ? w.average / w.threshold : 0
+                    wRatio
                 );
+                setSpark('spark-kpi-opd-wait', w.values, wRatio);
             }
             const c = stats.kpis.doctor_cycle_time;
             if (c) {
+                const cRatio = c.threshold > 0 ? c.average / c.threshold : 0;
                 applyKpiCardState(
                     'card-kpi-doctor-cycle', 'stat-kpi-doctor-cycle', 'kpi-sub-doctor-cycle', 'kpi-status-doctor-cycle',
                     `${c.average}m`,
                     `Median: ${c.median}m · Breach >${c.threshold}m: ${c.breach_percentage}%`,
-                    c.threshold > 0 ? c.average / c.threshold : 0
+                    cRatio
                 );
+                setSpark('spark-kpi-doctor-cycle', c.values, cRatio);
             }
             const l = stats.kpis.lab_tat;
             if (l) {
+                const lRatio = l.threshold > 0 ? l.average / l.threshold : 0;
                 applyKpiCardState(
                     'card-kpi-lab-tat', 'stat-kpi-lab-tat', 'kpi-sub-lab-tat', 'kpi-status-lab-tat',
                     `${l.average}m`,
                     `Median: ${l.median}m · Breach >${l.threshold}m: ${l.breach_percentage}%`,
-                    l.threshold > 0 ? l.average / l.threshold : 0
+                    lRatio
                 );
+                setSpark('spark-kpi-lab-tat', l.values, lRatio);
             }
             const ns = stats.kpis.no_show_rate;
             if (ns) {
+                const nsRatio = ns.threshold_pct > 0 ? ns.noshow_rate_pct / ns.threshold_pct : 0;
                 applyKpiCardState(
                     'card-kpi-no-show', 'stat-kpi-no-show', 'kpi-sub-no-show', 'kpi-status-no-show',
                     `${ns.noshow_rate_pct}%`,
                     `${ns.noshow_count} of ${ns.total_appointments} appts (Target ≤${ns.threshold_pct}%)`,
-                    ns.threshold_pct > 0 ? ns.noshow_rate_pct / ns.threshold_pct : 0
+                    nsRatio
                 );
+                setSpark('spark-kpi-no-show', [ns.completed_count || 0, ns.noshow_count || 0, ns.total_appointments || 0], nsRatio);
             }
             const occ = stats.kpis.bed_occupancy;
             if (occ) {
+                const occRatio = occ.threshold_pct > 0 ? occ.occupancy_pct / occ.threshold_pct : 0;
                 applyKpiCardState(
                     'card-kpi-bed-occupancy', 'stat-kpi-bed-occupancy', 'kpi-sub-bed-occupancy', 'kpi-status-bed-occupancy',
                     `${occ.occupancy_pct}%`,
                     `${occ.occupied_beds} / ${occ.total_beds} beds occupied (Target ≤${occ.threshold_pct}%)`,
-                    occ.threshold_pct > 0 ? occ.occupancy_pct / occ.threshold_pct : 0
+                    occRatio
                 );
+                setSpark('spark-kpi-bed-occupancy', [occ.available_beds || 0, occ.occupied_beds || 0, occ.total_beds || 0], occRatio);
             }
         }
 
@@ -513,9 +530,9 @@ function renderDefectParetoSvg(pareto) {
         return `
             <g>
                 <text x="6" y="${y + 15}" fill="currentColor" font-size="11.5" font-weight="600">${escapeHtml(c.category)}</text>
-                <rect x="${leftPad}" y="${y + 3}" width="${barMaxW}" height="16" rx="4" fill="var(--color-bg-subtle)" stroke="var(--color-bg-muted)"></rect>
-                <rect x="${leftPad}" y="${y + 3}" width="${w}" height="16" rx="4" fill="#0284c7"></rect>
-                <text x="${leftPad + barMaxW + 10}" y="${y + 15}" fill="currentColor" font-size="11.5" font-weight="700">${c.count}</text>
+                <rect x="${leftPad}" y="${y + 3}" width="${barMaxW}" height="14" rx="2" fill="var(--color-bg-base)" stroke="var(--color-bg-muted)"></rect>
+                <rect x="${leftPad}" y="${y + 3}" width="${w}" height="14" rx="2" fill="${idx === 0 ? 'var(--color-primary, #0E4A47)' : 'var(--color-text-muted, #5B6663)'}"></rect>
+                <text x="${leftPad + barMaxW + 10}" y="${y + 14}" fill="currentColor" font-family="var(--font-family-mono)" font-size="11" font-weight="600">${c.count}</text>
             </g>
         `;
     }).join('');
@@ -3405,293 +3422,137 @@ function renderRoleWorkspace(user) {
     if (!container || !user) return;
     const role = user.role;
 
-    if (role === 'Doctor') {
-        container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);">
-                <div class="role-workspace-header">
-                    <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">Clinical Command · Dr. ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#a7f3d0; margin:4px 0 0;">OPD Queue · Diagnostic Orders · Vitals &amp; EMR</p>
-                    </div>
-                    <span class="badge badge-success" style="font-size:12px; padding:6px 12px;">Active On Duty</span>
+    const specs = {
+        'Doctor': {
+            title: `Clinical Command · Dr. ${user.full_name || user.username}`,
+            sub: 'OPD Queue · Diagnostic Orders · Vitals & EMR',
+            status: 'Active On Duty',
+            tone: 'badge-success',
+            cards: [
+                ['queue', 'My OPD Queue', 'Consultation', 'View waiting patient tokens →'],
+                ['prescriptions', 'Prescriptions', 'e-Prescribe', 'Issue allergy-checked prescriptions →'],
+                ['orders', 'Clinical Orders', 'STAT Orders', 'Order Lab, Radiology, Blood Bank →'],
+                ['comms', 'Doctor-Nurse Comms', 'Clinical Alert', 'Direct ward nurse communication →']
+            ]
+        },
+        'Nurse': {
+            title: `Nursing Station · ${user.full_name || user.username}`,
+            sub: 'Medication Administration (MAR) · Inpatient Vitals · Bed Board',
+            status: 'Shift Active',
+            tone: 'badge-info',
+            cards: [
+                ['nursing', 'Medication Chart (MAR)', 'Due Doses', 'Administer scheduled medications →'],
+                ['bedboard', 'Ward Bed Board', 'Census Matrix', 'Inspect ward bed allocation →'],
+                ['comms', 'Doctor Alerts', 'Urgent Comms', 'Escalate clinical vitals to doctor →'],
+                ['handover', 'Shift Handover', 'SBAR Log', 'Complete shift transfer report →']
+            ]
+        },
+        'Lab Technician': {
+            title: `Laboratory Information System (LIS) · ${user.full_name || user.username}`,
+            sub: 'Sample Collection Queue · Turnaround Time (TAT) · Critical Result Release',
+            status: 'LIS Online',
+            tone: 'badge-info',
+            cards: [
+                ['lab', 'Diagnostic Tests', 'Sample Queue', 'Enter & verify specimen values →'],
+                ['orders', 'STAT Orders', 'Priority TAT', 'Review urgent clinical orders →'],
+                ['bloodbank', 'Blood Crossmatch', 'Crossmatch', 'Match recipient compatibility →']
+            ]
+        },
+        'Cashier': {
+            title: `Hospital Billing & Cash Desk · ${user.full_name || user.username}`,
+            sub: 'Invoices Awaiting Payment · Daily Revenue Collection · Payment Receipts',
+            status: 'Billing Active',
+            tone: 'badge-warning',
+            cards: [
+                ['billing', 'Generate Bill', 'New Invoice', 'Create patient discharge bill →'],
+                ['advances', 'Advance Deposits', 'Collections', 'Receive admission advance funds →'],
+                ['insurance', 'TPA Claims', 'Pre-Auth', 'Verify insurance approvals →']
+            ]
+        },
+        'Receptionist': {
+            title: `Front Office Reception · ${user.full_name || user.username}`,
+            sub: 'Patient Registration (UHID) · Appointment Scheduling · Visitor Passes',
+            status: 'Front Desk Active',
+            tone: 'badge-info',
+            cards: [
+                ['patients', 'New Patient', 'UHID Register', 'Enroll new patient with validation →'],
+                ['appointments', 'Appointments', 'Book Slot', 'Reserve doctor consultation slot →'],
+                ['doctors', 'Doctors Directory', 'Schedule Lookup', 'Check consultant availability →'],
+                ['visitors', 'Visitor Passes', 'Issue Pass', 'Generate ward visitor permit →']
+            ]
+        },
+        'OPD Desk Attendant': {
+            title: `OPD Token Counter · ${user.full_name || user.username}`,
+            sub: 'Department Check-In · Sequential Tokens (<DEPT>-NNN) · Call Next Patient',
+            status: 'Counter Open',
+            tone: 'badge-info',
+            cards: [
+                ['opd-desk', 'Check-In & Token', 'Issue Token', 'Scan slip & issue department token →'],
+                ['opd-desk', 'Queue Management', 'Call Next', 'Advance queue & update display →']
+            ]
+        },
+        'Quality Manager': {
+            title: `Quality Assurance & NABH Compliance · ${user.full_name || user.username}`,
+            sub: 'Incident Reports · Root Cause Analysis (CAPA) · SPC Six Sigma Control Charts',
+            status: 'NABH Lead',
+            tone: 'badge-success',
+            cards: [
+                ['capa', 'Incidents & CAPA', 'Open Incidents', 'Investigate clinical deviations →'],
+                ['audit', 'System Audit Log', 'Traceability', 'Review tamper-proof audit trail →'],
+                ['spc', 'Six Sigma SPC', 'c-Chart', 'Statistical process control →'],
+                ['defects', 'Defect Checksheet', 'Pareto Chart', 'Log clinical process defects →']
+            ]
+        },
+        'Patient': {
+            title: `Personal Health Portal · ${user.full_name || user.username}`,
+            sub: 'Medical Records · Active Prescriptions · Diagnostic Reports · Invoices',
+            status: 'Patient Portal',
+            tone: 'badge-info',
+            cards: [
+                ['portal', 'Health Records', 'My Records', 'Review diagnosis, tests, prescriptions →'],
+                ['appointments', 'Appointments', 'View Schedule', 'Check consultation bookings →'],
+                ['billing', 'Billing & Receipts', 'Invoices', 'View statement and payment history →']
+            ]
+        }
+    };
+
+    const cfg = specs[role] || {
+        title: `Hospital Operations Command · ${user.full_name || user.username}`,
+        sub: 'Hospital Census · Clinical Governance · Security & Audit Oversight',
+        status: role,
+        tone: 'badge-info',
+        cards: [
+            ['patients', 'Patient Records', 'UHID Directory', 'Master patient index →'],
+            ['users', 'User Accounts', 'RBAC Access', 'Manage hospital staff roles →'],
+            ['audit', 'Audit Trail', 'Security Logs', 'Review immutable logs →'],
+            ['backup', 'Database Backup', 'Snapshots', 'Online backup & restore →']
+        ]
+    };
+
+    const cardsHtml = cfg.cards.map(([tab, label, head, desc]) => `
+        <div class="workspace-action-card" onclick="switchTab('${tab}')">
+            <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--color-text-muted); font-weight:600;">${escapeHtml(label)}</div>
+            <div style="font-family:var(--font-heading); font-size:18px; font-weight:600; margin:4px 0;">${escapeHtml(head)}</div>
+            <div style="font-size:12px; color:var(--color-text-muted);">${escapeHtml(desc)}</div>
+        </div>
+    `).join('');
+
+    const opdDisplayBtn = role === 'OPD Desk Attendant'
+        ? `<div class="workspace-action-card" onclick="window.open('/display/ENT', '_blank')"><div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--color-text-muted); font-weight:600;">Waiting Room</div><div style="font-family:var(--font-heading); font-size:18px; font-weight:600; margin:4px 0;">Live Display</div><div style="font-size:12px; color:var(--color-text-muted);">Open digital waiting display board →</div></div>`
+        : '';
+
+    container.innerHTML = `
+        <div class="role-workspace-banner">
+            <div class="role-workspace-header">
+                <div>
+                    <h2 style="font-size:20px; font-weight:500; margin:0;">${escapeHtml(cfg.title)}</h2>
+                    <p style="font-size:13px; margin:2px 0 0;">${escapeHtml(cfg.sub)}</p>
                 </div>
-                <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('queue')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#a7f3d0; font-weight:700;">My OPD Queue</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Consultation</div>
-                        <div style="font-size:12px; color:#d1fae5;">View waiting patient tokens →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('prescriptions')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#a7f3d0; font-weight:700;">Prescriptions</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">e-Prescribe</div>
-                        <div style="font-size:12px; color:#d1fae5;">Issue allergy-checked prescriptions →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('orders')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#a7f3d0; font-weight:700;">Clinical Orders</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">STAT Orders</div>
-                        <div style="font-size:12px; color:#d1fae5;">Order Lab, Radiology, Blood Bank →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('comms')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#a7f3d0; font-weight:700;">Doctor-Nurse Comms</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Clinical Alert</div>
-                        <div style="font-size:12px; color:#d1fae5;">Direct ward nurse communication →</div>
-                    </div>
-                </div>
+                <span class="badge ${cfg.tone}">${escapeHtml(cfg.status)}</span>
             </div>
-        `;
-    } else if (role === 'Nurse') {
-        container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #3730a3 0%, #4338ca 100%);">
-                <div class="role-workspace-header">
-                    <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">Nursing Station · ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#c7d2fe; margin:4px 0 0;">Medication Administration (MAR) · Inpatient Vitals · Bed Board</p>
-                    </div>
-                    <span class="badge" style="background:#818cf8; color:#ffffff; font-size:12px; padding:6px 12px;">Shift Active</span>
-                </div>
-                <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('nursing')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#c7d2fe; font-weight:700;">Medication Chart (MAR)</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Due Doses</div>
-                        <div style="font-size:12px; color:#e0e7ff;">Administer scheduled medications →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('bedboard')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#c7d2fe; font-weight:700;">Ward Bed Board</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Census Matrix</div>
-                        <div style="font-size:12px; color:#e0e7ff;">Inspect ward bed allocation →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('comms')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#c7d2fe; font-weight:700;">Doctor Alerts</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Urgent Comms</div>
-                        <div style="font-size:12px; color:#e0e7ff;">Escalate clinical vitals to doctor →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('handover')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#c7d2fe; font-weight:700;">Shift Handover</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">SBAR Log</div>
-                        <div style="font-size:12px; color:#e0e7ff;">Complete shift transfer report →</div>
-                    </div>
-                </div>
-            </div>
-        `;
-    } else if (role === 'Lab Technician') {
-        container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #155e75 0%, #0e7490 100%);">
-                <div class="role-workspace-header">
-                    <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">Laboratory Information System (LIS) · ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#a5f3fc; margin:4px 0 0;">Sample Collection Queue · Turnaround Time (TAT) · Critical Result Release</p>
-                    </div>
-                    <span class="badge" style="background:#22d3ee; color:#083344; font-size:12px; padding:6px 12px; font-weight:700;">LIS Online</span>
-                </div>
-                <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('lab')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#a5f3fc; font-weight:700;">Diagnostic Tests</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Sample Queue</div>
-                        <div style="font-size:12px; color:#cffafe;">Enter &amp; verify specimen values →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('orders')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#a5f3fc; font-weight:700;">STAT Orders</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Priority TAT</div>
-                        <div style="font-size:12px; color:#cffafe;">Review urgent clinical orders →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('bloodbank')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#a5f3fc; font-weight:700;">Blood Crossmatch</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Crossmatch</div>
-                        <div style="font-size:12px; color:#cffafe;">Match recipient compatibility →</div>
-                    </div>
-                </div>
-            </div>
-        `;
-    } else if (role === 'Cashier') {
-        container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #7c2d12 0%, #9a3412 100%);">
-                <div class="role-workspace-header">
-                    <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">Hospital Billing &amp; Cash Desk · ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#fed7aa; margin:4px 0 0;">Invoices Awaiting Payment · Daily Revenue Collection · Payment Receipts</p>
-                    </div>
-                    <span class="badge" style="background:#fb923c; color:#431407; font-size:12px; padding:6px 12px; font-weight:700;">Billing Active</span>
-                </div>
-                <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('billing')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#fed7aa; font-weight:700;">Generate Bill</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">New Invoice</div>
-                        <div style="font-size:12px; color:#ffedd5;">Create patient discharge bill →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('advances')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#fed7aa; font-weight:700;">Advance Deposits</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Collections</div>
-                        <div style="font-size:12px; color:#ffedd5;">Receive admission advance funds →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('insurance')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#fed7aa; font-weight:700;">TPA Claims</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Pre-Auth</div>
-                        <div style="font-size:12px; color:#ffedd5;">Verify insurance approvals →</div>
-                    </div>
-                </div>
-            </div>
-        `;
-    } else if (role === 'Receptionist') {
-        container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);">
-                <div class="role-workspace-header">
-                    <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">Front Office Reception · ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#bfdbfe; margin:4px 0 0;">Patient Registration (UHID) · Appointment Scheduling · OPD Token Generation</p>
-                    </div>
-                    <span class="badge" style="background:#60a5fa; color:#172554; font-size:12px; padding:6px 12px; font-weight:700;">Front Desk Active</span>
-                </div>
-                <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('patients')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#bfdbfe; font-weight:700;">New Patient</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">UHID Register</div>
-                        <div style="font-size:12px; color:#dbeafe;">Enroll new patient with validation →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('appointments')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#bfdbfe; font-weight:700;">Appointments</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Book Slot</div>
-                        <div style="font-size:12px; color:#dbeafe;">Reserve doctor consultation slot →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('appointments')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#bfdbfe; font-weight:700;">Consultation Fee</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">OPD Slip</div>
-                        <div style="font-size:12px; color:#dbeafe;">Collect fee &amp; print patient slip →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('visitors')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#bfdbfe; font-weight:700;">Visitor Passes</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Issue Pass</div>
-                        <div style="font-size:12px; color:#dbeafe;">Generate ward visitor permit →</div>
-                    </div>
-                </div>
-            </div>
-        `;
-    } else if (role === 'OPD Desk Attendant') {
-        container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);">
-                <div class="role-workspace-header">
-                    <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">OPD Token Counter · ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#bae6fd; margin:4px 0 0;">Department Check-In · Sequential Tokens (&lt;DEPT&gt;-NNN) · Call Next Patient</p>
-                    </div>
-                    <span class="badge" style="background:#38bdf8; color:#082f49; font-size:12px; padding:6px 12px; font-weight:700;">Counter Open</span>
-                </div>
-                <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('opd-desk')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#bae6fd; font-weight:700;">Check-In &amp; Token</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Issue Token</div>
-                        <div style="font-size:12px; color:#e0f2fe;">Scan slip &amp; issue department token →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('opd-desk')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#bae6fd; font-weight:700;">Queue Management</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Call Next</div>
-                        <div style="font-size:12px; color:#e0f2fe;">Advance queue &amp; update display →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="window.open('/display/ENT', '_blank')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#bae6fd; font-weight:700;">Waiting Room</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Live Display</div>
-                        <div style="font-size:12px; color:#e0f2fe;">Open digital waiting display board →</div>
-                    </div>
-                </div>
-            </div>
-        `;
-    } else if (role === 'Quality Manager') {
-        container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 100%);">
-                <div class="role-workspace-header">
-                    <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">Quality Assurance &amp; NABH Compliance · ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#ddd6fe; margin:4px 0 0;">Incident Reports · Root Cause Analysis (CAPA) · SPC Six Sigma Control Charts</p>
-                    </div>
-                    <span class="badge" style="background:#a78bfa; color:#2e1065; font-size:12px; padding:6px 12px; font-weight:700;">NABH Lead</span>
-                </div>
-                <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('capa')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#ddd6fe; font-weight:700;">Incidents &amp; CAPA</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Open Incidents</div>
-                        <div style="font-size:12px; color:#ede9fe;">Investigate clinical deviations →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('audit')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#ddd6fe; font-weight:700;">System Audit Log</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Traceability</div>
-                        <div style="font-size:12px; color:#ede9fe;">Review tamper-proof audit trail →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('spc')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#ddd6fe; font-weight:700;">Six Sigma SPC</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">p-Chart / X-bar</div>
-                        <div style="font-size:12px; color:#ede9fe;">Statistical process control →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('defects')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#ddd6fe; font-weight:700;">Defect Checksheet</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Pareto Chart</div>
-                        <div style="font-size:12px; color:#ede9fe;">Log clinical process defects →</div>
-                    </div>
-                </div>
-            </div>
-        `;
-    } else if (role === 'Patient') {
-        container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
-                <div class="role-workspace-header">
-                    <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">Personal Health Portal · ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#94a3b8; margin:4px 0 0;">Medical Records · Active Prescriptions · Diagnostic Reports · Invoices</p>
-                    </div>
-                    <span class="badge badge-info" style="font-size:12px; padding:6px 12px;">Patient Portal</span>
-                </div>
-                <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('portal')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:700;">Health Records</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">My Records</div>
-                        <div style="font-size:12px; color:#cbd5e1;">Review diagnosis, tests, prescriptions →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('appointments')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:700;">Appointments</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Book Visit</div>
-                        <div style="font-size:12px; color:#cbd5e1;">Schedule doctor consultation →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('billing')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:700;">Billing &amp; Receipts</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Invoices</div>
-                        <div style="font-size:12px; color:#cbd5e1;">View statement and payment history →</div>
-                    </div>
-                </div>
-            </div>
-        `;
-    } else {
-        container.innerHTML = `
-            <div class="role-workspace-banner" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
-                <div class="role-workspace-header">
-                    <div>
-                        <h2 style="font-size:1.25rem; font-weight:700; color:#ffffff; margin:0;">Enterprise Operations Command · ${escapeHtml(user.full_name || user.username)}</h2>
-                        <p style="font-size:0.85rem; color:#94a3b8; margin:4px 0 0;">Hospital Census · Clinical Governance · Security &amp; Audit Oversight</p>
-                    </div>
-                    <span class="badge badge-info" style="font-size:12px; padding:6px 12px;">${role}</span>
-                </div>
-                <div class="role-workspace-grid">
-                    <div class="workspace-action-card" onclick="switchTab('patients')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:700;">Patient Records</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">UHID Directory</div>
-                        <div style="font-size:12px; color:#cbd5e1;">Master patient index →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('users')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:700;">User Accounts</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">RBAC Access</div>
-                        <div style="font-size:12px; color:#cbd5e1;">Manage 21 staff roles →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('audit')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:700;">Audit Trail</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Security Logs</div>
-                        <div style="font-size:12px; color:#cbd5e1;">Review immutable logs →</div>
-                    </div>
-                    <div class="workspace-action-card" onclick="switchTab('backup')">
-                        <div style="font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:700;">Database Backup</div>
-                        <div style="font-size:1.4rem; font-weight:800; color:#ffffff; margin:4px 0;">Snapshots</div>
-                        <div style="font-size:12px; color:#cbd5e1;">Online backup &amp; restore →</div>
-                    </div>
-                </div>
-            </div>
-        `;
-    }
+            <div class="role-workspace-grid">${cardsHtml}${opdDisplayBtn}</div>
+        </div>
+    `;
 }
 
 function toggleSidebarGroup(groupKey) {

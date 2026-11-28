@@ -41,45 +41,60 @@
                     <span class="stat-value" id="stat-revenue">₹0</span>
                 </div>
 
-                <!-- Timestamp-Driven KPI Cards with Threshold Colours & Non-Color Labels -->
+                <!-- Timestamp-Driven KPI Cards with Threshold Marker & Tiny Sparkline -->
                 <div class="stat-card kpi-threshold-ok" id="card-kpi-opd-wait">
-                    <span class="stat-label">OPD Waiting Time (Avg)</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span class="stat-label">OPD Waiting Time (Avg)</span>
+                        <span id="spark-kpi-opd-wait"></span>
+                    </div>
                     <span class="stat-value" id="stat-kpi-opd-wait">0m</span>
                     <div class="kpi-meta-row">
                         <span id="kpi-sub-opd-wait">Median: 0m · Breach: 0%</span>
-                        <span class="kpi-status-pill ok" id="kpi-status-opd-wait">✓ On Target</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-opd-wait">On Target</span>
                     </div>
                 </div>
                 <div class="stat-card teal kpi-threshold-ok" id="card-kpi-doctor-cycle">
-                    <span class="stat-label">Doctor Cycle Time (Avg)</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span class="stat-label">Doctor Cycle Time (Avg)</span>
+                        <span id="spark-kpi-doctor-cycle"></span>
+                    </div>
                     <span class="stat-value" id="stat-kpi-doctor-cycle">0m</span>
                     <div class="kpi-meta-row">
                         <span id="kpi-sub-doctor-cycle">Median: 0m · Breach: 0%</span>
-                        <span class="kpi-status-pill ok" id="kpi-status-doctor-cycle">✓ On Target</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-doctor-cycle">On Target</span>
                     </div>
                 </div>
                 <div class="stat-card amber kpi-threshold-ok" id="card-kpi-lab-tat">
-                    <span class="stat-label">Lab TAT (Avg)</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span class="stat-label">Lab TAT (Avg)</span>
+                        <span id="spark-kpi-lab-tat"></span>
+                    </div>
                     <span class="stat-value" id="stat-kpi-lab-tat">0m</span>
                     <div class="kpi-meta-row">
                         <span id="kpi-sub-lab-tat">Median: 0m · Breach: 0%</span>
-                        <span class="kpi-status-pill ok" id="kpi-status-lab-tat">✓ On Target</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-lab-tat">On Target</span>
                     </div>
                 </div>
                 <div class="stat-card kpi-threshold-ok" id="card-kpi-no-show">
-                    <span class="stat-label">No-Show Rate</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span class="stat-label">No-Show Rate</span>
+                        <span id="spark-kpi-no-show"></span>
+                    </div>
                     <span class="stat-value" id="stat-kpi-no-show">0%</span>
                     <div class="kpi-meta-row">
                         <span id="kpi-sub-no-show">0 of 0 appts</span>
-                        <span class="kpi-status-pill ok" id="kpi-status-no-show">✓ On Target</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-no-show">On Target</span>
                     </div>
                 </div>
                 <div class="stat-card kpi-threshold-ok" id="card-kpi-bed-occupancy">
-                    <span class="stat-label">Bed Occupancy</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span class="stat-label">Bed Occupancy</span>
+                        <span id="spark-kpi-bed-occupancy"></span>
+                    </div>
                     <span class="stat-value" id="stat-kpi-bed-occupancy">0%</span>
                     <div class="kpi-meta-row">
                         <span id="kpi-sub-bed-occupancy">0 / 0 beds occupied</span>
-                        <span class="kpi-status-pill ok" id="kpi-status-bed-occupancy">✓ Normal Load</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-bed-occupancy">Normal Load</span>
                     </div>
                 </div>
             </div>
@@ -178,14 +193,14 @@
             <div id="dashboardBackupCard" class="card" style="display: none; margin-top: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
                     <div>
-                        <h3 style="font-size: 1.05rem; color: var(--color-text-main); margin:0;">💾 System Administration &amp; Automated Database Backup</h3>
-                        <p style="font-size: 0.82rem; color: var(--color-text-muted); margin:4px 0 0;">Atomic online SQLite database snapshots with audit logging and retention history.</p>
+                        <h3 class="card-title">System Administration &amp; Automated Database Backup</h3>
+                        <p class="module-subtitle">Atomic online SQLite database snapshots with audit logging and retention history.</p>
                     </div>
                     <button type="button" class="btn btn-primary" onclick="triggerManualBackup()">
-                        💾 Create Backup Snapshot Now
+                        Create Backup Snapshot Now
                     </button>
                 </div>
-                <div id="backup-status-area" style="font-size: 0.84rem; color: var(--color-text-muted); background: var(--color-bg-subtle); padding: 10px 14px; border-radius: 6px; border: 1px solid var(--color-bg-muted);">
+                <div id="backup-status-area" class="modal-info-panel" style="margin-bottom:0; font-size:13px;">
                     <span id="backup-last-status">Recent Snapshot: System ready. Click button to create a new verified backup.</span>
                 </div>
             </div>
