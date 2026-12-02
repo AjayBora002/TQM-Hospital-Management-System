@@ -1,0 +1,1121 @@
+{
+  "dashboard": {
+    "inputs": 0,
+    "cols": 6,
+    "colNames": [
+      "ID",
+      "Timestamp",
+      "Table",
+      "Action",
+      "Details",
+      "User"
+    ],
+    "cards": 3,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "patients": {
+    "inputs": 8,
+    "cols": 9,
+    "colNames": [
+      "ID",
+      "Full Name",
+      "Gender",
+      "DOB",
+      "Blood",
+      "Allergies",
+      "Phone",
+      "Room",
+      "Actions"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "doctors": {
+    "inputs": 3,
+    "cols": 6,
+    "colNames": [
+      "ID",
+      "Doctor Name",
+      "Department",
+      "Phone",
+      "Created At",
+      "Actions"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "appointments": {
+    "inputs": 5,
+    "cols": 7,
+    "colNames": [
+      "ID",
+      "Patient",
+      "Doctor",
+      "Date",
+      "Time",
+      "Status",
+      "Actions"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "opd-desk": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Token",
+      "Patient Name",
+      "UHID",
+      "Doctor",
+      "Priority",
+      "Check-in Time",
+      "Status",
+      "Actions"
+    ],
+    "cards": 3,
+    "nestedCards": 3,
+    "headers": 2,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "visitors": {
+    "inputs": 4,
+    "cols": 7,
+    "colNames": [
+      "Badge No",
+      "Visitor Name",
+      "Patient",
+      "Room",
+      "Check-In",
+      "Status",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/visitors"
+    ]
+  },
+  "health-packages": {
+    "inputs": 5,
+    "cols": 6,
+    "colNames": [
+      "Code",
+      "Package Name",
+      "Price",
+      "Tests Included",
+      "Status",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "referrals": {
+    "inputs": 6,
+    "cols": 8,
+    "colNames": [
+      "Ref ID",
+      "UHID",
+      "Patient",
+      "Type",
+      "Partner Center",
+      "Specialty",
+      "Status",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "triage": {
+    "inputs": 7,
+    "cols": 6,
+    "colNames": [
+      "Time",
+      "Patient",
+      "Acuity",
+      "Vitals",
+      "Complaint",
+      "Assigned Nurse"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/triage"
+    ]
+  },
+  "emr": {
+    "inputs": 0,
+    "cols": 0,
+    "colNames": [],
+    "cards": 0,
+    "nestedCards": 0,
+    "headers": 0,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "prescriptions": {
+    "inputs": 7,
+    "cols": 10,
+    "colNames": [
+      "Rx ID",
+      "Patient",
+      "Doctor",
+      "Medicine",
+      "Dosage",
+      "Frequency",
+      "Duration",
+      "Date",
+      "Status",
+      "Actions"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "formulary": null,
+  "orders": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Order ID",
+      "Patient",
+      "Type",
+      "Urgency",
+      "Order Instruction",
+      "Ordered By",
+      "Status",
+      "Actions"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "emergency": {
+    "inputs": 0,
+    "cols": 9,
+    "colNames": [
+      "Case No",
+      "Patient",
+      "Triage Color",
+      "Chief Complaint",
+      "GCS",
+      "Assigned Bed",
+      "Attending Doctor",
+      "Status",
+      "Actions"
+    ],
+    "cards": 0,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "icu": {
+    "inputs": 0,
+    "cols": 9,
+    "colNames": [
+      "Time",
+      "Patient (Bed)",
+      "Heart Rate",
+      "BP (MAP)",
+      "SpO2",
+      "Vent Mode / FiO2",
+      "Inotropes",
+      "GCS",
+      "Urine (mL/h)"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/icu"
+    ]
+  },
+  "ot": {
+    "inputs": 0,
+    "cols": 9,
+    "colNames": [
+      "OT Room",
+      "Scheduled Time",
+      "Patient",
+      "Procedure",
+      "Lead Surgeon",
+      "Anaesthetist",
+      "WHO Checklist",
+      "Status",
+      "Actions"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "radiology": {
+    "inputs": 0,
+    "cols": 9,
+    "colNames": [
+      "Accession No",
+      "Patient",
+      "Modality",
+      "Body Region",
+      "Ordered By",
+      "Radiologist",
+      "Status",
+      "Report Findings",
+      "Actions"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/radiology"
+    ]
+  },
+  "telemedicine": {
+    "inputs": 5,
+    "cols": 9,
+    "colNames": [
+      "ID",
+      "UHID",
+      "Patient",
+      "Doctor",
+      "Scheduled Time",
+      "Platform",
+      "Status",
+      "Meeting Link",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "dialysis": {
+    "inputs": 5,
+    "cols": 9,
+    "colNames": [
+      "Session ID",
+      "UHID",
+      "Patient",
+      "Station",
+      "Type",
+      "Pre-Wt",
+      "Post-Wt",
+      "Status",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "maternity": {
+    "inputs": 8,
+    "cols": 9,
+    "colNames": [
+      "Record ID",
+      "Mother UHID",
+      "Mother Name",
+      "Delivery Type",
+      "Gender",
+      "Birth Wt",
+      "APGAR (1/5)",
+      "Crib No",
+      "Delivery Time"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "physiotherapy": {
+    "inputs": 4,
+    "cols": 8,
+    "colNames": [
+      "Session ID",
+      "UHID",
+      "Patient",
+      "Diagnosis",
+      "Protocol",
+      "Session #",
+      "Status",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "vaccination": {
+    "inputs": 5,
+    "cols": 9,
+    "colNames": [
+      "Entry ID",
+      "UHID",
+      "Patient",
+      "Vaccine",
+      "Dose",
+      "Batch #",
+      "Expiry",
+      "Status",
+      "Date"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "mrd": {
+    "inputs": 5,
+    "cols": 8,
+    "colNames": [
+      "Record ID",
+      "UHID",
+      "Patient",
+      "ICD-10",
+      "Shelf / Bay",
+      "Status",
+      "Borrowed By",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "lab": {
+    "inputs": 0,
+    "cols": 9,
+    "colNames": [
+      "Order ID",
+      "Patient",
+      "Test Name",
+      "Department",
+      "Sample Status",
+      "Result",
+      "Reference Range",
+      "Pathologist Verification",
+      "Action"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "bloodbank": {
+    "inputs": 0,
+    "cols": 11,
+    "colNames": [
+      "Blood Group",
+      "Component",
+      "Units Available",
+      "Expiry Range",
+      "Req ID",
+      "Patient",
+      "Group",
+      "Units",
+      "Urgency",
+      "Status",
+      "Action"
+    ],
+    "cards": 0,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "admissions": {
+    "inputs": 4,
+    "cols": 9,
+    "colNames": [
+      "Stay ID",
+      "Patient",
+      "Room",
+      "Type",
+      "Admitted Date",
+      "Discharged Date",
+      "Diagnosis",
+      "Status",
+      "Actions"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "bedboard": {
+    "inputs": 0,
+    "cols": 0,
+    "colNames": [],
+    "cards": 0,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": "ReferenceError: loadBedBoard is not defined",
+    "httpErrors": []
+  },
+  "transfers": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Transfer ID",
+      "Patient",
+      "From Bed",
+      "To Bed",
+      "Transfer Reason",
+      "Authorized By",
+      "Timestamp",
+      "Status"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/transfers"
+    ]
+  },
+  "nursing": {
+    "inputs": 6,
+    "cols": 9,
+    "colNames": [
+      "Bed #",
+      "Ward",
+      "Patient Name",
+      "Gender / Age",
+      "Blood Group",
+      "Allergies",
+      "Admission Date",
+      "Diagnosis",
+      "Action"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 3,
+    "jsError": "ReferenceError: loadNursingData is not defined",
+    "httpErrors": []
+  },
+  "comms": {
+    "inputs": 5,
+    "cols": 9,
+    "colNames": [
+      "Handover ID",
+      "Date",
+      "Ward / Dept",
+      "Shift Change",
+      "Outgoing Nurse",
+      "Incoming Nurse",
+      "Critical Patients",
+      "Pending Orders",
+      "General Remarks"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 3,
+    "jsError": "ReferenceError: loadCommsData is not defined",
+    "httpErrors": []
+  },
+  "handover": {
+    "inputs": 0,
+    "cols": 7,
+    "colNames": [
+      "Timestamp",
+      "Ward / Unit",
+      "Outgoing Nurse",
+      "Incoming Nurse",
+      "Critical Watchlist",
+      "Pending Tasks",
+      "Status"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "discharge": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Admission ID",
+      "Patient",
+      "Admit Date",
+      "Discharge Date",
+      "Primary Diagnosis",
+      "Discharge Advice",
+      "Financial Clearance",
+      "Actions"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "billing": {
+    "inputs": 6,
+    "cols": 9,
+    "colNames": [
+      "Bill ID",
+      "Patient",
+      "Room (\u20b9)",
+      "Consult (\u20b9)",
+      "Meds (\u20b9)",
+      "Total (\u20b9)",
+      "Method",
+      "Status",
+      "Actions"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "advances": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Receipt No",
+      "Patient",
+      "Admission ID",
+      "Amount Paid",
+      "Payment Mode",
+      "Collected By",
+      "Timestamp",
+      "Action"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/advances"
+    ]
+  },
+  "insurance": {
+    "inputs": 0,
+    "cols": 9,
+    "colNames": [
+      "Claim No",
+      "Patient",
+      "TPA / Insurer",
+      "Policy Number",
+      "Estimated Amount",
+      "Approved Amount",
+      "Pre-Auth Status",
+      "Claim Status",
+      "Action"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/insurance"
+    ]
+  },
+  "housekeeping": {
+    "inputs": 0,
+    "cols": 9,
+    "colNames": [
+      "Task ID",
+      "Room / Bed",
+      "Type",
+      "Assigned Cleaner",
+      "Priority",
+      "Requested At",
+      "Completed At",
+      "Status",
+      "Action"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/housekeeping"
+    ]
+  },
+  "dietetics": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Diet ID",
+      "Patient (Bed)",
+      "Diet Type",
+      "Calorie Target",
+      "Allergies / Special Instructions",
+      "Kitchen Status",
+      "Delivered At",
+      "Action"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/dietetics"
+    ]
+  },
+  "ambulance": {
+    "inputs": 0,
+    "cols": 9,
+    "colNames": [
+      "Trip ID",
+      "Vehicle Reg",
+      "Type (ALS/BLS)",
+      "Driver",
+      "Destination / Pickup",
+      "Dispatched Time",
+      "Paramedic",
+      "Status",
+      "Action"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/ambulance"
+    ]
+  },
+  "biomedical": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Asset Tag",
+      "Equipment Name",
+      "Department",
+      "Serial No",
+      "Calibration Due",
+      "Last PM",
+      "Operating Status",
+      "Actions"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/biomedical"
+    ]
+  },
+  "facility": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Ticket ID",
+      "Location",
+      "Category (HVAC/O2/Elec)",
+      "Issue Summary",
+      "Reported By",
+      "Priority",
+      "Status",
+      "Action"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/facility"
+    ]
+  },
+  "cssd": {
+    "inputs": 4,
+    "cols": 8,
+    "colNames": [
+      "Cycle ID",
+      "Autoclave Unit",
+      "Cycle Type",
+      "Items Count",
+      "Chemical Indicator",
+      "Started At",
+      "Status",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "laundry": {
+    "inputs": 4,
+    "cols": 8,
+    "colNames": [
+      "Batch ID",
+      "Ward",
+      "Linen Type",
+      "Clean Qty",
+      "Soiled Qty",
+      "Status",
+      "Last Updated",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "mortuary": {
+    "inputs": 4,
+    "cols": 9,
+    "colNames": [
+      "Entry ID",
+      "UHID",
+      "Deceased Name",
+      "Cause of Death",
+      "Cold Chamber",
+      "Received At",
+      "Status",
+      "Released To",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "security-log": {
+    "inputs": 5,
+    "cols": 9,
+    "colNames": [
+      "Log ID",
+      "Gate",
+      "Visitor Name",
+      "Badge No",
+      "Purpose",
+      "Vehicle #",
+      "Entry Time",
+      "Status",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "safety-checklists": {
+    "inputs": 5,
+    "cols": 9,
+    "colNames": [
+      "Round ID",
+      "O2 Line PSI",
+      "Vacuum PSI",
+      "Fire Panel",
+      "DG Diesel %",
+      "Inspected By",
+      "Time",
+      "Status",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "staff": {
+    "inputs": 4,
+    "cols": 6,
+    "colNames": [
+      "ID",
+      "Full Name",
+      "Role",
+      "Shift",
+      "Phone",
+      "Actions"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "rosters": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Roster ID",
+      "Staff Member",
+      "Role",
+      "Department",
+      "Date",
+      "Shift",
+      "Supervisor",
+      "Status"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/rosters"
+    ]
+  },
+  "leaves": {
+    "inputs": 0,
+    "cols": 9,
+    "colNames": [
+      "Leave ID",
+      "Staff Member",
+      "Role",
+      "Type (Casual/Sick)",
+      "From Date",
+      "To Date",
+      "Reason",
+      "Status",
+      "Actions"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/leaves"
+    ]
+  },
+  "capa": {
+    "inputs": 0,
+    "cols": 8,
+    "colNames": [
+      "Incident ID",
+      "Category",
+      "Severity",
+      "Location",
+      "Description",
+      "Reported Date",
+      "CAPA Status",
+      "Actions"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": [
+      "404 http://127.0.0.1:5077/api/capa"
+    ]
+  },
+  "audit": {
+    "inputs": 0,
+    "cols": 7,
+    "colNames": [
+      "Log ID",
+      "Timestamp",
+      "Table",
+      "Record ID",
+      "Action",
+      "Details",
+      "User"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "defects": {
+    "inputs": 3,
+    "cols": 6,
+    "colNames": [
+      "ID",
+      "Logged At",
+      "Category",
+      "Severity",
+      "Status",
+      "Description"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "spc": {
+    "inputs": 0,
+    "cols": 0,
+    "colNames": [],
+    "cards": 0,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "infection-control": {
+    "inputs": 6,
+    "cols": 10,
+    "colNames": [
+      "Case ID",
+      "UHID",
+      "Patient",
+      "Ward",
+      "HAI Type",
+      "Microorganism",
+      "Isolation",
+      "Alert",
+      "Reported At",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "patient-feedback": {
+    "inputs": 4,
+    "cols": 8,
+    "colNames": [
+      "Feedback ID",
+      "UHID",
+      "Department",
+      "Rating",
+      "Comments",
+      "Status",
+      "Resolution",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "mm-reviews": {
+    "inputs": 6,
+    "cols": 9,
+    "colNames": [
+      "Review ID",
+      "UHID",
+      "Patient",
+      "Primary Diagnosis",
+      "Reviewer",
+      "RCA Category",
+      "Status",
+      "Review Date",
+      "Action"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "users": {
+    "inputs": 0,
+    "cols": 7,
+    "colNames": [
+      "User ID",
+      "Username",
+      "Role Profile",
+      "Full Name",
+      "Email",
+      "Created At",
+      "Actions"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "departments": {
+    "inputs": 5,
+    "cols": 15,
+    "colNames": [
+      "Code",
+      "Department",
+      "Location",
+      "Doctors",
+      "Scope",
+      "Phone",
+      "Doctor ID",
+      "Doctor Name",
+      "Department",
+      "Specialization",
+      "Qualifications",
+      "Experience",
+      "OPD Room",
+      "Fee",
+      "Contact"
+    ],
+    "cards": 3,
+    "nestedCards": 0,
+    "headers": 3,
+    "jsError": "ReferenceError: loadDepartments is not defined",
+    "httpErrors": []
+  },
+  "rooms": {
+    "inputs": 4,
+    "cols": 6,
+    "colNames": [
+      "ID",
+      "Room No.",
+      "Type",
+      "Status",
+      "Rate / Day",
+      "Actions"
+    ],
+    "cards": 2,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  },
+  "backup": {
+    "inputs": 0,
+    "cols": 4,
+    "colNames": [
+      "Snapshot Filename",
+      "Size",
+      "Created Timestamp",
+      "Integrity Check"
+    ],
+    "cards": 1,
+    "nestedCards": 0,
+    "headers": 1,
+    "jsError": null,
+    "httpErrors": []
+  }
+}
