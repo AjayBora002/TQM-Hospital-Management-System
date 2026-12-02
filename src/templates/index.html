@@ -516,6 +516,21 @@
                 {% include 'partials/admin.html' %}
                 {% include 'partials/portal.html' %}
 
+                <!-- Graceful RBAC 403 Recovery Panel (Phase 6) -->
+                <section id="tab-access-denied" class="tab-panel">
+                    <div class="card error-recovery-card" role="alert">
+                        <div style="font-family:var(--font-family-mono); font-size:12px; color:var(--color-danger); text-transform:uppercase; letter-spacing:0.06em;">Access Restricted (403)</div>
+                        <h2 id="accessDeniedTitle" class="module-title" style="margin-top:6px;">You do not have access to this module</h2>
+                        <p id="accessDeniedMessage" class="module-subtitle" style="margin:6px 0 16px;">Contact your administrator or switch to an authorized role.</p>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-primary" onclick="switchTab('dashboard')">Back to workspace</button>
+                            {% if demo_enabled %}
+                            <button type="button" class="btn btn-secondary" onclick="executeSwitchRole()">Switch role</button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </section>
+
                 </main>
             </div>
         </div>
@@ -907,10 +922,11 @@
         </div>
     </div>
 
-    <!-- Notification Toast -->
-    <div id="toast">
+    <!-- Notification Toast (Supports 8-second Undo action) -->
+    <div id="toast" role="status" aria-live="polite">
         <span id="toastIcon">✓</span>
         <span id="toastMsg">Action completed successfully</span>
+        <button type="button" id="toastUndoBtn" class="btn btn-secondary btn-sm" hidden style="margin-left:8px;">Undo</button>
     </div>
 
     <!-- Footer -->

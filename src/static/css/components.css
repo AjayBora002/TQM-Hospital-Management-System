@@ -514,6 +514,18 @@
   color: var(--color-text-main);
 }
 
+.error-recovery-card {
+  max-width: 560px;
+  border-left: 3px solid var(--color-danger);
+}
+
+#toastUndoBtn {
+  padding: 3px 10px;
+  font-size: 12px;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
 .table-card table,
 .data-table {
   width: 100%;

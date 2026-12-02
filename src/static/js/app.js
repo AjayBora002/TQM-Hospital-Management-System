@@ -45,11 +45,13 @@ window.escapeHtml = escapeHtml;
     };
 })();
 
-// Toast notification handler (accepts boolean isError OR level string: 'success'|'error'|'warning'|'info')
-function showToast(msg, isErrorOrLevel = false) {
+// Toast notification handler (accepts boolean isError OR level string + optional 8s Undo action)
+let toastDismissTimer = null;
+function showToast(msg, isErrorOrLevel = false, options = {}) {
     const toast = document.getElementById('toast');
     const toastMsg = document.getElementById('toastMsg');
     const toastIcon = document.getElementById('toastIcon');
+    const undoBtn = document.getElementById('toastUndoBtn');
     if (!toast || !toastMsg || !toastIcon) return;
 
     let level = 'success';
@@ -62,9 +64,35 @@ function showToast(msg, isErrorOrLevel = false) {
     }
 
     toastMsg.innerText = msg;
-    toastIcon.innerText = level === 'error' ? '✕' : level === 'warning' ? '⚠' : level === 'info' ? 'ℹ' : '✓';
+    toastIcon.innerText = level === 'error' ? '!' : level === 'warning' ? '!' : level === 'info' ? 'i' : '✓';
+
+    if (undoBtn) {
+        if (options && typeof options.onUndo === 'function') {
+            undoBtn.hidden = false;
+            undoBtn.textContent = options.undoLabel || 'Undo';
+            undoBtn.onclick = async () => {
+                undoBtn.disabled = true;
+                try {
+                    await options.onUndo();
+                } finally {
+                    undoBtn.disabled = false;
+                    undoBtn.hidden = true;
+                    toast.className = '';
+                }
+            };
+        } else {
+            undoBtn.hidden = true;
+            undoBtn.onclick = null;
+        }
+    }
+
+    const duration = (options && options.durationMs) || (options && options.onUndo ? 8000 : 3600);
     toast.className = level === 'error' ? 'show toast-error' : 'show toast-success';
-    setTimeout(() => { toast.className = ''; }, 3400);
+    clearTimeout(toastDismissTimer);
+    toastDismissTimer = setTimeout(() => {
+        toast.className = '';
+        if (undoBtn) undoBtn.hidden = true;
+    }, duration);
 }
 
 // Q07 Modal Dialog Trigger
@@ -90,6 +118,18 @@ document.getElementById('modalConfirmBtn').addEventListener('click', () => {
 // Tab Switching & Navigation
 function switchTab(tabId, pushHash = true) {
     if (!tabId) tabId = 'dashboard';
+    const targetNavBtn = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
+    if (activeUserRole && targetNavBtn && !isNavItemAllowedForRole(targetNavBtn, activeUserRole, currentPermissions)) {
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        const deniedPanel = document.getElementById('tab-access-denied');
+        const label = targetNavBtn.querySelector('.nav-label')?.textContent?.trim() || tabId;
+        const titleEl = document.getElementById('accessDeniedTitle');
+        const msgEl = document.getElementById('accessDeniedMessage');
+        if (titleEl) titleEl.textContent = `You do not have access to ${label}`;
+        if (msgEl) msgEl.textContent = `Your active role (${activeUserRole}) cannot open ${label}. Contact your admin or switch role.`;
+        if (deniedPanel) deniedPanel.classList.add('active');
+        return;
+    }
     currentTab = tabId;
 
     if (pushHash) {
@@ -983,10 +1023,10 @@ function resetPatientForm() {
 }
 
 function confirmDeletePatient(id, name) {
-    openConfirmModal('Delete Patient Record', `Are you sure you want to permanently remove patient '${name}'? Any allocated bed will be automatically cleared. This action is audited.`, async () => {
+    openConfirmModal('Delete Patient Record', `Remove patient '${name}' (#${id})? Any allocated bed will be released.`, async () => {
         const res = await fetch(`/api/patients/${id}`, { method: 'DELETE' });
         if (res.ok) {
-            showToast('Patient deleted and allocated room cleared');
+            showToast(`Patient '${name}' removed and room cleared`);
             loadPatients();
             loadRooms();
             loadRoomChoices();
@@ -1076,9 +1116,9 @@ function resetDoctorForm() {
 }
 
 function confirmDeleteDoctor(id, name) {
-    openConfirmModal('Delete Doctor Record', `Are you sure you want to delete '${name}'?`, async () => {
+    openConfirmModal('Delete Doctor Record', `Remove Dr. ${name.replace(/^Dr\.\s*/i, '')} (#${id}) from the directory?`, async () => {
         await fetch(`/api/doctors/${id}`, { method: 'DELETE' });
-        showToast('Doctor deleted');
+        showToast(`Doctor '${name}' removed`);
         loadDoctors();
         loadDashboardData();
     });
@@ -1141,6 +1181,7 @@ async function loadAppointments() {
 
 async function saveAppointment(e) {
     e.preventDefault();
+    const form = e.target;
     const id = document.getElementById('appt-id').value;
     const patientId = document.getElementById('appt-patient-id').value;
     if (!patientId) {
@@ -1156,34 +1197,38 @@ async function saveAppointment(e) {
     };
     const url = id ? `/api/appointments/${id}` : '/api/appointments';
     const method = id ? 'PUT' : 'POST';
-    const res = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)});
-    if (res.ok) {
-        const apptPatientName = document.getElementById('appt-patient-name')?.value?.trim() || 'Patient';
-        const apptTime = payload.appt_time;
-        showToast('Appointment booked');
-        resetApptForm();
-        loadAppointments();
-        loadDashboardData();
-        if (window.hmsUiPolish && window.hmsUiPolish.showNextStepBanner) {
-            window.hmsUiPolish.showNextStepBanner(
-                'appt-form',
-                `Appointment scheduled for ${escapeHtml(apptPatientName)} (${escapeHtml(payload.appt_date)} ${escapeHtml(apptTime)}).`,
-                hasModulePermission(currentPermissions, 'opd_desk', 'view') ? 'Open check-in desk?' : 'Create bill?',
-                () => switchTab(hasModulePermission(currentPermissions, 'opd_desk', 'view') ? 'opd-desk' : 'billing')
-            );
+    const submitTask = async () => {
+        const res = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+        if (res.ok) {
+            const apptPatientName = document.getElementById('appt-patient-name')?.value?.trim() || 'Patient';
+            const apptTime = payload.appt_time;
+            showToast('Appointment booked');
+            resetApptForm();
+            loadAppointments();
+            loadDashboardData();
+            if (window.hmsUiPolish && window.hmsUiPolish.showNextStepBanner) {
+                window.hmsUiPolish.showNextStepBanner(
+                    'appt-form',
+                    `Appointment scheduled for ${escapeHtml(apptPatientName)} (${escapeHtml(payload.appt_date)} ${escapeHtml(apptTime)}).`,
+                    hasModulePermission(currentPermissions, 'opd_desk', 'view') ? 'Open check-in desk?' : 'Create bill?',
+                    () => switchTab(hasModulePermission(currentPermissions, 'opd_desk', 'view') ? 'opd-desk' : 'billing')
+                );
+            }
+        } else {
+            const err = await res.json().catch(() => ({}));
+            showToast(err.message || err.error || 'Error booking appointment', true);
+            const indicator = document.getElementById('slot-conflict-indicator');
+            if (indicator && err.message) {
+                indicator.style.display = 'block';
+                indicator.style.background = 'rgba(239, 68, 68, 0.15)';
+                indicator.style.color = '#ef4444';
+                indicator.style.border = '1px solid #ef4444';
+                indicator.innerHTML = `<strong>Slot Conflict:</strong> ${escapeHtml(err.message)}`;
+            }
         }
-    } else {
-        const err = await res.json();
-        showToast(err.message || err.error || 'Error booking appointment', true);
-        const indicator = document.getElementById('slot-conflict-indicator');
-        if (indicator && err.message) {
-            indicator.style.display = 'block';
-            indicator.style.background = 'rgba(239, 68, 68, 0.15)';
-            indicator.style.color = '#ef4444';
-            indicator.style.border = '1px solid #ef4444';
-            indicator.innerHTML = `⚠️ <strong>Poka-Yoke Error Prevention:</strong> ${err.message}`;
-        }
-    }
+    };
+    if (window.hmsUiPolish) await window.hmsUiPolish.runWithSubmitLock(form, submitTask);
+    else await submitTask();
 }
 
 function editAppt(a) {
@@ -1290,12 +1335,41 @@ function selectApptSlot(slot) {
     checkApptConflict();
 }
 
-function confirmDeleteAppt(id) {
-    openConfirmModal('Cancel Appointment', `Delete appointment #${id}?`, async () => {
-        await fetch(`/api/appointments/${id}`, { method: 'DELETE' });
-        showToast('Appointment deleted');
+function confirmDeleteAppt(id, patientName = '', apptTime = '') {
+    const desc = (patientName && apptTime)
+        ? `Cancel appointment for ${patientName} at ${apptTime}?`
+        : (patientName ? `Cancel appointment #${id} for ${patientName}?` : `Cancel appointment #${id}?`);
+    openConfirmModal('Cancel Appointment', desc, async () => {
+        const res = await fetch(`/api/appointments/${id}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'Cancelled', reason: 'Cancelled by staff' })
+        });
+        if (!res.ok) {
+            await fetch(`/api/appointments/${id}`, { method: 'DELETE' });
+        }
         loadAppointments();
         loadDashboardData();
+        showToast(
+            patientName ? `Cancelled appointment for ${patientName}` : `Appointment #${id} cancelled`,
+            'warning',
+            {
+                durationMs: 8000,
+                undoLabel: 'Undo',
+                onUndo: async () => {
+                    const undoRes = await fetch(`/api/appointments/${id}/status`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: 'Scheduled', reason: 'Undo cancellation' })
+                    });
+                    if (undoRes.ok) {
+                        showToast(`Restored appointment #${id}`);
+                        loadAppointments();
+                        loadDashboardData();
+                    }
+                }
+            }
+        );
     });
 }
 
@@ -1564,20 +1638,37 @@ async function loadBills() {
     `).join('');
 }
 
-async function togglePaymentStatus(id, currentStatus) {
+async function togglePaymentStatus(id, currentStatus, patientName = '') {
     const newStatus = currentStatus === 'Paid' ? 'Pending' : 'Paid';
-    await fetch(`/api/bills/${id}/status`, {
+    const res = await fetch(`/api/bills/${id}/status`, {
         method: 'PUT',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({ payment_status: newStatus })
     });
-    showToast(`Bill marked as ${newStatus}`);
-    loadBills();
-    loadDashboardData();
+    if (res.ok) {
+        loadBills();
+        loadDashboardData();
+        const label = patientName ? `Bill #${id} (${patientName}) marked ${newStatus}` : `Bill #${id} marked ${newStatus}`;
+        showToast(label, 'success', {
+            durationMs: 8000,
+            undoLabel: 'Undo',
+            onUndo: async () => {
+                await fetch(`/api/bills/${id}/status`, {
+                    method: 'PUT',
+                    headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify({ payment_status: currentStatus })
+                });
+                loadBills();
+                loadDashboardData();
+                showToast(`Reverted Bill #${id} to ${currentStatus}`);
+            }
+        });
+    }
 }
 
 async function saveBill(e) {
     e.preventDefault();
+    const form = e.target;
     const patientId = document.getElementById('bill-patient-id').value;
     if (!patientId) {
         showToast('Please select a valid patient using auto-complete', true);
@@ -1591,30 +1682,34 @@ async function saveBill(e) {
         payment_method: document.getElementById('bill-method').value,
         payment_status: document.getElementById('bill-status').value
     };
-    const res = await fetch('/api/bills', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify(payload)
-    });
-    if (res.ok) {
-        const savedBill = await res.json().catch(() => ({}));
-        const totalAmt = (payload.room_charges + payload.consultation_charges + payload.medicine_charges).toFixed(2);
-        const billPatientName = document.getElementById('bill-patient-name')?.value?.trim() || 'Patient';
-        showToast('Invoice generated');
-        resetBillForm();
-        loadBills();
-        loadDashboardData();
-        if (window.hmsUiPolish && window.hmsUiPolish.showNextStepBanner) {
-            window.hmsUiPolish.showNextStepBanner(
-                'bill-form',
-                `Bill saved for ${escapeHtml(billPatientName)} (₹${totalAmt}).`,
-                savedBill.bill_id ? 'Print receipt?' : null,
-                () => savedBill.bill_id && window.hmsOpenBillReceipt(savedBill.bill_id)
-            );
+    const submitTask = async () => {
+        const res = await fetch('/api/bills', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            const savedBill = await res.json().catch(() => ({}));
+            const totalAmt = (payload.room_charges + payload.consultation_charges + payload.medicine_charges).toFixed(2);
+            const billPatientName = document.getElementById('bill-patient-name')?.value?.trim() || 'Patient';
+            showToast('Invoice generated');
+            resetBillForm();
+            loadBills();
+            loadDashboardData();
+            if (window.hmsUiPolish && window.hmsUiPolish.showNextStepBanner) {
+                window.hmsUiPolish.showNextStepBanner(
+                    'bill-form',
+                    `Bill saved for ${escapeHtml(billPatientName)} (₹${totalAmt}).`,
+                    savedBill.bill_id ? 'Print receipt?' : null,
+                    () => savedBill.bill_id && window.hmsOpenBillReceipt(savedBill.bill_id)
+                );
+            }
+        } else {
+            showToast('Failed to generate invoice', true);
         }
-    } else {
-        showToast('Failed to generate invoice', true);
-    }
+    };
+    if (window.hmsUiPolish) await window.hmsUiPolish.runWithSubmitLock(form, submitTask);
+    else await submitTask();
 }
 
 window.hmsOpenBillReceipt = async function(billId) {
@@ -1640,10 +1735,11 @@ function resetBillForm() {
     updateBillCalculatedTotal();
 }
 
-function confirmDeleteBill(id) {
-    openConfirmModal('Delete Invoice', `Are you sure you want to delete invoice #${id}?`, async () => {
+function confirmDeleteBill(id, patientName = '') {
+    const msg = patientName ? `Delete invoice #${id} for ${patientName}?` : `Delete invoice #${id}?`;
+    openConfirmModal('Delete Invoice', msg, async () => {
         await fetch(`/api/bills/${id}`, { method: 'DELETE' });
-        showToast('Invoice deleted');
+        showToast(`Invoice #${id} deleted`);
         loadBills();
         loadDashboardData();
     });
@@ -3202,12 +3298,55 @@ window.hmsLoadPatientTimeline = async function(patientId) {
     } catch(e) {}
 };
 
-window.hmsSearchEmrTimeline = function() {
-    const val = document.getElementById('emrSearchPatientInput').value.trim();
+window.hmsResetEmrView = function() {
+    const inp = document.getElementById('emrSearchPatientInput');
+    if (inp) { inp.value = ''; inp.focus(); }
+    const cont = document.getElementById('emrTimelineContainer');
+    if (cont && window.hmsUiPolish) {
+        cont.innerHTML = window.hmsUiPolish.renderEmptyStateHtml(
+            '360° Medical Record Timeline',
+            'Search a patient above or press / to open your Recent patients.',
+            'Search / Recent patients',
+            'openGlobalSearch()'
+        );
+    }
+};
+
+window.hmsSearchEmrTimeline = async function() {
+    const val = (document.getElementById('emrSearchPatientInput')?.value || '').trim();
+    const cont = document.getElementById('emrTimelineContainer');
+    if (val) {
+        if (cont) cont.innerHTML = '<div class="card" style="padding:18px;"><div class="skeleton-block skeleton-line"></div><div class="skeleton-block skeleton-line short"></div></div>';
+        try {
+            const res = await fetch(`/api/patients?q=${encodeURIComponent(val)}`);
+            const matches = res.ok ? await res.json() : [];
+            if (Array.isArray(matches) && matches.length > 0) {
+                const p = matches[0];
+                selectPatientContext(p);
+                recordRecentItem({ type: 'patient', id: p.patient_id, label: p.full_name, sub: `${p.uhid || ''} · ${p.phone || ''}`, tab: 'emr', patient: p });
+                await window.hmsLoadPatientTimeline(p.patient_id);
+                if (cont && !cont.querySelector('.emr-back-bar')) {
+                    const bar = document.createElement('div');
+                    bar.className = 'emr-back-bar';
+                    bar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;';
+                    bar.innerHTML = `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsResetEmrView()">← Back to list</button><span style="font-size:12px; color:var(--color-text-muted); font-family:var(--font-family-mono);">Medical records / ${escapeHtml(p.full_name)}</span>`;
+                    cont.insertBefore(bar, cont.firstChild);
+                }
+                return;
+            }
+        } catch (_) {}
+    }
     if (window.currentPatientContext) {
-        window.hmsLoadPatientTimeline(window.currentPatientContext.patient_id);
+        await window.hmsLoadPatientTimeline(window.currentPatientContext.patient_id);
+        if (cont && !cont.querySelector('.emr-back-bar')) {
+            const bar = document.createElement('div');
+            bar.className = 'emr-back-bar';
+            bar.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;';
+            bar.innerHTML = `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsResetEmrView()">← Back to list</button><span style="font-size:12px; color:var(--color-text-muted); font-family:var(--font-family-mono);">Medical records / ${escapeHtml(window.currentPatientContext.full_name || 'Patient')}</span>`;
+            cont.insertBefore(bar, cont.firstChild);
+        }
     } else {
-        showToast('Please select a patient from the banner or search bar first.');
+        showToast('Enter a patient name/UHID or pick from / Global Search.', true);
     }
 };
 

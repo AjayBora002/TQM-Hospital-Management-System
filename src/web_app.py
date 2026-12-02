@@ -175,5 +175,50 @@ def index():
     )
 
 
+@app.errorhandler(403)
+def handle_forbidden(e):
+    from flask import jsonify
+    if flask_request.path.startswith("/api/"):
+        return jsonify({"error": "Access denied for your active role."}), 403
+    return render_template(
+        "error.html",
+        code=403,
+        title=APP_TITLE,
+        category="Access Restricted",
+        heading="You do not have access to this page",
+        message="You do not have access to the requested clinical module. Contact your administrator or switch to an authorized role."
+    ), 403
+
+
+@app.errorhandler(404)
+def handle_not_found(e):
+    from flask import jsonify
+    if flask_request.path.startswith("/api/"):
+        return jsonify({"error": "Resource not found."}), 404
+    return render_template(
+        "error.html",
+        code=404,
+        title=APP_TITLE,
+        category="Not Found",
+        heading="Page not found",
+        message="The link or module you opened does not exist or may have moved. Return to your workspace or switch roles below."
+    ), 404
+
+
+@app.errorhandler(500)
+def handle_server_error(e):
+    from flask import jsonify
+    if flask_request.path.startswith("/api/"):
+        return jsonify({"error": "Unexpected internal error. Please try again."}), 500
+    return render_template(
+        "error.html",
+        code=500,
+        title=APP_TITLE,
+        category="Server Notice",
+        heading="Something went wrong",
+        message="We could not complete your request safely. Return to your workspace and retry the action, or contact support if this continues."
+    ), 500
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ code }} · {{ title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+</head>
+<body style="background: var(--color-bg-base); color: var(--color-text-main); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; margin: 0;">
+    <main class="card" style="max-width: 520px; width: 100%; border-left: 3px solid {% if code == 403 %}var(--color-danger){% else %}var(--color-primary){% endif %};">
+        <div style="font-family: var(--font-family-mono); font-size: 12px; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.08em;">
+            HTTP {{ code }} · {{ category }}
+        </div>
+        <h1 style="font-family: var(--font-heading); font-size: 28px; margin: 8px 0 10px; color: var(--color-text-main);">{{ heading }}</h1>
+        <p style="font-size: 14px; color: var(--color-text-muted); line-height: 1.55; margin: 0 0 20px;">
+            {{ message }}
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+            <a href="/" class="btn btn-primary">Back to workspace</a>
+            <a href="/login#demoAccessSection" class="btn btn-secondary">Switch role</a>
+        </div>
+    </main>
+</body>
+</html>
