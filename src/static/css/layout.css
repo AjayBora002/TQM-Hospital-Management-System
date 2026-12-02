@@ -567,6 +567,8 @@ body.hms-app-body {
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
 .breadcrumbs {
@@ -594,17 +596,17 @@ body.hms-app-body {
 
 .breadcrumb-active {
   color: var(--color-text-main);
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-  font-weight: 500;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  flex-shrink: 0;
 }
 
 .switch-role-link {

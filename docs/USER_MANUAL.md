@@ -267,12 +267,16 @@ To print any document, open its preview in the application and click the **Print
 ## 7. Keyboard Shortcuts, Themes & Responsive Views
 
 - **Dark / Light Theme Toggle**: Respects OS `prefers-color-scheme` on initial visit and persists user choice in `localStorage`.
-- **Keyboard Shortcuts**:
-  - `/` — Open Global Patient Search (Name, UHID, or Phone)
+- **Keyboard Shortcuts & Ergonomics**:
+  - `/` — Open Global Patient Search & **Recent (Last 5)** patient history
   - `g` then `d` — Navigate directly to Dashboard
   - `Ctrl + K` — Open Module Command Palette
-  - `?` — Open Keyboard Shortcuts Help modal
-  - `Esc` — Close any active modal or print overlay
+  - `Enter` / `Ctrl + Enter` — Advance to the next form field or submit with the sticky Save bar
+  - `?` — Open Keyboard Shortcuts & contextual **5-step Page Guide** help drawer
+  - `Esc` — Close any active modal, print overlay, or row-click **Slide-Over Detail Drawer**
+- **Workflow Safety & Mobile Ergonomics**:
+  - **My tasks & Progressive Forms**: Sidebar groups start collapsed cleanly around a pinned **My tasks** block, long forms collapse optional fields inside **More details**, and completed saves display direct next-step actions (e.g., **Book an appointment?** or **Print receipt?**).
+  - **8-Second Undo & Safe Tables**: Cancellations and payment toggles name the patient/bill explicitly before confirming and surface an **Undo** action for 8 seconds; dense tables display 6 key columns with a **Columns** toggle, sticky filters, and `44px` touch targets on `390px` mobile screens.
 - **Refreshed Role Landing Views (`1440px` / `390px`)**:
   - Doctor EMR (`/#emr`): [Desktop](../screenshots/role_doctor_desktop.png) · [Mobile](../screenshots/role_doctor_mobile_390.png)
   - Receptionist Front Office (`/#patients`): [Desktop](../screenshots/role_receptionist_desktop.png) · [Mobile](../screenshots/role_receptionist_mobile_390.png)

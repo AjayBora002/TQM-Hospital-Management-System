@@ -1161,7 +1161,11 @@ async function loadAppointments() {
         return;
     }
     const canEdit = hasModulePermission(currentPermissions, 'front_office', 'edit') || hasModulePermission(currentPermissions, 'front_office', 'create');
-    tbody.innerHTML = data.map(a => `
+    window._hmsApptsCache = window._hmsApptsCache || {};
+    data.forEach(a => { window._hmsApptsCache[a.appointment_id] = a; });
+    tbody.innerHTML = data.map(a => {
+        const isTerminal = ['Cancelled', 'Completed', 'No-show'].includes(a.status);
+        return `
         <tr data-record-type="appointment" data-record-id="${a.appointment_id}" data-record-name="${escapeHtml(a.patient)} (${escapeHtml(a.appt_time)})" data-status="${escapeHtml(a.status)}" data-date="${escapeHtml(a.appt_date)}">
             <td><span class="mono-num" style="font-weight:600;">#${a.appointment_id}</span></td>
             <td><strong>${escapeHtml(a.patient)}</strong></td>
@@ -1172,11 +1176,12 @@ async function loadAppointments() {
             <td>
                 <div style="display:inline-flex; gap:4px; align-items:center;">
                     ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick='editAppt(${JSON.stringify(a)})'>Edit</button>` : ''}
-                    ${canEdit ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteAppt(${a.appointment_id}, '${escapeHtml(a.patient).replace(/'/g, "\\'")}', '${escapeHtml(a.appt_time)}')">Cancel</button>` : ''}
+                    ${(canEdit && !isTerminal) ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteAppt(${a.appointment_id}, '${escapeHtml(a.patient).replace(/'/g, "\\'")}', '${escapeHtml(a.appt_time)}')">Cancel</button>` : ''}
                 </div>
             </td>
         </tr>
-    `).join('');
+    `;
+    }).join('');
 }
 
 async function saveAppointment(e) {
@@ -1271,7 +1276,13 @@ async function checkApptConflict() {
         const res = await fetch('/api/appointments/check-conflict', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ doctor_id: docId, patient_id: patId, appt_date: date, appt_time: time, exclude_id: excludeId })
+            body: JSON.stringify({
+                doctor_id: docId ? parseInt(docId, 10) : 0,
+                patient_id: patId ? parseInt(patId, 10) : 0,
+                appt_date: date,
+                appt_time: time,
+                exclude_id: excludeId ? parseInt(excludeId, 10) : null
+            })
         });
         const data = await res.json();
         if (indicator) {
@@ -1339,6 +1350,7 @@ function confirmDeleteAppt(id, patientName = '', apptTime = '') {
     const desc = (patientName && apptTime)
         ? `Cancel appointment for ${patientName} at ${apptTime}?`
         : (patientName ? `Cancel appointment #${id} for ${patientName}?` : `Cancel appointment #${id}?`);
+    const cached = (window._hmsApptsCache && window._hmsApptsCache[id]) ? { ...window._hmsApptsCache[id] } : null;
     openConfirmModal('Cancel Appointment', desc, async () => {
         const res = await fetch(`/api/appointments/${id}/status`, {
             method: 'PUT',
@@ -1350,32 +1362,51 @@ function confirmDeleteAppt(id, patientName = '', apptTime = '') {
         }
         loadAppointments();
         loadDashboardData();
-        showToast(
-            patientName ? `Cancelled appointment for ${patientName}` : `Appointment #${id} cancelled`,
-            'warning',
-            {
-                durationMs: 8000,
-                undoLabel: 'Undo',
-                onUndo: async () => {
-                    const undoRes = await fetch(`/api/appointments/${id}/status`, {
-                        method: 'PUT',
+        const toastOpts = { durationMs: 8000 };
+        if (cached) {
+            toastOpts.undoLabel = 'Undo';
+            toastOpts.onUndo = async () => {
+                const [pRes, dRes] = await Promise.all([
+                    fetch(`/api/patients?q=${encodeURIComponent(cached.patient)}`),
+                    fetch('/api/doctors/choices')
+                ]);
+                const patients = pRes.ok ? await pRes.json() : [];
+                const doctors = dRes.ok ? await dRes.json() : [];
+                const pat = Array.isArray(patients) ? patients.find(p => p.full_name === cached.patient) : null;
+                const doc = Array.isArray(doctors) ? doctors.find(d => String(d.label || '').startsWith(cached.doctor)) : null;
+                if (pat && doc) {
+                    const rebookRes = await fetch('/api/appointments', {
+                        method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ status: 'Scheduled', reason: 'Undo cancellation' })
+                        body: JSON.stringify({
+                            patient_id: pat.patient_id,
+                            doctor_id: doc.id,
+                            appt_date: cached.appt_date,
+                            appt_time: cached.appt_time,
+                            status: 'Scheduled'
+                        })
                     });
-                    if (undoRes.ok) {
-                        showToast(`Restored appointment #${id}`);
+                    if (rebookRes.ok) {
+                        showToast(`Restored appointment for ${cached.patient} at ${cached.appt_time}`);
                         loadAppointments();
                         loadDashboardData();
                     }
                 }
-            }
+            };
+        }
+        showToast(
+            patientName ? `Cancelled appointment for ${patientName}` : `Appointment #${id} cancelled`,
+            'warning',
+            toastOpts
         );
     });
 }
 
 // --- ROOMS API ---
 async function loadRooms() {
+    if (!hasModulePermission(currentPermissions, 'inpatient', 'view')) return;
     const res = await fetch('/api/rooms');
+    if (!res.ok) return;
     const data = await res.json();
     const tbody = document.getElementById('rooms-table-body');
     tbody.innerHTML = data.map(r => `
@@ -2511,7 +2542,11 @@ async function loadDoctorChoicesForRx() {
             const sel = document.getElementById('rx-doctor-id');
             if (sel) {
                 sel.innerHTML = '<option value="">-- Select Doctor --</option>' +
-                    docs.map(d => `<option value="${d.doctor_id}">${escapeHtml(d.full_name)} (${escapeHtml(d.department)})</option>`).join('');
+                    docs.map(d => {
+                        const did = d.id ?? d.doctor_id ?? '';
+                        const lbl = d.label || (d.full_name ? `${d.full_name}${d.department ? ` (${d.department})` : ''}` : `Doctor #${did}`);
+                        return `<option value="${did}">${escapeHtml(lbl)}</option>`;
+                    }).join('');
             }
         }
     } catch (e) {
@@ -2528,7 +2563,13 @@ async function loadMedicineChoicesForRx() {
             const sel = document.getElementById('rx-medicine-id');
             if (sel) {
                 sel.innerHTML = '<option value="">-- Select Pharmacy Item --</option>' +
-                    rxMedicinesList.map(m => `<option value="${m.medicine_id}" data-name="${escapeHtml(m.name)}" data-stock="${m.stock_qty}">${escapeHtml(m.name)} (Stock: ${m.stock_qty})</option>`).join('');
+                    rxMedicinesList.map(m => {
+                        const mid = (m.medicine_id !== undefined && m.medicine_id !== null) ? m.medicine_id : (m.formulary_id ?? m.id ?? '');
+                        const meta = (m.stock_qty !== undefined && m.stock_qty !== null)
+                            ? `Stock: ${m.stock_qty}`
+                            : (m.strength || m.form || m.category || 'Formulary');
+                        return `<option value="${mid}" data-name="${escapeHtml(m.name)}" data-stock="${m.stock_qty ?? ''}">${escapeHtml(m.name)} (${escapeHtml(meta)})</option>`;
+                    }).join('');
             }
         }
     } catch (e) {
@@ -2580,8 +2621,8 @@ async function savePrescription(e) {
     const did = document.getElementById('rx-doctor-id').value;
     const mid = document.getElementById('rx-medicine-id').value;
     const dosage = document.getElementById('rx-dosage').value.trim();
-    const freq = document.getElementById('rx-frequency').value;
-    const dur = document.getElementById('rx-duration').value;
+    const freq = (document.getElementById('rx-frequency')?.value || '').trim() || 'Twice daily (BD)';
+    const dur = document.getElementById('rx-duration')?.value || '5';
     const instr = document.getElementById('rx-instructions').value.trim();
 
     if (!pid) {
@@ -2771,21 +2812,24 @@ async function initApp() {
         async (item) => {
             document.getElementById('rx-patient-id').value = item.id;
             try {
-                const res = await fetch(`/api/patients/${item.id}`);
+                const res = await fetch(`/api/patients?q=${encodeURIComponent(item.label || '')}`);
                 if (res.ok) {
-                    const p = await res.json();
-                    document.getElementById('rx-patient-allergies').value = p.allergies || 'None';
-                    const notice = document.getElementById('rx-patient-allergy-notice');
-                    if (notice) {
-                        if (p.allergies && p.allergies !== 'None') {
-                            notice.innerHTML = `<span class="badge-allergy">⚠️ Allergy: ${escapeHtml(p.allergies)}</span>`;
-                            notice.style.display = 'block';
-                        } else {
-                            notice.innerHTML = `<span style="color:var(--success);">✓ No allergies documented</span>`;
-                            notice.style.display = 'block';
+                    const list = await res.json();
+                    const p = Array.isArray(list) ? (list.find(x => String(x.patient_id) === String(item.id)) || list[0]) : null;
+                    if (p) {
+                        document.getElementById('rx-patient-allergies').value = p.allergies || 'None';
+                        const notice = document.getElementById('rx-patient-allergy-notice');
+                        if (notice) {
+                            if (p.allergies && p.allergies !== 'None') {
+                                notice.innerHTML = `<span class="badge-allergy">⚠️ Allergy: ${escapeHtml(p.allergies)}</span>`;
+                                notice.style.display = 'block';
+                            } else {
+                                notice.innerHTML = `<span style="color:var(--success);">✓ No allergies documented</span>`;
+                                notice.style.display = 'block';
+                            }
                         }
+                        checkPrescriptionAllergyWarning();
                     }
-                    checkPrescriptionAllergyWarning();
                 }
             } catch (e) {
                 console.error(e);
@@ -3214,18 +3258,20 @@ window.hmsCheckOutVisitor = async function(id) {
 
 window.hmsLoadTriage = async function() {
     try {
-        const res = await fetch('/api/triage');
-        const list = await res.json();
+        const res = await fetch('/api/triage/queue');
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.queue || []);
         const tbody = document.getElementById('triageTableBody');
         if (!tbody) return;
         tbody.innerHTML = list.map(t => `
             <tr>
-                <td>${t.created_at || 'Just now'}</td>
+                <td>${escapeHtml(t.created_at || t.arrival_time || 'Just now')}</td>
                 <td><strong>${escapeHtml(t.patient_name || 'Patient')}</strong></td>
-                <td><span class="badge ${t.category && t.category.includes('Level 1') ? 'badge-danger' : t.category && t.category.includes('Level 2') ? 'badge-warning' : 'badge-info'}">${t.category}</span></td>
-                <td>BP: ${t.bp || '-'} | HR: ${t.pulse || '-'} | SpO2: ${t.spo2 || '-'}%</td>
-                <td>${escapeHtml(t.chief_complaint || '-')}</td>
-                <td>${escapeHtml(t.nurse_name || 'Sister Sunita')}</td>
+                <td><span class="badge ${String(t.category || t.tier || '').includes('Red') || String(t.category || '').includes('1') ? 'badge-danger' : String(t.category || t.tier || '').includes('Yellow') || String(t.category || '').includes('2') ? 'badge-warning' : 'badge-info'}">${escapeHtml(t.category || t.tier || 'Routine')}</span></td>
+                <td>BP: ${escapeHtml(t.bp || '-')} | HR: ${escapeHtml(String(t.pulse || '-'))} | SpO2: ${escapeHtml(String(t.spo2 || '-'))}%</td>
+                <td>${escapeHtml(t.chief_complaint || t.complaints || '-')}</td>
+                <td>${escapeHtml(t.nurse_name || 'Triage Desk')}</td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -3233,24 +3279,24 @@ window.hmsLoadTriage = async function() {
 
 window.hmsSaveTriage = async function(e) {
     e.preventDefault();
+    const bpParts = String(document.getElementById('tr-bp')?.value || '120/80').split('/');
     const payload = {
-        patient_id: window.currentPatientContext ? window.currentPatientContext.patient_id : 1,
-        category: document.getElementById('tr-category').value,
-        bp: document.getElementById('tr-bp').value,
-        pulse: document.getElementById('tr-pulse').value,
-        spo2: document.getElementById('tr-spo2').value,
-        temperature: document.getElementById('tr-temp').value,
-        chief_complaint: document.getElementById('tr-complaint').value
+        systolic: parseInt(bpParts[0], 10) || 120,
+        diastolic: parseInt(bpParts[1], 10) || 80,
+        pulse: parseInt(document.getElementById('tr-pulse')?.value || '76', 10) || 76,
+        spo2: parseInt(document.getElementById('tr-spo2')?.value || '98', 10) || 98,
+        temperature: parseFloat(document.getElementById('tr-temp')?.value || '98.6') || 98.6
     };
     try {
-        const res = await fetch('/api/triage', {
+        const res = await fetch('/api/triage/evaluate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
         if (res.ok) {
-            showToast('Triage score registered.');
-            document.getElementById('triage-form').reset();
+            const evalRes = await res.json();
+            showToast(`Triage evaluated: ${evalRes.tier || 'Recorded'}`);
+            document.getElementById('triage-form')?.reset();
             window.hmsLoadTriage();
         }
     } catch(err) {}
@@ -3486,7 +3532,16 @@ window.hmsLoadLab = async function() {
         const raw = await res.json();
         const tbody = document.getElementById('labTableBody');
         if (!tbody) return;
-        const list = Array.isArray(raw) ? [...raw].sort((a, b) => hmsUrgencyRank(a.status) - hmsUrgencyRank(b.status)) : [];
+        const labRank = (st) => {
+            const s = String(st || '').toLowerCase();
+            if (s === 'collected' || s === 'processing') return 1;
+            if (s === 'paid' || s === 'sample pending') return 2;
+            if (s === 'verified') return 3;
+            if (s === 'ordered' || s === 'billing pending' || s === 'pending') return 4;
+            if (s === 'released' || s === 'completed') return 5;
+            return 3;
+        };
+        const list = Array.isArray(raw) ? [...raw].sort((a, b) => labRank(a.status) - labRank(b.status)) : [];
         if (list.length === 0) {
             const msg = window.hmsUiPolish
                 ? window.hmsUiPolish.renderEmptyStateHtml(
@@ -3504,8 +3559,10 @@ window.hmsLoadLab = async function() {
             const st = l.status || 'Ordered';
             let actionBtn = `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintLabReport ? window.hmsPrintLabReport(${l.test_id}) : showToast('Report opened for #LAB-${l.test_id}')">Report</button>`;
             if (canEditLab) {
-                if (['Ordered', 'Paid', 'Sample Pending', 'Billing Pending', 'Pending'].includes(st)) {
+                if (['Paid', 'Sample Pending'].includes(st)) {
                     actionBtn = `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsCollectLabSample(${l.test_id})">Collect sample</button>`;
+                } else if (['Ordered', 'Billing Pending', 'Pending'].includes(st)) {
+                    actionBtn = `<button type="button" class="btn btn-secondary btn-sm" disabled title="SR-LAB-05: Linked bill must be Paid before sample collection">Awaiting billing</button>`;
                 } else if (st === 'Collected') {
                     actionBtn = `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsOpenLabResultEntry(${l.test_id}, '${escapeHtml(l.test_name).replace(/'/g, "\\'")}', '${escapeHtml(l.unit || '')}')">Enter result</button>`;
                 } else if (st === 'Processing') {
@@ -4414,23 +4471,28 @@ async function handleNursingVitalsSubmit(e) {
     const dia = document.getElementById('nv-diastolic')?.value;
     const pulse = document.getElementById('nv-pulse')?.value;
     const temp = document.getElementById('nv-temp')?.value;
-    const res = await fetch('/api/triage', {
+    const vitalsPayload = {
+        systolic: sys ? parseInt(sys, 10) : 120,
+        diastolic: dia ? parseInt(dia, 10) : 80,
+        pulse: pulse ? parseInt(pulse, 10) : 72,
+        temperature: temp ? parseFloat(temp) : 98.6,
+        spo2
+    };
+    const canClinicalCreate = hasModulePermission(currentPermissions, 'clinical', 'create');
+    const url = canClinicalCreate ? `/api/patients/${parseInt(patId, 10)}/vitals` : '/api/triage/evaluate';
+    const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            patient_id: parseInt(patId, 10),
-            spo2,
-            bp: (sys && dia) ? `${sys}/${dia}` : '120/80',
-            pulse: pulse ? parseInt(pulse, 10) : 72,
-            temperature: temp ? parseFloat(temp) : 98.6,
-            chief_complaint: spo2 < 90 ? 'Nursing critical SpO2 alert' : 'Routine ward vitals'
-        })
+        body: JSON.stringify(vitalsPayload)
     });
     if (res.ok) {
-        showToast(spo2 < 90 ? 'Critical SpO2 logged and doctor alerted!' : 'Inpatient vitals recorded');
+        const result = await res.json().catch(() => ({}));
+        const tierMsg = result.tier ? ` (${result.tier})` : '';
+        showToast(spo2 < 90 ? `Critical SpO2 logged${tierMsg} and doctor alerted!` : `Inpatient vitals recorded${tierMsg}`);
         document.getElementById('nursingVitalsForm')?.reset();
     } else {
-        showToast('Vitals recorded in ward sheet');
+        const err = await res.json().catch(() => ({}));
+        showToast(err.message || err.error || 'Could not record vitals', true);
     }
 }
 window.handleNursingVitalsSubmit = handleNursingVitalsSubmit;

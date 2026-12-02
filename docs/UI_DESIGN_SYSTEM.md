@@ -86,3 +86,12 @@ Tabular numerals (`font-variant-numeric: tabular-nums`) are enforced on `.mono-n
    - **Modals & Toasts**: Flat `4px` modals with explicit `1px` header/footer rules; compact bottom-right toast stack.
 3. **Login Workspace (`src/templates/login.html`)**: Split two-pane editorial layout—deep teal brand panel paired with a dense grouped **Demo Access** directory (live filter + group tabs) and separate **External Patient Portal** login.
 4. **Public OPD Waiting Board (`src/templates/display.html`)**: High-contrast Ink wall-board display with serif department title and oversized `IBM Plex Mono` token numerals.
+
+---
+
+## 6. Usability & Ergonomics Architecture (Phases 2–7)
+
+- **Role-Focused Navigation**: Pinned **"My tasks"** 3-action list per role, inactive sidebar groups collapsed by default (capped at 7 visible items/group), plain-language labels with technical terminology preserved on hover tooltips, and a **Recent (Last 5)** patient list inside `/` Global Search.
+- **Stepwise Progressive Forms**: Multi-step progress pills, collapsed `"More details"` optional drawers, smart defaults (`form input[type="date"]` defaulting to today excluding table filters, autofocus, `Enter` -> next control, `Ctrl+Enter` -> submit), live plain-language inline validation, sticky Save footer, and one-click next-step banners (`Book an appointment?`, `Print receipt?`).
+- **Actionable Scannable Tables**: Default `<= 6` data/action columns with per-table `"Columns"` toggle menu persisted in `localStorage`, sticky `.table-filter-bar` (search + status + date + `Clear filters` + record count), urgent-first ordering, row-click Slide-Over Detail Drawer (`#recordDetailDrawer`), friendly empty states with CTAs, and confirmed bulk actions on appointments/billing/lab.
+- **Dashboards & Safe Feedback**: Dashboards capped at `<= 4` KPI cards above the fold (`More operational metrics` disclosure for secondary KPIs), flattened sub-tabbed Nursing/OPD workspaces, dismissible role first-run hints, `?` 5-step Page Help drawer (`#pageHelpDrawer`), record-named delete/cancel confirmations with 8-second Undo (`#toastUndoBtn`), skeleton loading placeholders, HTML 403/404/500 error recovery (`src/templates/error.html` + `#tab-access-denied`), and `>= 44px` touch targets at `<= 767px`.

@@ -1538,3 +1538,28 @@ th.sortable-th[aria-sort="descending"]::after {
     grid-template-columns: 1fr;
   }
 }
+
+/* Mobile 44px WCAG Minimum Touch Targets at 390px */
+@media (max-width: 767px) {
+  .btn,
+  button.nav-item,
+  button.my-task-btn,
+  .subtab-btn,
+  .form-control,
+  .search-input,
+  .table-filter-select,
+  .table-filter-date,
+  .overflow-item,
+  .switch-role-link,
+  .icon-btn,
+  .global-search-btn,
+  .sidebar-toggle-btn {
+    min-height: 44px;
+  }
+
+  .icon-btn,
+  .overflow-trigger,
+  .sidebar-toggle-btn {
+    min-width: 44px;
+  }
+}

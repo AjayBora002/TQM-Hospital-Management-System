@@ -259,8 +259,8 @@
 
     function applySmartFormDefaults() {
         const today = new Date().toISOString().slice(0, 10);
-        document.querySelectorAll('input[type="date"]').forEach(inp => {
-            if (!inp.value && !(inp.id || '').includes('dob')) {
+        document.querySelectorAll('form input[type="date"]').forEach(inp => {
+            if (!inp.value && !(inp.id || '').includes('dob') && !inp.classList.contains('table-filter-date')) {
                 inp.value = today;
             }
         });

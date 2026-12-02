@@ -86,5 +86,5 @@ This scripted flow demonstrates end-to-end data accuracy (Q07), zero-trust RBAC,
 
 ### Minute 5:30 – 7:00 | Admin KPI Dashboard, SVG Charts, Dark Mode & Audit Verification
 1. Click **Switch Role** -> click **Admin (`Dr. Ajay Bora`)** (`/#dashboard`).
-2. Highlight the **5 Real Timestamp KPI Cards** (`OPD Waiting Time`, `Doctor Cycle Time`, `Lab TAT`, `No-Show Rate`, `Bed Occupancy`) with threshold status badges and the **2 Inline SVG Charts** (`KPI Performance vs SLA Thresholds` & `Appointment Pipeline Distribution`).
-3. Toggle **Dark Mode** in the topbar, press `?` to display the **Keyboard Shortcuts** modal, resize or open mobile view (`390px`) to show responsive stacked card tables, and finish on the **Recent Audit Log** showing `DEMO LOGIN` and mutation trails.
+2. Highlight the **4 Primary Above-the-Fold KPI Tiles** (with secondary KPIs tucked under **More operational metrics**) and the **2 Inline SVG Charts** (`KPI Performance vs SLA Thresholds` & `Appointment Pipeline Distribution`).
+3. Toggle **Dark Mode** in the topbar, open a module's **`...` -> Page help (?)** 5-step guide or `/` **Recent** patient switcher, click any table row for the **Slide-Over Detail Drawer**, resize to mobile (`390px`) to show `44px` touch-friendly stacked card tables, and finish on the **Recent Audit Log** showing `DEMO LOGIN` and mutation trails.
