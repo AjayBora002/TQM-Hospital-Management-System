@@ -470,6 +470,113 @@ th.sortable-th[aria-sort="descending"]::after {
 /* ---------------- FORMS, INPUTS & LEFT-BORDER BANNERS ---------------- */
 .form-card {
   padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+}
+
+.form-step-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-bg-muted);
+}
+
+.form-step-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: var(--color-bg-base);
+  border: 1px solid var(--color-bg-muted);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.form-step-pill.active {
+  color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary);
+}
+
+.form-step-section {
+  margin-bottom: var(--space-3);
+}
+
+.form-step-heading {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  margin: var(--space-2) 0 var(--space-2);
+}
+
+.form-more-details {
+  margin: var(--space-2) 0 var(--space-3);
+  border: 1px solid var(--color-bg-muted);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-base);
+  padding: var(--space-2) var(--space-3);
+}
+
+.form-more-details summary {
+  font-size: var(--font-size-12);
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+
+.form-more-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.form-more-details summary::before {
+  content: "+ ";
+  font-family: var(--font-family-mono);
+}
+
+.form-more-details[open] summary {
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-bg-muted);
+}
+
+.form-more-details[open] summary::before {
+  content: "- ";
+}
+
+.form-sticky-footer {
+  position: sticky;
+  bottom: -1px;
+  background: var(--color-bg-surface);
+  border-top: 1px solid var(--color-bg-muted);
+  padding-top: var(--space-3);
+  margin-top: var(--space-3);
+  z-index: 6;
+}
+
+.form-next-step-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: 10px 12px;
+  background: var(--color-success-bg);
+  border: 1px solid var(--color-success-border);
+  border-left: 3px solid var(--color-success);
+  border-radius: var(--radius-md);
+  color: var(--color-success-text);
+  font-size: var(--font-size-13);
+}
+
+.form-next-step-banner strong {
+  color: var(--color-text-main);
 }
 
 .form-card h3 {

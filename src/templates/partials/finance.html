@@ -19,43 +19,56 @@
             <div class="module-layout">
                 <div class="form-card">
                     <h3 id="bill-form-title">Generate Patient Invoice</h3>
+                    <div class="form-step-bar" aria-label="Billing steps">
+                        <span class="form-step-pill active" data-step="1">1. Patient &amp; Fee</span>
+                        <span class="form-step-pill" data-step="2">2. Payment</span>
+                    </div>
                     <form id="bill-form" onsubmit="saveBill(event)">
                         <input type="hidden" id="bill-id">
                         <input type="hidden" id="bill-patient-id">
-                        <div class="form-group">
-                            <label>Patient (Q07 Auto-Complete) *</label>
-                            <input type="text" id="bill-patient-name" class="form-control" required placeholder="Search patient..." autocomplete="off">
-                            <div id="bill-patient-autocomplete" class="autocomplete-items" style="display:none;"></div>
+                        <div class="form-step-section" data-step="1">
+                            <div class="form-group">
+                                <label for="bill-patient-name">Patient *</label>
+                                <input type="text" id="bill-patient-name" class="form-control" required placeholder="e.g. Type patient name..." autocomplete="off">
+                                <div id="bill-patient-autocomplete" class="autocomplete-items" style="display:none;"></div>
+                            </div>
+                            <div class="form-group">
+                                <label for="bill-consult">Consultation Fee (₹) *</label>
+                                <input type="number" step="0.01" min="0" id="bill-consult" class="form-control calc-total" required value="500" placeholder="500.00">
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Room Charges (₹) *</label>
-                            <input type="number" step="0.01" id="bill-room" class="form-control calc-total" required value="0">
+                        <details class="form-more-details" id="billMoreDetails">
+                            <summary>More details (room &amp; medicine charges)</summary>
+                            <div class="form-group">
+                                <label for="bill-room">Room Charges (₹)</label>
+                                <input type="number" step="0.01" min="0" id="bill-room" class="form-control calc-total" value="0" placeholder="0.00">
+                            </div>
+                            <div class="form-group">
+                                <label for="bill-med">Medicine Charges (₹)</label>
+                                <input type="number" step="0.01" min="0" id="bill-med" class="form-control calc-total" value="0" placeholder="0.00">
+                            </div>
+                        </details>
+                        <div class="form-step-section" data-step="2">
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                                <div class="form-group">
+                                    <label for="bill-method">Payment Method *</label>
+                                    <select id="bill-method" class="form-control" required>
+                                        {% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="bill-status">Payment Status *</label>
+                                    <select id="bill-status" class="form-control" required>
+                                        {% for s in payment_statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="modal-info-panel">
+                                <span style="font-size: 12px; color: var(--color-text-muted);">Calculated Grand Total:</span>
+                                <div id="bill-calculated-total" class="mono-num" style="font-size: 20px; font-weight: 600; color: var(--color-primary);">₹500.00</div>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Consultation Fee (₹) *</label>
-                            <input type="number" step="0.01" id="bill-consult" class="form-control calc-total" required value="500">
-                        </div>
-                        <div class="form-group">
-                            <label>Medicine Charges (₹) *</label>
-                            <input type="number" step="0.01" id="bill-med" class="form-control calc-total" required value="0">
-                        </div>
-                        <div class="form-group">
-                            <label>Payment Method (Q07 Dropdown) *</label>
-                            <select id="bill-method" class="form-control" required>
-                                {% for m in payment_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Payment Status (Q07 Dropdown) *</label>
-                            <select id="bill-status" class="form-control" required>
-                                {% for s in payment_statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="modal-info-panel">
-                            <span style="font-size: 12px; color: var(--color-text-muted);">Calculated Grand Total:</span>
-                            <div id="bill-calculated-total" class="mono-num" style="font-size: 20px; font-weight: 600; color: var(--color-primary);">₹500.00</div>
-                        </div>
-                        <div class="btn-group">
+                        <div class="btn-group form-sticky-footer">
                             <button type="submit" class="btn btn-primary" style="flex:1;">Generate Bill</button>
                             <button type="button" class="btn btn-secondary" onclick="resetBillForm()">Clear</button>
                         </div>

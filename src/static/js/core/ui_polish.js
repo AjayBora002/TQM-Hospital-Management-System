@@ -183,25 +183,222 @@
         }
     }
 
+    function clearFieldError(input) {
+        if (!input) return;
+        input.classList.remove('is-invalid');
+        input.removeAttribute('aria-invalid');
+        const grp = input.closest('.form-group');
+        const err = grp && grp.querySelector('.form-error-feedback');
+        if (err) err.remove();
+    }
+
+    function validateFieldLive(target) {
+        if (!target || target.type === 'hidden' || target.disabled) return true;
+        const val = (target.value || '').trim();
+
+        // Phone check: Phone must be 10 digits (handles +91 prefix cleanly)
+        if (target.classList.contains('phone-mask') || (target.id || '').includes('phone')) {
+            if (!val) {
+                if (target.required) {
+                    setFieldError(target, 'Enter a 10-digit mobile number (e.g. 98765-43210).');
+                    return false;
+                }
+                clearFieldError(target);
+                return true;
+            }
+            const digits = val.replace(/\D/g, '');
+            const local10 = (digits.length === 12 && digits.startsWith('91')) ? digits.slice(2) : digits;
+            if (local10.length !== 10) {
+                setFieldError(target, `Phone must be 10 digits (entered ${local10.length} digit${local10.length === 1 ? '' : 's'}). Example: 98765-43210.`);
+                return false;
+            }
+            clearFieldError(target);
+            return true;
+        }
+
+        if (target.type === 'date' && val) {
+            const today = new Date().toISOString().slice(0, 10);
+            if ((target.id || '').includes('dob') && val > today) {
+                setFieldError(target, 'Date of birth cannot be in the future. Pick a past date.');
+                return false;
+            }
+            clearFieldError(target);
+            return true;
+        }
+
+        if (target.type === 'number' && val !== '') {
+            const num = parseFloat(val);
+            if (Number.isNaN(num)) {
+                setFieldError(target, 'Enter a valid number.');
+                return false;
+            }
+            if (target.min !== '' && num < parseFloat(target.min)) {
+                setFieldError(target, `Value must be at least ${target.min}.`);
+                return false;
+            }
+            if (target.max !== '' && num > parseFloat(target.max)) {
+                setFieldError(target, `Value must be ${target.max} or less.`);
+                return false;
+            }
+            clearFieldError(target);
+            return true;
+        }
+
+        if (target.required && !val) {
+            const ph = target.getAttribute('placeholder');
+            const msg = ph ? `This field is required (${ph}).` : 'This field is required — enter a value.';
+            setFieldError(target, msg);
+            return false;
+        }
+
+        clearFieldError(target);
+        return true;
+    }
+
+    function applySmartFormDefaults() {
+        const today = new Date().toISOString().slice(0, 10);
+        document.querySelectorAll('input[type="date"]').forEach(inp => {
+            if (!inp.value && !(inp.id || '').includes('dob')) {
+                inp.value = today;
+            }
+        });
+        try {
+            const lastDept = localStorage.getItem('hms_last_department');
+            if (lastDept) {
+                const docDept = document.getElementById('doctor-department');
+                if (docDept && Array.from(docDept.options).some(o => o.value === lastDept)) {
+                    docDept.value = lastDept;
+                }
+            }
+        } catch (_) {}
+    }
+
+    function setupFormStepAndKeyboardFlow() {
+        document.querySelectorAll('form').forEach(form => {
+            if (form.dataset.hmsFlowInit === '1') return;
+            form.dataset.hmsFlowInit = '1';
+
+            // Update active step pill when user focuses a control inside a form-step-section
+            form.addEventListener('focusin', (e) => {
+                const sec = e.target && e.target.closest && e.target.closest('.form-step-section[data-step]');
+                if (!sec) return;
+                const step = sec.getAttribute('data-step');
+                const card = form.closest('.form-card') || form;
+                card.querySelectorAll('.form-step-pill').forEach(p => {
+                    p.classList.toggle('active', p.getAttribute('data-step') === step);
+                });
+            });
+
+            // Clickable step pills jump straight to the first control in that section
+            const card = form.closest('.form-card') || form;
+            card.querySelectorAll('.form-step-pill[data-step]').forEach(pill => {
+                pill.addEventListener('click', () => {
+                    const step = pill.getAttribute('data-step');
+                    const sec = form.querySelector(`.form-step-section[data-step="${step}"]`);
+                    if (sec) {
+                        const details = sec.closest('details.form-more-details');
+                        if (details) details.open = true;
+                        const firstCtl = sec.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
+                        if (firstCtl) firstCtl.focus();
+                    }
+                });
+            });
+
+            // Persist last-used department on change
+            form.querySelectorAll('select[id*="department"], select#opdDeskDeptSelect').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    try {
+                        if (sel.value) localStorage.setItem('hms_last_department', sel.value);
+                    } catch (_) {}
+                });
+            });
+
+            // Enter -> next field; Ctrl+Enter / Cmd+Enter -> submit
+            form.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    if (typeof form.requestSubmit === 'function') form.requestSubmit();
+                    else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+                    return;
+                }
+                if (e.key === 'Enter' && e.target && ['INPUT', 'SELECT'].includes(e.target.tagName)) {
+                    const acBox = e.target.parentElement && e.target.parentElement.querySelector('.autocomplete-items');
+                    if (acBox && acBox.style.display !== 'none' && acBox.children.length > 0) {
+                        return;
+                    }
+                    const controls = Array.from(form.querySelectorAll('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button[type="submit"]'))
+                        .filter(el => el.offsetParent !== null);
+                    const idx = controls.indexOf(e.target);
+                    if (idx > -1 && idx + 1 < controls.length) {
+                        e.preventDefault();
+                        controls[idx + 1].focus();
+                    }
+                }
+            });
+        });
+    }
+
+    function showNextStepBanner(formId, message, actionLabel, onActionClick) {
+        const form = typeof formId === 'string' ? document.getElementById(formId) : formId;
+        if (!form) return;
+        const parent = form.closest('.form-card') || form.parentElement;
+        if (!parent) return;
+        const prev = parent.querySelector('.form-next-step-banner');
+        if (prev) prev.remove();
+
+        const banner = document.createElement('div');
+        banner.className = 'form-next-step-banner';
+        banner.setAttribute('role', 'status');
+        const msgSpan = document.createElement('span');
+        msgSpan.innerHTML = `<strong>Saved:</strong> ${message}`;
+        banner.appendChild(msgSpan);
+
+        const actionsWrap = document.createElement('div');
+        actionsWrap.style.display = 'flex';
+        actionsWrap.style.gap = '6px';
+        actionsWrap.style.alignItems = 'center';
+
+        if (actionLabel && typeof onActionClick === 'function') {
+            const cta = document.createElement('button');
+            cta.type = 'button';
+            cta.className = 'btn btn-primary btn-sm';
+            cta.textContent = actionLabel;
+            cta.addEventListener('click', () => {
+                banner.remove();
+                onActionClick();
+            });
+            actionsWrap.appendChild(cta);
+        }
+
+        const dismissBtn = document.createElement('button');
+        dismissBtn.type = 'button';
+        dismissBtn.className = 'btn btn-secondary btn-sm';
+        dismissBtn.textContent = 'Dismiss';
+        dismissBtn.addEventListener('click', () => banner.remove());
+        actionsWrap.appendChild(dismissBtn);
+
+        banner.appendChild(actionsWrap);
+        form.parentElement.insertBefore(banner, form);
+    }
+
     function attachInlineValidationObservers() {
         document.querySelectorAll('form').forEach(form => {
             form.addEventListener('invalid', function (e) {
                 const target = e.target;
-                if (target && target.validationMessage) {
-                    setFieldError(target, target.validationMessage);
-                }
+                if (target) validateFieldLive(target);
             }, true);
 
             form.addEventListener('input', function (e) {
                 const target = e.target;
-                if (target && target.classList.contains('is-invalid')) {
-                    target.classList.remove('is-invalid');
-                    target.removeAttribute('aria-invalid');
-                    const grp = target.closest('.form-group');
-                    const err = grp && grp.querySelector('.form-error-feedback');
-                    if (err) err.remove();
-                }
+                if (target) validateFieldLive(target);
             });
+
+            form.addEventListener('blur', function (e) {
+                const target = e.target;
+                if (target && (target.value || target.classList.contains('is-invalid'))) {
+                    validateFieldLive(target);
+                }
+            }, true);
         });
     }
 
@@ -551,11 +748,17 @@
         renderKpiThresholdSvgChart,
         renderApptBreakdownSvgChart,
         renderSparklineSvg,
+        applySmartFormDefaults,
+        setupFormStepAndKeyboardFlow,
+        showNextStepBanner,
+        validateFieldLive,
     };
 
     document.addEventListener('DOMContentLoaded', () => {
         initPolishedTheme();
         attachInlineValidationObservers();
+        applySmartFormDefaults();
+        setupFormStepAndKeyboardFlow();
         markRequiredAsterisks();
         enhanceAllTables();
         setupTableMutationObserver();

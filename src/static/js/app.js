@@ -865,12 +865,42 @@ async function savePatient(e) {
         });
 
         if (res.ok) {
-            showToast(id ? 'Patient updated successfully' : 'Patient registered successfully');
+            const saved = await res.json().catch(() => ({}));
+            const savedId = id || saved.patient_id || saved.id;
+            const savedName = payload.full_name;
+            showToast(id ? 'Patient updated' : 'Patient registered');
+            recordRecentItem({
+                type: 'patient',
+                id: savedId,
+                label: savedName,
+                sub: `${payload.gender} · ${payload.phone}`,
+                tab: 'patients',
+                patient: { patient_id: savedId, full_name: savedName, gender: payload.gender, blood_group: payload.blood_group, phone: payload.phone, allergies: payload.allergies }
+            });
             resetPatientForm();
             loadPatients();
             loadRooms();
             loadRoomChoices();
             loadDashboardData();
+            if (window.hmsUiPolish && window.hmsUiPolish.showNextStepBanner) {
+                window.hmsUiPolish.showNextStepBanner(
+                    'patient-form',
+                    `${escapeHtml(savedName)} registered.`,
+                    'Book an appointment?',
+                    () => {
+                        switchTab('appointments');
+                        setTimeout(() => {
+                            const nameEl = document.getElementById('appt-patient-name');
+                            const idEl = document.getElementById('appt-patient-id');
+                            if (idEl && savedId) idEl.value = savedId;
+                            if (nameEl) nameEl.value = savedName;
+                            if (window.hmsUiPolish && window.hmsUiPolish.applySmartFormDefaults) window.hmsUiPolish.applySmartFormDefaults();
+                            const docEl = document.getElementById('appt-doctor-id');
+                            if (docEl) docEl.focus();
+                        }, 100);
+                    }
+                );
+            }
         } else {
             const err = await res.json().catch(() => ({}));
             const msg = err.error || 'Validation error';
@@ -900,6 +930,10 @@ function editPatient(p) {
     document.getElementById('patient-address').value = p.address || '';
     document.getElementById('patient-room').value = p.room_id || '';
     document.getElementById('patient-form-title').innerText = `Edit Patient #${p.patient_id}`;
+    const det = document.getElementById('patientMoreDetails');
+    if (det && (p.address || p.room_id || (p.allergies && p.allergies !== 'None'))) det.open = true;
+    recordRecentItem({ type: 'patient', id: p.patient_id, label: p.full_name, sub: `${p.uhid || ''} · ${p.phone || ''}`, tab: 'patients', patient: p });
+    document.getElementById('patient-name')?.focus();
 }
 
 function resetPatientForm() {
@@ -907,6 +941,9 @@ function resetPatientForm() {
     document.getElementById('patient-id').value = '';
     document.getElementById('patient-allergies').value = 'None';
     document.getElementById('patient-form-title').innerText = 'Register Patient';
+    const det = document.getElementById('patientMoreDetails');
+    if (det) det.open = false;
+    if (window.hmsUiPolish) window.hmsUiPolish.clearFormErrors('patient-form');
 }
 
 function confirmDeletePatient(id, name) {
@@ -1068,10 +1105,20 @@ async function saveAppointment(e) {
     const method = id ? 'PUT' : 'POST';
     const res = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)});
     if (res.ok) {
-        showToast('Appointment booked successfully');
+        const apptPatientName = document.getElementById('appt-patient-name')?.value?.trim() || 'Patient';
+        const apptTime = payload.appt_time;
+        showToast('Appointment booked');
         resetApptForm();
         loadAppointments();
         loadDashboardData();
+        if (window.hmsUiPolish && window.hmsUiPolish.showNextStepBanner) {
+            window.hmsUiPolish.showNextStepBanner(
+                'appt-form',
+                `Appointment scheduled for ${escapeHtml(apptPatientName)} (${escapeHtml(payload.appt_date)} ${escapeHtml(apptTime)}).`,
+                hasModulePermission(currentPermissions, 'opd_desk', 'view') ? 'Open check-in desk?' : 'Create bill?',
+                () => switchTab(hasModulePermission(currentPermissions, 'opd_desk', 'view') ? 'opd-desk' : 'billing')
+            );
+        }
     } else {
         const err = await res.json();
         showToast(err.message || err.error || 'Error booking appointment', true);
@@ -1101,6 +1148,8 @@ function resetApptForm() {
     document.getElementById('appt-id').value = '';
     document.getElementById('appt-patient-id').value = '';
     document.getElementById('appt-form-title').innerText = 'Schedule Appointment';
+    const dEl = document.getElementById('appt-date');
+    if (dEl) dEl.value = new Date().toISOString().slice(0, 10);
     const indicator = document.getElementById('slot-conflict-indicator');
     if (indicator) indicator.style.display = 'none';
     const container = document.getElementById('quick-slots-container');
@@ -1480,19 +1529,46 @@ async function saveBill(e) {
         body: JSON.stringify(payload)
     });
     if (res.ok) {
-        showToast('Invoice generated successfully');
+        const savedBill = await res.json().catch(() => ({}));
+        const totalAmt = (payload.room_charges + payload.consultation_charges + payload.medicine_charges).toFixed(2);
+        const billPatientName = document.getElementById('bill-patient-name')?.value?.trim() || 'Patient';
+        showToast('Invoice generated');
         resetBillForm();
         loadBills();
         loadDashboardData();
+        if (window.hmsUiPolish && window.hmsUiPolish.showNextStepBanner) {
+            window.hmsUiPolish.showNextStepBanner(
+                'bill-form',
+                `Bill saved for ${escapeHtml(billPatientName)} (₹${totalAmt}).`,
+                savedBill.bill_id ? 'Print receipt?' : null,
+                () => savedBill.bill_id && window.hmsOpenBillReceipt(savedBill.bill_id)
+            );
+        }
     } else {
         showToast('Failed to generate invoice', true);
     }
 }
 
+window.hmsOpenBillReceipt = async function(billId) {
+    try {
+        const res = await fetch(`/api/bills/${billId}/receipt`);
+        if (res.ok) {
+            const html = await res.text();
+            if (typeof openPrintPreview === 'function') openPrintPreview(html);
+            return;
+        }
+    } catch (_) {}
+    window.open(`/api/bills/${billId}/receipt`, '_blank');
+};
+window.hmsPrintReceipt = window.hmsOpenBillReceipt;
+
 function resetBillForm() {
     document.getElementById('bill-form').reset();
     document.getElementById('bill-patient-id').value = '';
     document.getElementById('bill-consult').value = '500';
+    const det = document.getElementById('billMoreDetails');
+    if (det) det.open = false;
+    if (window.hmsUiPolish) window.hmsUiPolish.clearFormErrors('bill-form');
     updateBillCalculatedTotal();
 }
 

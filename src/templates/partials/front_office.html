@@ -19,51 +19,72 @@
             <div class="module-layout">
                 <div class="form-card" id="patient-form-card">
                     <h3 id="patient-form-title">Register Patient</h3>
+                    <div class="form-step-bar" aria-label="Registration steps">
+                        <span class="form-step-pill active" data-step="1">1. Identity</span>
+                        <span class="form-step-pill" data-step="2">2. Contact</span>
+                        <span class="form-step-pill" data-step="3">3. Medical info</span>
+                    </div>
                     <form id="patient-form" onsubmit="savePatient(event)">
                         <input type="hidden" id="patient-id">
-                        <div class="form-group">
-                            <label>Full Name *</label>
-                            <input type="text" id="patient-name" class="form-control" required placeholder="e.g. Ramesh Kumar">
+                        <div class="form-step-section" data-step="1">
+                            <div class="form-step-heading">1 · Identity (Required)</div>
+                            <div class="form-group">
+                                <label for="patient-name">Full Name *</label>
+                                <input type="text" id="patient-name" class="form-control" required placeholder="e.g. Rohan Sharma">
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                                <div class="form-group">
+                                    <label for="patient-gender">Gender *</label>
+                                    <select id="patient-gender" class="form-control" required>
+                                        {% for g in genders %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="patient-dob">Date of Birth *</label>
+                                    <input type="date" id="patient-dob" class="form-control" required>
+                                </div>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Gender (Q07 Dropdown) *</label>
-                            <select id="patient-gender" class="form-control" required>
-                                {% for g in genders %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
-                            </select>
+
+                        <div class="form-step-section" data-step="2">
+                            <div class="form-step-heading">2 · Contact (Required)</div>
+                            <div class="form-group">
+                                <label for="patient-phone">Phone Number *</label>
+                                <input type="text" id="patient-phone" class="form-control phone-mask" required placeholder="98765-43210">
+                                <div class="form-hint">10-digit Indian mobile number (formats automatically)</div>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Date of Birth *</label>
-                            <input type="date" id="patient-dob" class="form-control" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Blood Group (Q07 Dropdown) *</label>
-                            <select id="patient-blood" class="form-control" required>
-                                {% for b in blood_groups %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Phone Number (Q07 Masking) *</label>
-                            <input type="text" id="patient-phone" class="form-control phone-mask" required placeholder="+91-XXXXX-XXXXX">
-                            <div class="form-hint">Auto-formats to +91-XXXXX-XXXXX</div>
-                        </div>
-                        <div class="form-group">
-                            <label>Address</label>
-                            <input type="text" id="patient-address" class="form-control" placeholder="City, Street">
-                        </div>
-                        <div class="form-group">
-                            <label>Known Drug Allergies (Clinical Poka-Yoke) *</label>
-                            <select id="patient-allergies" class="form-control">
-                                {% for a in allergies %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
-                            </select>
-                            <div class="form-hint">Used for automated contraindication & adverse reaction checks</div>
-                        </div>
-                        <div class="form-group">
-                            <label>Assign Ward / Room</label>
-                            <select id="patient-room" class="form-control">
-                                <option value="">-- None / Outpatient --</option>
-                            </select>
-                        </div>
-                        <div class="btn-group">
+
+                        <details class="form-more-details" id="patientMoreDetails">
+                            <summary>More details (blood group, allergies, address, room)</summary>
+                            <div class="form-step-section" data-step="3">
+                                <div class="form-step-heading">3 · Medical &amp; Admission Info (Optional)</div>
+                                <div class="form-group">
+                                    <label for="patient-blood">Blood Group</label>
+                                    <select id="patient-blood" class="form-control">
+                                        {% for b in blood_groups %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="patient-allergies" title="Used for automated drug allergy safety warnings">Known Drug Allergies</label>
+                                    <select id="patient-allergies" class="form-control">
+                                        {% for a in allergies %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="patient-address">Address</label>
+                                    <input type="text" id="patient-address" class="form-control" placeholder="e.g. 14 MG Road, Bengaluru">
+                                </div>
+                                <div class="form-group">
+                                    <label for="patient-room">Assign Ward / Room</label>
+                                    <select id="patient-room" class="form-control">
+                                        <option value="">-- None / Outpatient --</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </details>
+
+                        <div class="btn-group form-sticky-footer">
                             <button type="submit" class="btn btn-primary" style="flex:1;">Save Patient</button>
                             <button type="button" class="btn btn-secondary" onclick="resetPatientForm()">Clear</button>
                         </div>
@@ -125,20 +146,21 @@
                     <form id="doctor-form" onsubmit="saveDoctor(event)">
                         <input type="hidden" id="doctor-id">
                         <div class="form-group">
-                            <label>Full Name *</label>
+                            <label for="doctor-name">Full Name *</label>
                             <input type="text" id="doctor-name" class="form-control" required placeholder="e.g. Dr. Rajesh Sharma">
                         </div>
                         <div class="form-group">
-                            <label>Department (Q07 Dropdown) *</label>
+                            <label for="doctor-department">Department *</label>
                             <select id="doctor-department" class="form-control" required>
                                 {% for d in departments %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
                             </select>
                         </div>
                         <div class="form-group">
-                            <label>Phone Number (Q07 Masking) *</label>
-                            <input type="text" id="doctor-phone" class="form-control phone-mask" required placeholder="+91-XXXXX-XXXXX">
+                            <label for="doctor-phone">Phone Number *</label>
+                            <input type="text" id="doctor-phone" class="form-control phone-mask" required placeholder="98765-43210">
+                            <div class="form-hint">10-digit mobile number</div>
                         </div>
-                        <div class="btn-group">
+                        <div class="btn-group form-sticky-footer">
                             <button type="submit" class="btn btn-primary" style="flex:1;">Save Doctor</button>
                             <button type="button" class="btn btn-secondary" onclick="resetDoctorForm()">Clear</button>
                         </div>
@@ -192,41 +214,52 @@
             <div class="module-layout">
                 <div class="form-card">
                     <h3 id="appt-form-title">Schedule Appointment</h3>
+                    <div class="form-step-bar" aria-label="Booking steps">
+                        <span class="form-step-pill active" data-step="1">1. Who</span>
+                        <span class="form-step-pill" data-step="2">2. Date &amp; Time</span>
+                    </div>
                     <form id="appt-form" onsubmit="saveAppointment(event)">
                         <input type="hidden" id="appt-id">
                         <input type="hidden" id="appt-patient-id">
-                        <div class="form-group">
-                            <label>Patient Name (Q07 Auto-Complete) *</label>
-                            <input type="text" id="appt-patient-name" class="form-control" required placeholder="Type to search patient..." autocomplete="off">
-                            <div id="patient-autocomplete-box" class="autocomplete-items" style="display:none;"></div>
-                            <div class="form-hint">Type 1+ letters to see suggestions</div>
-                        </div>
-                        <div class="form-group">
-                            <label>Doctor (Q07 Dropdown) *</label>
-                            <select id="appt-doctor-id" class="form-control" required>
-                                <option value="">-- Select Doctor --</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Date *</label>
-                            <input type="date" id="appt-date" class="form-control" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Time (HH:MM) *</label>
-                            <div style="display:flex; gap: 8px;">
-                                <input type="time" id="appt-time" class="form-control" required style="flex:1;" onchange="checkApptConflict()">
-                                <button type="button" class="btn btn-secondary btn-sm" onclick="fetchDoctorAvailableSlots()" title="Check Doctor Free Slots">Free Slots</button>
+                        <div class="form-step-section" data-step="1">
+                            <div class="form-group">
+                                <label for="appt-patient-name">Patient Name *</label>
+                                <input type="text" id="appt-patient-name" class="form-control" required placeholder="e.g. Type patient name..." autocomplete="off">
+                                <div id="patient-autocomplete-box" class="autocomplete-items" style="display:none;"></div>
+                                <div class="form-hint">Type 1+ letters and pick from matching patients</div>
                             </div>
-                            <div id="slot-conflict-indicator" style="display:none; margin-top: 6px; padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 500;"></div>
-                            <div id="quick-slots-container" style="display:none; margin-top: 8px; display:flex; gap: 4px; flex-wrap: wrap;"></div>
+                            <div class="form-group">
+                                <label for="appt-doctor-id">Doctor *</label>
+                                <select id="appt-doctor-id" class="form-control" required>
+                                    <option value="">-- Select Doctor --</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Status (Q07 Dropdown) *</label>
-                            <select id="appt-status" class="form-control" required>
-                                {% for s in appt_statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
-                            </select>
+                        <div class="form-step-section" data-step="2">
+                            <div class="form-group">
+                                <label for="appt-date">Date *</label>
+                                <input type="date" id="appt-date" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="appt-time">Time *</label>
+                                <div style="display:flex; gap: 8px;">
+                                    <input type="time" id="appt-time" class="form-control" required style="flex:1;" onchange="checkApptConflict()">
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="fetchDoctorAvailableSlots()" title="Check Doctor Free Slots">Free Slots</button>
+                                </div>
+                                <div id="slot-conflict-indicator" style="display:none; margin-top: 6px; padding: 6px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: 500;"></div>
+                                <div id="quick-slots-container" style="display:none; margin-top: 8px; display:flex; gap: 4px; flex-wrap: wrap;"></div>
+                            </div>
                         </div>
-                        <div class="btn-group">
+                        <details class="form-more-details" id="apptMoreDetails">
+                            <summary>More details (visit status)</summary>
+                            <div class="form-group">
+                                <label for="appt-status">Status</label>
+                                <select id="appt-status" class="form-control">
+                                    {% for s in appt_statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+                                </select>
+                            </div>
+                        </details>
+                        <div class="btn-group form-sticky-footer">
                             <button type="submit" class="btn btn-primary" style="flex:1;">Book Appointment</button>
                             <button type="button" class="btn btn-secondary" onclick="resetApptForm()">Clear</button>
                         </div>

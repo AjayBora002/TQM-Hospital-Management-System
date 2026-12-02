@@ -175,41 +175,46 @@
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
                 <!-- Record Patient Vitals Form -->
                 <div class="form-card">
-                    <h3>🩺 Record Inpatient Vitals (Nursing Station)</h3>
-                    <p style="color:var(--text-muted); font-size:0.8rem; margin-bottom:12px;">Physiological checks with automated Code Red alert threshold</p>
+                    <h3>Record Inpatient Vitals</h3>
+                    <p class="module-subtitle" style="margin-bottom:12px;">SpO2 below 90% triggers an immediate emergency alert</p>
                     <form id="nursingVitalsForm" onsubmit="handleNursingVitalsSubmit(event)">
                         <div class="form-group">
-                            <label>Inpatient Bed *</label>
+                            <label for="nv-patient-select">Inpatient Bed *</label>
                             <select id="nv-patient-select" class="form-control" required>
                                 <option value="">Select Inpatient Bed...</option>
                             </select>
                         </div>
-                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-                            <div class="form-group">
-                                <label>Systolic BP (mmHg)</label>
-                                <input type="number" id="nv-systolic" class="form-control" placeholder="120" min="60" max="260">
-                            </div>
-                            <div class="form-group">
-                                <label>Diastolic BP (mmHg)</label>
-                                <input type="number" id="nv-diastolic" class="form-control" placeholder="80" min="40" max="150">
-                            </div>
-                        </div>
-                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-                            <div class="form-group">
-                                <label>Pulse Rate (bpm)</label>
-                                <input type="number" id="nv-pulse" class="form-control" placeholder="72" min="30" max="220">
-                            </div>
-                            <div class="form-group">
-                                <label>Temperature (°F)</label>
-                                <input type="number" step="0.1" id="nv-temp" class="form-control" placeholder="98.6" min="94" max="108">
-                            </div>
-                        </div>
                         <div class="form-group">
-                            <label>Oxygen Saturation SpO2 (%) *</label>
-                            <input type="number" id="nv-spo2" class="form-control" placeholder="98" min="50" max="100" required>
-                            <div class="form-hint">Values &lt; 90% automatically trigger emergency broadcast to attending physician.</div>
+                            <label for="nv-spo2">Oxygen Saturation SpO2 (%) *</label>
+                            <input type="number" id="nv-spo2" class="form-control" placeholder="e.g. 98" min="50" max="100" required>
+                            <div class="form-hint">Allowed range: 50% – 100%</div>
                         </div>
-                        <button type="submit" class="btn btn-primary" style="width:100%;">✓ Record Vitals & Check Safety</button>
+                        <details class="form-more-details" id="vitalsMoreDetails">
+                            <summary>More details (blood pressure, pulse, temperature)</summary>
+                            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                                <div class="form-group">
+                                    <label for="nv-systolic">Systolic BP (mmHg)</label>
+                                    <input type="number" id="nv-systolic" class="form-control" placeholder="e.g. 120" min="60" max="260">
+                                </div>
+                                <div class="form-group">
+                                    <label for="nv-diastolic">Diastolic BP (mmHg)</label>
+                                    <input type="number" id="nv-diastolic" class="form-control" placeholder="e.g. 80" min="40" max="150">
+                                </div>
+                            </div>
+                            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                                <div class="form-group">
+                                    <label for="nv-pulse">Pulse Rate (bpm)</label>
+                                    <input type="number" id="nv-pulse" class="form-control" placeholder="e.g. 72" min="30" max="220">
+                                </div>
+                                <div class="form-group">
+                                    <label for="nv-temp">Temperature (°F)</label>
+                                    <input type="number" step="0.1" id="nv-temp" class="form-control" placeholder="e.g. 98.6" min="94" max="108">
+                                </div>
+                            </div>
+                        </details>
+                        <div class="form-sticky-footer">
+                            <button type="submit" class="btn btn-primary" style="width:100%;">Save Vitals</button>
+                        </div>
                     </form>
                 </div>
 

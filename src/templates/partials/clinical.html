@@ -17,51 +17,62 @@
             </div>
             <div class="module-layout">
                 <div class="form-card">
-                    <h3>Prescribe Medication (Clinical Safety)</h3>
+                    <h3>Prescribe Medication</h3>
+                    <div class="form-step-bar" aria-label="Prescription steps">
+                        <span class="form-step-pill active" data-step="1">1. Patient &amp; Drug</span>
+                        <span class="form-step-pill" data-step="2">2. Dosage &amp; Schedule</span>
+                    </div>
                     <form id="rx-form" onsubmit="savePrescription(event)">
-                        <div class="form-group">
-                            <label>Patient (Q07 Auto-Complete) *</label>
-                            <input type="text" id="rx-patient-name" class="form-control" required placeholder="Type patient name..." autocomplete="off">
-                            <input type="hidden" id="rx-patient-id">
-                            <input type="hidden" id="rx-patient-allergies" value="None">
-                            <div id="rx-patient-autocomplete" class="autocomplete-items" style="display:none;"></div>
-                            <div id="rx-patient-allergy-notice" style="display:none; font-size:0.8rem; margin-top:4px;"></div>
-                        </div>
-                        <div class="form-group">
-                            <label>Attending Doctor *</label>
-                            <select id="rx-doctor-id" class="form-control" required>
-                                <option value="">-- Select Doctor --</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Prescribe Medicine *</label>
-                            <select id="rx-medicine-id" class="form-control" required onchange="checkPrescriptionAllergyWarning()">
-                                <option value="">-- Select Pharmacy Item --</option>
-                            </select>
-                            <div id="rx-allergy-alert" class="clinical-danger-box" style="display:none;"></div>
-                        </div>
-                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                        <div class="form-step-section" data-step="1">
                             <div class="form-group">
-                                <label>Dosage *</label>
-                                <input type="text" id="rx-dosage" class="form-control" required placeholder="e.g. 500mg, 1 tab">
+                                <label for="rx-patient-name">Patient *</label>
+                                <input type="text" id="rx-patient-name" class="form-control" required placeholder="e.g. Type patient name..." autocomplete="off">
+                                <input type="hidden" id="rx-patient-id">
+                                <input type="hidden" id="rx-patient-allergies" value="None">
+                                <div id="rx-patient-autocomplete" class="autocomplete-items" style="display:none;"></div>
+                                <div id="rx-patient-allergy-notice" style="display:none; font-size:0.8rem; margin-top:4px;"></div>
                             </div>
                             <div class="form-group">
-                                <label>Frequency *</label>
-                                <select id="rx-frequency" class="form-control" required>
-                                    {% for f in dosage_frequencies %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
+                                <label for="rx-doctor-id">Attending Doctor *</label>
+                                <select id="rx-doctor-id" class="form-control" required>
+                                    <option value="">-- Select Doctor --</option>
                                 </select>
                             </div>
+                            <div class="form-group">
+                                <label for="rx-medicine-id">Medicine *</label>
+                                <select id="rx-medicine-id" class="form-control" required onchange="checkPrescriptionAllergyWarning()">
+                                    <option value="">-- Select Pharmacy Item --</option>
+                                </select>
+                                <div id="rx-allergy-alert" class="clinical-danger-box" style="display:none;"></div>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Duration (Days) *</label>
-                            <input type="number" id="rx-duration" class="form-control" required value="5" min="1" max="90">
+                        <div class="form-step-section" data-step="2">
+                            <div class="form-group">
+                                <label for="rx-dosage">Dosage *</label>
+                                <input type="text" id="rx-dosage" class="form-control" required placeholder="e.g. 500mg, 1 tab">
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Doctor's Advice / Clinical Instructions</label>
-                            <input type="text" id="rx-instructions" class="form-control" placeholder="e.g. Take after food with warm water">
-                        </div>
-                        <div class="btn-group">
-                            <button type="submit" class="btn btn-primary" id="rx-submit-btn" style="flex:1;">✓ Prescribe Medication</button>
+                        <details class="form-more-details" id="rxMoreDetails">
+                            <summary>More details (frequency, duration, instructions)</summary>
+                            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                                <div class="form-group">
+                                    <label for="rx-frequency">Frequency</label>
+                                    <select id="rx-frequency" class="form-control">
+                                        {% for f in dosage_frequencies %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="rx-duration">Duration (Days)</label>
+                                    <input type="number" id="rx-duration" class="form-control" value="5" min="1" max="90">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="rx-instructions">Clinical Instructions</label>
+                                <input type="text" id="rx-instructions" class="form-control" placeholder="e.g. Take after food with warm water">
+                            </div>
+                        </details>
+                        <div class="btn-group form-sticky-footer">
+                            <button type="submit" class="btn btn-primary" id="rx-submit-btn" style="flex:1;">Save Prescription</button>
                             <button type="button" class="btn btn-secondary" onclick="resetRxForm()">Clear</button>
                         </div>
                     </form>
