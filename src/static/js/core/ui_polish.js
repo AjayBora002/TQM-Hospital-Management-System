@@ -53,7 +53,7 @@
     // 2. Keyboard Shortcuts ('/', 'g' then 'd', '?', 'Escape')
     // -------------------------------------------------------------------------
     function closeAllModals() {
-        ['confirmModal', 'globalSearchModal', 'shortcutsModal', 'changePasswordModal', 'loginModal', 'dischargeModal']
+        ['confirmModal', 'globalSearchModal', 'shortcutsModal', 'changePasswordModal', 'loginModal', 'dischargeModal', 'labResultEntryModal']
             .forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.classList.remove('show', 'open');
@@ -62,6 +62,7 @@
         if (cmd) cmd.classList.remove('active');
         const printCont = document.getElementById('printModalContainer');
         if (printCont) printCont.classList.remove('open');
+        if (typeof window.hmsCloseDetailDrawer === 'function') window.hmsCloseDetailDrawer();
     }
 
     function openShortcutsModal() {
@@ -405,30 +406,481 @@
     // -------------------------------------------------------------------------
     // 4. Table Polish: Mobile Data-Labels, Sorting & Pagination
     // -------------------------------------------------------------------------
-    function applyMobileLabelsToTable(table) {
-        if (!table) return;
-        table.classList.add('mobile-card-table');
-        const headers = Array.from(table.querySelectorAll('thead th')).map(th =>
+    function _getDataRows(tbody) {
+        if (!tbody) return [];
+        return Array.from(tbody.querySelectorAll('tr')).filter(r => {
+            if (r.classList.contains('hms-filter-empty-row')) return false;
+            const tds = r.querySelectorAll('td');
+            return !(tds.length === 1 && tds[0].hasAttribute('colspan'));
+        });
+    }
+
+    function _getColKey(table) {
+        const tbody = table.querySelector('tbody');
+        const id = (tbody && tbody.id) || table.id || 'tbl';
+        return `hms_cols_${id}`;
+    }
+
+    function _syncTableColumnVisibility(table, visibleMap) {
+        const ths = Array.from(table.querySelectorAll('thead th:not(.col-bulk)'));
+        ths.forEach((th, idx) => {
+            const show = visibleMap[idx] !== false;
+            th.classList.toggle('col-hidden', !show);
+        });
+        table.querySelectorAll('tbody tr').forEach(tr => {
+            if (tr.classList.contains('hms-filter-empty-row')) return;
+            const tds = Array.from(tr.querySelectorAll('td:not(.col-bulk)'));
+            if (tds.length === 1 && tds[0].hasAttribute('colspan')) return;
+            tds.forEach((td, idx) => {
+                const show = visibleMap[idx] !== false;
+                td.classList.toggle('col-hidden', !show);
+            });
+        });
+    }
+
+    function _buildDefaultColMap(table) {
+        const ths = Array.from(table.querySelectorAll('thead th:not(.col-bulk)'));
+        const total = ths.length;
+        const map = {};
+        if (total <= 6) {
+            ths.forEach((_, idx) => { map[idx] = true; });
+            return map;
+        }
+        try {
+            const saved = localStorage.getItem(_getColKey(table));
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (parsed && typeof parsed === 'object') return parsed;
+            }
+        } catch (_) {}
+        ths.forEach((_, idx) => {
+            map[idx] = (idx < 5 || idx === total - 1);
+        });
+        return map;
+    }
+
+    function _refreshFilterBarOptionsAndCounts(table) {
+        const card = table.closest('.table-card');
+        if (!card) return;
+        const bar = card.querySelector('.table-filter-bar');
+        const tbody = table.querySelector('tbody');
+        if (!bar || !tbody) return;
+        const rows = _getDataRows(tbody);
+
+        // Refresh Status dropdown choices
+        const statusSel = bar.querySelector('.table-filter-select');
+        if (statusSel) {
+            const cur = statusSel.value;
+            const statuses = new Set();
+            rows.forEach(r => {
+                const badge = r.querySelector('.badge');
+                const st = r.getAttribute('data-status') || (badge ? badge.textContent.trim() : '');
+                if (st && st.length <= 28) statuses.add(st);
+            });
+            const opts = ['<option value="">All statuses</option>'].concat(
+                Array.from(statuses).map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`)
+            );
+            statusSel.innerHTML = opts.join('');
+            if (cur && Array.from(statuses).includes(cur)) statusSel.value = cur;
+        }
+
+        // Apply active filters
+        const searchVal = (bar.querySelector('.hms-bar-search')?.value || '').trim().toLowerCase();
+        const statusVal = (statusSel?.value || '').trim().toLowerCase();
+        const dateVal = (bar.querySelector('.table-filter-date')?.value || '').trim();
+
+        let matchedCount = 0;
+        rows.forEach(r => {
+            const txt = (r.textContent || '').toLowerCase();
+            const rStatus = (r.getAttribute('data-status') || r.querySelector('.badge')?.textContent || '').trim().toLowerCase();
+            const rDate = r.getAttribute('data-date') || '';
+            const okSearch = !searchVal || txt.includes(searchVal);
+            const okStatus = !statusVal || rStatus === statusVal || txt.includes(statusVal);
+            const okDate = !dateVal || rDate === dateVal || txt.includes(dateVal);
+            const visible = okSearch && okStatus && okDate;
+            r.dataset.filterHidden = visible ? '0' : '1';
+            if (!visible) {
+                r.style.display = 'none';
+            } else {
+                if (r.dataset.wasPaged !== '1') r.style.display = '';
+                matchedCount += 1;
+            }
+        });
+
+        // Empty-filter friendly state
+        const existingEmpty = tbody.querySelector('.hms-filter-empty-row');
+        if (rows.length > 0 && matchedCount === 0) {
+            if (!existingEmpty) {
+                const colSpan = table.querySelectorAll('thead th').length || 6;
+                const tr = document.createElement('tr');
+                tr.className = 'hms-filter-empty-row';
+                tr.innerHTML = `<td colspan="${colSpan}">${renderEmptyStateHtml('No matching records', 'Try widening your search, changing status, or clearing filters.', 'Clear filters', '')}</td>`;
+                const btn = tr.querySelector('.empty-state-cta');
+                if (btn) btn.addEventListener('click', () => {
+                    bar.querySelector('.hms-clear-filters-btn')?.click();
+                });
+                tbody.appendChild(tr);
+            }
+        } else if (existingEmpty) {
+            existingEmpty.remove();
+        }
+
+        const countEl = bar.querySelector('.filter-result-count');
+        if (countEl) {
+            countEl.textContent = rows.length === matchedCount
+                ? `${rows.length} ${rows.length === 1 ? 'record' : 'records'}`
+                : `Showing ${matchedCount} of ${rows.length}`;
+        }
+    }
+
+    function ensureStickyFilterBar(table) {
+        if (!table || table.dataset.hmsFilterInit === '1') return;
+        const tbody = table.querySelector('tbody');
+        const tbodyId = (tbody && tbody.id) || '';
+        if (['dashboard-audit-body', 'backupsTableBody'].includes(tbodyId)) return;
+        if (table.closest('#roleDashboardContainer') || table.closest('.chart-card')) return;
+        const card = table.closest('.table-card');
+        if (!card) return;
+        const ths = Array.from(table.querySelectorAll('thead th:not(.col-bulk)'));
+        if (ths.length < 4) return;
+        table.dataset.hmsFilterInit = '1';
+
+        const bar = document.createElement('div');
+        bar.className = 'table-filter-bar';
+
+        const existingSearch = card.querySelector('.table-header .search-input');
+        const searchInp = document.createElement('input');
+        searchInp.type = 'text';
+        searchInp.className = 'search-input hms-bar-search';
+        searchInp.placeholder = (existingSearch && existingSearch.placeholder) || 'Filter rows...';
+        searchInp.setAttribute('aria-label', searchInp.placeholder);
+        searchInp.addEventListener('input', () => {
+            if (existingSearch && existingSearch.value !== searchInp.value) {
+                existingSearch.value = searchInp.value;
+            }
+            table.dataset.currentPage = '1';
+            _refreshFilterBarOptionsAndCounts(table);
+            paginateTable(table);
+        });
+        if (existingSearch) {
+            existingSearch.addEventListener('input', () => {
+                searchInp.value = existingSearch.value;
+                table.dataset.currentPage = '1';
+                _refreshFilterBarOptionsAndCounts(table);
+                paginateTable(table);
+            });
+        }
+
+        const statusSel = document.createElement('select');
+        statusSel.className = 'table-filter-select';
+        statusSel.setAttribute('aria-label', 'Filter by status');
+        statusSel.innerHTML = '<option value="">All statuses</option>';
+        statusSel.addEventListener('change', () => {
+            table.dataset.currentPage = '1';
+            _refreshFilterBarOptionsAndCounts(table);
+            paginateTable(table);
+        });
+
+        const dateInp = document.createElement('input');
+        dateInp.type = 'date';
+        dateInp.className = 'table-filter-date';
+        dateInp.setAttribute('aria-label', 'Filter by date');
+        dateInp.addEventListener('change', () => {
+            table.dataset.currentPage = '1';
+            _refreshFilterBarOptionsAndCounts(table);
+            paginateTable(table);
+        });
+
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'btn btn-secondary btn-sm hms-clear-filters-btn';
+        clearBtn.textContent = 'Clear filters';
+        clearBtn.addEventListener('click', () => {
+            searchInp.value = '';
+            if (existingSearch) {
+                existingSearch.value = '';
+                existingSearch.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            statusSel.value = '';
+            dateInp.value = '';
+            table.dataset.currentPage = '1';
+            _refreshFilterBarOptionsAndCounts(table);
+            paginateTable(table);
+        });
+
+        // Columns toggle menu
+        const colWrap = document.createElement('div');
+        colWrap.className = 'columns-menu-wrap';
+        const colBtn = document.createElement('button');
+        colBtn.type = 'button';
+        colBtn.className = 'btn btn-secondary btn-sm';
+        colBtn.textContent = 'Columns';
+        const colDd = document.createElement('div');
+        colDd.className = 'columns-dropdown';
+        const colMap = _buildDefaultColMap(table);
+        ths.forEach((th, idx) => {
+            const labelTxt = (th.textContent || '').replace(/[↕↑↓]/g, '').trim() || `Col ${idx + 1}`;
+            const opt = document.createElement('label');
+            opt.className = 'columns-option';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = colMap[idx] !== false;
+            cb.addEventListener('change', () => {
+                colMap[idx] = cb.checked;
+                try { localStorage.setItem(_getColKey(table), JSON.stringify(colMap)); } catch (_) {}
+                _syncTableColumnVisibility(table, colMap);
+            });
+            opt.appendChild(cb);
+            opt.appendChild(document.createTextNode(labelTxt));
+            colDd.appendChild(opt);
+        });
+        colBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.querySelectorAll('.columns-dropdown.open').forEach(d => { if (d !== colDd) d.classList.remove('open'); });
+            colDd.classList.toggle('open');
+        });
+        colWrap.appendChild(colBtn);
+        colWrap.appendChild(colDd);
+
+        const countSpan = document.createElement('span');
+        countSpan.className = 'filter-result-count';
+        countSpan.textContent = '0 records';
+
+        bar.appendChild(searchInp);
+        bar.appendChild(statusSel);
+        bar.appendChild(dateInp);
+        bar.appendChild(clearBtn);
+        if (ths.length > 6) bar.appendChild(colWrap);
+        bar.appendChild(countSpan);
+
+        const headerEl = card.querySelector('.table-header');
+        if (headerEl && headerEl.nextSibling) {
+            card.insertBefore(bar, headerEl.nextSibling);
+        } else {
+            card.insertBefore(bar, card.firstChild);
+        }
+
+        _syncTableColumnVisibility(table, colMap);
+    }
+
+    function ensureBulkActions(table) {
+        const tbody = table.querySelector('tbody');
+        const tbodyId = (tbody && tbody.id) || '';
+        if (!['appts-table-body', 'bills-table-body', 'labTableBody'].includes(tbodyId)) return;
+        const card = table.closest('.table-card');
+        if (!card) return;
+
+        // Add header checkbox once
+        const headRow = table.querySelector('thead tr');
+        if (headRow && !headRow.querySelector('th.col-bulk')) {
+            const th = document.createElement('th');
+            th.className = 'col-bulk';
+            th.style.width = '34px';
+            const selectAll = document.createElement('input');
+            selectAll.type = 'checkbox';
+            selectAll.setAttribute('aria-label', 'Select all visible rows');
+            selectAll.addEventListener('change', () => {
+                _getDataRows(tbody).forEach(r => {
+                    if (r.style.display === 'none') return;
+                    const cb = r.querySelector('.hms-row-cb');
+                    if (cb) cb.checked = selectAll.checked;
+                });
+                _updateBulkBar(card, tbody);
+            });
+            th.appendChild(selectAll);
+            headRow.insertBefore(th, headRow.firstChild);
+        }
+
+        // Ensure bulk bar exists
+        if (!card.querySelector('.bulk-action-bar')) {
+            const bar = document.createElement('div');
+            bar.className = 'bulk-action-bar';
+            const label = document.createElement('span');
+            label.className = 'bulk-count-label';
+            const btns = document.createElement('div');
+            btns.style.display = 'flex';
+            btns.style.gap = '8px';
+
+            const actionBtn = document.createElement('button');
+            actionBtn.type = 'button';
+            actionBtn.className = 'btn btn-primary btn-sm hms-bulk-exec-btn';
+            actionBtn.textContent = tbodyId === 'bills-table-body' ? 'Mark selected paid'
+                : tbodyId === 'appts-table-body' ? 'Cancel selected' : 'Verify / Clear';
+            actionBtn.addEventListener('click', () => _runBulkAction(tbodyId, card, tbody));
+
+            const clearSel = document.createElement('button');
+            clearSel.type = 'button';
+            clearSel.className = 'btn btn-secondary btn-sm';
+            clearSel.textContent = 'Deselect';
+            clearSel.addEventListener('click', () => {
+                tbody.querySelectorAll('.hms-row-cb').forEach(c => { c.checked = false; });
+                const sa = headRow && headRow.querySelector('.col-bulk input');
+                if (sa) sa.checked = false;
+                _updateBulkBar(card, tbody);
+            });
+
+            btns.appendChild(actionBtn);
+            btns.appendChild(clearSel);
+            bar.appendChild(label);
+            bar.appendChild(btns);
+            const tableResp = card.querySelector('.table-responsive');
+            if (tableResp) card.insertBefore(bar, tableResp);
+        }
+
+        // Inject checkbox per data row
+        _getDataRows(tbody).forEach(r => {
+            if (!r.querySelector('td.col-bulk')) {
+                const td = document.createElement('td');
+                td.className = 'col-bulk';
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.className = 'hms-row-cb';
+                cb.setAttribute('aria-label', 'Select row');
+                cb.addEventListener('click', e => e.stopPropagation());
+                cb.addEventListener('change', () => _updateBulkBar(card, tbody));
+                td.appendChild(cb);
+                r.insertBefore(td, r.firstChild);
+            }
+        });
+        _updateBulkBar(card, tbody);
+    }
+
+    function _updateBulkBar(card, tbody) {
+        const bar = card.querySelector('.bulk-action-bar');
+        if (!bar) return;
+        const checked = Array.from(tbody.querySelectorAll('.hms-row-cb:checked'));
+        bar.classList.toggle('visible', checked.length > 0);
+        const lbl = bar.querySelector('.bulk-count-label');
+        if (lbl) lbl.textContent = `${checked.length} row${checked.length === 1 ? '' : 's'} selected`;
+    }
+
+    function _runBulkAction(tbodyId, card, tbody) {
+        const checkedRows = Array.from(tbody.querySelectorAll('.hms-row-cb:checked')).map(cb => cb.closest('tr')).filter(Boolean);
+        if (!checkedRows.length) return;
+        const names = checkedRows.slice(0, 3).map(r => r.getAttribute('data-record-name') || ('#' + r.getAttribute('data-record-id'))).join(', ');
+        const suffix = checkedRows.length > 3 ? ` +${checkedRows.length - 3} more` : '';
+        const actionDesc = tbodyId === 'bills-table-body' ? `Mark ${checkedRows.length} bill(s) as Paid (${names}${suffix})?`
+            : tbodyId === 'appts-table-body' ? `Cancel ${checkedRows.length} selected appointment(s) (${names}${suffix})?`
+            : `Process ${checkedRows.length} selected lab order(s) (${names}${suffix})?`;
+
+        if (typeof window.openConfirmModal !== 'function') return;
+        window.openConfirmModal('Confirm Bulk Action', actionDesc, async () => {
+            for (const row of checkedRows) {
+                const id = row.getAttribute('data-record-id');
+                if (!id) continue;
+                if (tbodyId === 'bills-table-body') {
+                    await fetch(`/api/bills/${id}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payment_status: 'Paid' }) });
+                } else if (tbodyId === 'appts-table-body') {
+                    await fetch(`/api/appointments/${id}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'Cancelled', reason: 'Bulk cancellation' }) });
+                } else if (tbodyId === 'labTableBody') {
+                    await fetch(`/api/lab-tests/${id}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                }
+            }
+            if (typeof window.showToast === 'function') window.showToast(`Updated ${checkedRows.length} selected records.`);
+            if (tbodyId === 'bills-table-body' && typeof window.loadBills === 'function') window.loadBills();
+            if (tbodyId === 'appts-table-body' && typeof window.loadAppointments === 'function') window.loadAppointments();
+            if (tbodyId === 'labTableBody' && typeof window.hmsLoadLab === 'function') window.hmsLoadLab();
+        });
+    }
+
+    function openDetailDrawerForRow(table, row) {
+        const drawer = document.getElementById('recordDetailDrawer');
+        const overlay = document.getElementById('detailDrawerOverlay');
+        if (!drawer || !overlay) return;
+
+        const headers = Array.from(table.querySelectorAll('thead th:not(.col-bulk)')).map(th =>
             (th.textContent || '').replace(/[↕↑↓]/g, '').trim()
         );
-        table.querySelectorAll('tbody tr').forEach(tr => {
-            const cells = tr.querySelectorAll('td');
-            if (cells.length === 1 && cells[0].hasAttribute('colspan')) {
-                return;
-            }
-            cells.forEach((td, idx) => {
-                if (headers[idx]) {
-                    td.setAttribute('data-label', headers[idx]);
-                }
+        const cells = Array.from(row.querySelectorAll('td:not(.col-bulk)'));
+
+        const titleEl = document.getElementById('drawerTitle');
+        const subEl = document.getElementById('drawerSubtitle');
+        const crumbEl = document.getElementById('drawerBreadcrumb');
+        const bodyEl = document.getElementById('drawerBody');
+        const footerEl = document.getElementById('drawerActions');
+
+        const activeBc = document.getElementById('currentBreadcrumb')?.textContent?.trim() || 'Records';
+        const recName = row.getAttribute('data-record-name') || (cells[1] ? cells[1].textContent.trim() : 'Record');
+        const recId = row.getAttribute('data-record-id') || (cells[0] ? cells[0].textContent.trim() : '');
+
+        if (titleEl) titleEl.textContent = recName;
+        if (subEl) subEl.textContent = recId ? `Reference #${recId}` : `${activeBc} record summary`;
+        if (crumbEl) crumbEl.textContent = `${activeBc} / Details`;
+
+        if (typeof window.recordRecentItem === 'function' && recName) {
+            window.recordRecentItem({
+                type: row.getAttribute('data-record-type') || 'record',
+                id: recId,
+                label: recName,
+                sub: activeBc,
+                tab: window.currentTab || 'patients'
             });
+        }
+
+        if (bodyEl) {
+            const rowsHtml = headers.map((h, i) => {
+                if (!h || ['action', 'actions'].includes(h.toLowerCase())) return '';
+                const valHtml = cells[i] ? cells[i].innerHTML : '-';
+                return `<div class="detail-row"><dt>${window.escapeHtml ? window.escapeHtml(h) : h}</dt><dd>${valHtml}</dd></div>`;
+            }).join('');
+            bodyEl.innerHTML = `<dl class="detail-dl">${rowsHtml}</dl>`;
+        }
+
+        if (footerEl) {
+            footerEl.innerHTML = '';
+            const lastCell = cells[cells.length - 1];
+            if (lastCell) {
+                const actionBtns = lastCell.querySelectorAll('button, a');
+                actionBtns.forEach(srcBtn => {
+                    const clone = srcBtn.cloneNode(true);
+                    clone.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        window.hmsCloseDetailDrawer();
+                        srcBtn.click();
+                    });
+                    footerEl.appendChild(clone);
+                });
+            }
+            const backBtn = document.createElement('button');
+            backBtn.type = 'button';
+            backBtn.className = 'btn btn-secondary btn-sm';
+            backBtn.textContent = 'Back to list';
+            backBtn.style.marginLeft = 'auto';
+            backBtn.onclick = window.hmsCloseDetailDrawer;
+            footerEl.appendChild(backBtn);
+        }
+
+        overlay.hidden = false;
+        drawer.hidden = false;
+        document.getElementById('drawerBackBtn')?.focus();
+    }
+
+    window.hmsCloseDetailDrawer = function () {
+        const drawer = document.getElementById('recordDetailDrawer');
+        const overlay = document.getElementById('detailDrawerOverlay');
+        if (drawer) drawer.hidden = true;
+        if (overlay) overlay.hidden = true;
+    };
+
+    function attachRowClickDrawer(table) {
+        const tbody = table.querySelector('tbody');
+        if (!tbody || tbody.dataset.hmsDrawerBound === '1') return;
+        tbody.dataset.hmsDrawerBound = '1';
+        tbody.addEventListener('click', (e) => {
+            if (e.target.closest('button, a, input, select, label, .col-bulk')) return;
+            const tr = e.target.closest('tr');
+            if (!tr || tr.classList.contains('hms-filter-empty-row')) return;
+            const tds = tr.querySelectorAll('td');
+            if (tds.length === 1 && tds[0].hasAttribute('colspan')) return;
+            openDetailDrawerForRow(table, tr);
         });
     }
 
     function makeTableSortable(table) {
         if (!table || table.dataset.hmsSortableInit === '1') return;
         table.dataset.hmsSortableInit = '1';
-        const ths = table.querySelectorAll('thead th');
-        ths.forEach((th, colIdx) => {
+        const ths = table.querySelectorAll('thead th:not(.col-bulk)');
+        ths.forEach((th) => {
             const text = (th.textContent || '').trim().toLowerCase();
             if (!text || text === 'actions' || text === 'action') return;
             th.classList.add('sortable-th');
@@ -439,12 +891,10 @@
             const doSort = () => {
                 const tbody = table.querySelector('tbody');
                 if (!tbody) return;
-                const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => {
-                    const tds = r.querySelectorAll('td');
-                    return !(tds.length === 1 && tds[0].hasAttribute('colspan'));
-                });
+                const rows = _getDataRows(tbody);
                 if (rows.length <= 1) return;
 
+                const colIdx = Array.from(th.parentElement.children).indexOf(th);
                 const currentSort = th.getAttribute('aria-sort');
                 const nextDir = currentSort === 'ascending' ? 'descending' : 'ascending';
                 ths.forEach(h => {
@@ -477,20 +927,38 @@
         });
     }
 
+    function applyMobileLabelsToTable(table) {
+        if (!table) return;
+        table.classList.add('mobile-card-table');
+        const headers = Array.from(table.querySelectorAll('thead th:not(.col-bulk)')).map(th =>
+            (th.textContent || '').replace(/[↕↑↓]/g, '').trim()
+        );
+        table.querySelectorAll('tbody tr').forEach(tr => {
+            if (tr.classList.contains('hms-filter-empty-row')) return;
+            const cells = Array.from(tr.querySelectorAll('td:not(.col-bulk)'));
+            if (cells.length === 1 && cells[0].hasAttribute('colspan')) {
+                return;
+            }
+            tr.classList.add('hms-clickable-row');
+            cells.forEach((td, idx) => {
+                if (headers[idx]) {
+                    td.setAttribute('data-label', headers[idx]);
+                }
+            });
+        });
+    }
+
     function paginateTable(table) {
         const card = table.closest('.table-card');
         if (!card) return;
         const tbody = table.querySelector('tbody');
         if (!tbody) return;
-        const rows = Array.from(tbody.querySelectorAll('tr')).filter(r => {
-            const tds = r.querySelectorAll('td');
-            return !(tds.length === 1 && tds[0].hasAttribute('colspan'));
-        });
+        const rows = _getDataRows(tbody).filter(r => r.dataset.filterHidden !== '1');
 
         let bar = card.querySelector('.table-pagination-bar');
         const pageSize = parseInt(table.dataset.pageSize || '10', 10);
         if (rows.length <= pageSize) {
-            rows.forEach(r => { r.dataset.pageHidden = '0'; if (r.style.display === 'none' && r.dataset.wasPaged === '1') r.style.display = ''; });
+            rows.forEach(r => { r.dataset.wasPaged = '0'; r.style.display = ''; });
             if (bar) bar.style.display = 'none';
             return;
         }
@@ -513,7 +981,7 @@
         rows.forEach((r, i) => {
             const visibleOnPage = i >= startIdx && i < endIdx;
             if (visibleOnPage) {
-                if (r.dataset.wasPaged === '1') r.style.display = '';
+                r.style.display = '';
                 r.dataset.wasPaged = '0';
             } else {
                 r.style.display = 'none';
@@ -539,13 +1007,27 @@
         };
     }
 
-    function enhanceAllTables() {
-        document.querySelectorAll('.table-card table').forEach(table => {
-            makeTableSortable(table);
-            applyMobileLabelsToTable(table);
-            paginateTable(table);
-        });
+    function enhanceSingleTable(table) {
+        if (!table) return;
+        makeTableSortable(table);
+        ensureStickyFilterBar(table);
+        ensureBulkActions(table);
+        _syncTableColumnVisibility(table, _buildDefaultColMap(table));
+        applyMobileLabelsToTable(table);
+        attachRowClickDrawer(table);
+        _refreshFilterBarOptionsAndCounts(table);
+        paginateTable(table);
     }
+
+    function enhanceAllTables() {
+        document.querySelectorAll('.table-card table').forEach(enhanceSingleTable);
+    }
+
+    window.addEventListener('click', (e) => {
+        if (!e.target.closest('.columns-menu-wrap')) {
+            document.querySelectorAll('.columns-dropdown.open').forEach(d => d.classList.remove('open'));
+        }
+    });
 
     function setupTableMutationObserver() {
         const mainEl = document.querySelector('main');
@@ -554,10 +1036,12 @@
         const obs = new MutationObserver(() => {
             clearTimeout(timer);
             timer = setTimeout(() => {
-                document.querySelectorAll('.table-card table').forEach(table => {
-                    applyMobileLabelsToTable(table);
-                    paginateTable(table);
-                });
+                obs.disconnect();
+                try {
+                    document.querySelectorAll('.table-card table').forEach(enhanceSingleTable);
+                } finally {
+                    obs.observe(mainEl, { childList: true, subtree: true });
+                }
             }, 60);
         });
         obs.observe(mainEl, { childList: true, subtree: true });
@@ -566,16 +1050,20 @@
     // -------------------------------------------------------------------------
     // 5. Friendly Empty State Renderer
     // -------------------------------------------------------------------------
-    function renderEmptyStateHtml(title, subtitle) {
+    function renderEmptyStateHtml(title, subtitle, ctaLabel = '', ctaOnClick = '') {
+        const ctaBtn = ctaLabel
+            ? `<button type="button" class="btn btn-primary btn-sm empty-state-cta" style="margin-top:8px;" ${ctaOnClick ? `onclick="${ctaOnClick}"` : ''}>${window.escapeHtml ? window.escapeHtml(ctaLabel) : ctaLabel}</button>`
+            : '';
         return `
             <div class="empty-state-box" role="status">
-                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="16" rx="2"></rect>
                     <line x1="7" y1="9" x2="17" y2="9"></line>
                     <line x1="7" y1="13" x2="13" y2="13"></line>
                 </svg>
                 <div class="empty-state-title">${window.escapeHtml ? window.escapeHtml(title) : title}</div>
                 <div class="empty-state-sub">${window.escapeHtml ? window.escapeHtml(subtitle) : subtitle}</div>
+                ${ctaBtn}
             </div>
         `;
     }

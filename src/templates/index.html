@@ -827,6 +827,52 @@
         </div>
     </div>
 
+    <!-- Record Detail Slide-Over Side Drawer (Phase 4) -->
+    <div id="detailDrawerOverlay" class="detail-drawer-overlay" onclick="window.hmsCloseDetailDrawer && window.hmsCloseDetailDrawer()" hidden></div>
+    <aside id="recordDetailDrawer" class="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+        <div class="detail-drawer-topbar">
+            <button type="button" class="btn btn-secondary btn-sm" id="drawerBackBtn" onclick="window.hmsCloseDetailDrawer && window.hmsCloseDetailDrawer()">← Back to list</button>
+            <span class="detail-drawer-crumb" id="drawerBreadcrumb">Details</span>
+        </div>
+        <div class="detail-drawer-head">
+            <h3 class="detail-drawer-title" id="drawerTitle">Record Details</h3>
+            <p class="detail-drawer-sub" id="drawerSubtitle"></p>
+        </div>
+        <div class="detail-drawer-body" id="drawerBody"></div>
+        <div class="detail-drawer-footer" id="drawerActions"></div>
+    </aside>
+
+    <!-- Lab Result Entry Modal (Phase 4 Workflow Action) -->
+    <div id="labResultEntryModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="labResultModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-icon-success"><svg width="18" height="18" aria-hidden="true"><use href="#ic-flask"/></svg></div>
+                <div>
+                    <div class="modal-title" id="labResultModalTitle">Enter Lab Result</div>
+                    <div class="modal-subtitle" id="labResultModalSub">Record measured value and clinical notes</div>
+                </div>
+            </div>
+            <div class="modal-body">
+                <form id="labResultEntryForm" onsubmit="window.hmsSubmitLabResult(event)">
+                    <input type="hidden" id="lr-test-id">
+                    <div class="form-group">
+                        <label for="lr-result-val">Measured Value *</label>
+                        <input type="number" step="0.01" id="lr-result-val" class="form-control" required placeholder="e.g. 13.8">
+                        <div class="form-hint" id="lr-ref-hint">Enter numeric measurement</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="lr-notes">Notes (Optional)</label>
+                        <input type="text" id="lr-notes" class="form-control" placeholder="e.g. Verified on analyzer #2">
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('labResultEntryModal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Result</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Dedicated Clinical Document Print Preview Sheet Modal -->
     <div id="printModalContainer" class="print-modal-container">
         <div class="print-sheet-controls no-print">

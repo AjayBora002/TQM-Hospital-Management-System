@@ -776,31 +776,67 @@ function renderRoleSpecificDashboard(container, stats) {
     `;
 }
 
+function hmsStatusBadgeClass(status) {
+    const s = String(status || '').toLowerCase();
+    if (['critical', 'stat', 'emergency', 'unpaid', 'overdue', 'cancelled', 'no-show', 'breach', 'high'].some(k => s.includes(k))) {
+        return 'badge-danger';
+    }
+    if (['pending', 'waiting', 'ordered', 'billing pending', 'sample pending', 'collected', 'processing', 'checked-in', 'in progress', 'urgent'].some(k => s.includes(k))) {
+        return 'badge-warning';
+    }
+    if (['completed', 'released', 'paid', 'verified', 'available', 'resolved', 'cleared', 'discharged', 'approved'].some(k => s.includes(k))) {
+        return 'badge-success';
+    }
+    return 'badge-info';
+}
+window.hmsStatusBadgeClass = hmsStatusBadgeClass;
+
+function hmsUrgencyRank(status) {
+    const s = String(status || '').toLowerCase();
+    if (['emergency', 'stat', 'critical', 'unpaid', 'pending', 'billing pending', 'waiting'].some(k => s.includes(k))) return 1;
+    if (['ordered', 'sample pending', 'checked-in', 'collected', 'processing', 'in consultation', 'scheduled', 'admitted'].some(k => s.includes(k))) return 2;
+    if (s.includes('verified')) return 3;
+    if (['completed', 'released', 'paid', 'discharged'].some(k => s.includes(k))) return 4;
+    if (['cancelled', 'no-show', 'archived'].some(k => s.includes(k))) return 5;
+    return 3;
+}
+window.hmsUrgencyRank = hmsUrgencyRank;
+
 // --- PATIENTS API ---
 async function loadPatients(query = '') {
     try {
         const res = await fetch(`/api/patients?q=${encodeURIComponent(query)}`);
         const data = await res.json();
         const tbody = document.getElementById('patients-table-body');
-        if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" style="text-align: center;">No patients found.</td></tr>';
+        if (!tbody) return;
+        if (!Array.isArray(data) || data.length === 0) {
+            const msg = window.hmsUiPolish
+                ? window.hmsUiPolish.renderEmptyStateHtml(
+                    'No patients registered yet',
+                    'Register a patient on the left or clear your active filter to view records.',
+                    'New patient',
+                    "window.hmsFocusTabForm('patients','patient-name','resetPatientForm')"
+                )
+                : 'No patients found.';
+            tbody.innerHTML = `<tr><td colspan="9">${msg}</td></tr>`;
             return;
         }
+        const canEdit = hasModulePermission(currentPermissions, 'front_office', 'edit') || hasModulePermission(currentPermissions, 'front_office', 'create');
         tbody.innerHTML = data.map(p => `
-            <tr>
-                <td><strong>#${p.patient_id}</strong></td>
-                <td>${p.full_name}</td>
-                <td>${p.gender}</td>
-                <td>${p.dob}</td>
-                <td><span class="badge badge-info">${p.blood_group}</span></td>
-                <td>${p.allergies && p.allergies !== 'None' ? `<span class="badge badge-danger">⚠️ ${p.allergies}</span>` : '<span class="badge badge-secondary">None</span>'}</td>
-                <td>${p.phone}</td>
-                <td>${p.room_id ? `<span class="badge badge-purple">Room ${p.room_number || p.room_id} (${p.room_type || 'Ward'})</span>` : '<span style="color:var(--text-muted); font-size:0.8rem;">Outpatient</span>'}</td>
+            <tr data-record-type="patient" data-record-id="${p.patient_id}" data-record-name="${escapeHtml(p.full_name)}">
+                <td><span class="mono-num" style="font-weight:600;">#${p.patient_id}</span></td>
+                <td><strong>${escapeHtml(p.full_name)}</strong></td>
+                <td><span class="mono-num" style="white-space:nowrap;">${escapeHtml(p.phone)}</span></td>
+                <td>${escapeHtml(p.gender)}</td>
+                <td>${p.allergies && p.allergies !== 'None' ? `<span class="badge badge-danger">${escapeHtml(p.allergies)}</span>` : '<span class="badge badge-neutral">None</span>'}</td>
+                <td><span class="mono-num">${escapeHtml(p.dob)}</span></td>
+                <td><span class="badge badge-info">${escapeHtml(p.blood_group)}</span></td>
+                <td>${p.room_id ? `<span class="badge badge-info">Room ${escapeHtml(p.room_number || p.room_id)}</span>` : '<span style="color:var(--color-text-muted); font-size:12px;">Outpatient</span>'}</td>
                 <td>
                     <div style="display:inline-flex; gap:4px; align-items:center;">
-                        <button class="btn btn-secondary btn-sm" onclick='editPatient(${JSON.stringify(p)})'>Edit</button>
-                        ${p.room_id ? `<button class="btn btn-warning btn-sm" onclick="openDischargeModal(${p.patient_id})" title="Discharge patient and clear room">🛏️ Discharge</button>` : ''}
-                        <button class="btn btn-danger btn-sm" onclick="confirmDeletePatient(${p.patient_id}, '${p.full_name}')">Del</button>
+                        ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick='editPatient(${JSON.stringify(p)})'>Edit</button>` : ''}
+                        ${canEdit && p.room_id ? `<button type="button" class="btn btn-warning btn-sm" onclick="openDischargeModal(${p.patient_id})" title="Discharge patient and clear room">Discharge</button>` : ''}
+                        ${hasModulePermission(currentPermissions, 'front_office', 'delete') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeletePatient(${p.patient_id}, '${escapeHtml(p.full_name).replace(/'/g, "\\'")}')">Del</button>` : ''}
                     </div>
                 </td>
             </tr>
@@ -1068,19 +1104,36 @@ async function loadDoctorChoices() {
 
 async function loadAppointments() {
     const res = await fetch('/api/appointments');
-    const data = await res.json();
+    const raw = await res.json();
     const tbody = document.getElementById('appts-table-body');
+    if (!tbody) return;
+    const data = Array.isArray(raw) ? [...raw].sort((a, b) => hmsUrgencyRank(a.status) - hmsUrgencyRank(b.status)) : [];
+    if (data.length === 0) {
+        const msg = window.hmsUiPolish
+            ? window.hmsUiPolish.renderEmptyStateHtml(
+                'No appointments scheduled',
+                'Select a patient and doctor slot on the left to book a visit.',
+                'Book appointment',
+                "window.hmsFocusTabForm('appointments','appt-patient-name','resetApptForm')"
+            )
+            : 'No appointments found.';
+        tbody.innerHTML = `<tr><td colspan="7">${msg}</td></tr>`;
+        return;
+    }
+    const canEdit = hasModulePermission(currentPermissions, 'front_office', 'edit') || hasModulePermission(currentPermissions, 'front_office', 'create');
     tbody.innerHTML = data.map(a => `
-        <tr>
-            <td><strong>#${a.appointment_id}</strong></td>
-            <td>${a.patient}</td>
-            <td>${a.doctor}</td>
-            <td>${a.appt_date}</td>
-            <td>${a.appt_time}</td>
-            <td><span class="badge ${a.status === 'Completed' ? 'badge-success' : a.status === 'Cancelled' ? 'badge-danger' : 'badge-warning'}">${a.status}</span></td>
+        <tr data-record-type="appointment" data-record-id="${a.appointment_id}" data-record-name="${escapeHtml(a.patient)} (${escapeHtml(a.appt_time)})" data-status="${escapeHtml(a.status)}" data-date="${escapeHtml(a.appt_date)}">
+            <td><span class="mono-num" style="font-weight:600;">#${a.appointment_id}</span></td>
+            <td><strong>${escapeHtml(a.patient)}</strong></td>
+            <td>${escapeHtml(a.doctor)}</td>
+            <td><span class="mono-num">${escapeHtml(a.appt_date)}</span></td>
+            <td><span class="mono-num">${escapeHtml(a.appt_time)}</span></td>
+            <td><span class="badge ${hmsStatusBadgeClass(a.status)}">${escapeHtml(a.status)}</span></td>
             <td>
-                <button class="btn btn-secondary btn-sm" onclick='editAppt(${JSON.stringify(a)})'>Edit</button>
-                <button class="btn btn-danger btn-sm" onclick="confirmDeleteAppt(${a.appointment_id})">Del</button>
+                <div style="display:inline-flex; gap:4px; align-items:center;">
+                    ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick='editAppt(${JSON.stringify(a)})'>Edit</button>` : ''}
+                    ${canEdit ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteAppt(${a.appointment_id}, '${escapeHtml(a.patient).replace(/'/g, "\\'")}', '${escapeHtml(a.appt_time)}')">Cancel</button>` : ''}
+                </div>
             </td>
         </tr>
     `).join('');
@@ -1473,23 +1526,38 @@ document.querySelectorAll('.calc-total').forEach(input => {
 
 async function loadBills() {
     const res = await fetch('/api/bills');
-    const data = await res.json();
+    const raw = await res.json();
     const tbody = document.getElementById('bills-table-body');
+    if (!tbody) return;
+    const data = Array.isArray(raw) ? [...raw].sort((a, b) => hmsUrgencyRank(a.payment_status) - hmsUrgencyRank(b.payment_status)) : [];
+    if (data.length === 0) {
+        const msg = window.hmsUiPolish
+            ? window.hmsUiPolish.renderEmptyStateHtml(
+                'No invoices recorded yet',
+                'Select a patient on the left to generate an itemized bill.',
+                'New bill',
+                "window.hmsFocusTabForm('billing','bill-patient-name','resetBillForm')"
+            )
+            : 'No bills found.';
+        tbody.innerHTML = `<tr><td colspan="9">${msg}</td></tr>`;
+        return;
+    }
+    const canEdit = hasModulePermission(currentPermissions, 'finance', 'edit') || hasModulePermission(currentPermissions, 'finance', 'create');
     tbody.innerHTML = data.map(b => `
-        <tr>
-            <td><strong>#${b.bill_id}</strong></td>
-            <td>${b.patient_name}</td>
-            <td>₹${parseFloat(b.room_charges).toFixed(2)}</td>
-            <td>₹${parseFloat(b.consultation_charges).toFixed(2)}</td>
-            <td>₹${parseFloat(b.medicine_charges).toFixed(2)}</td>
-            <td><strong>₹${parseFloat(b.total_amount).toFixed(2)}</strong></td>
-            <td><span class="badge badge-info">${b.payment_method}</span></td>
-            <td><span class="badge ${b.payment_status === 'Paid' ? 'badge-success' : 'badge-warning'}">${b.payment_status}</span></td>
+        <tr data-record-type="bill" data-record-id="${b.bill_id}" data-record-name="Bill #${b.bill_id} · ${escapeHtml(b.patient_name)}" data-status="${escapeHtml(b.payment_status)}">
+            <td><span class="mono-num" style="font-weight:600;">#${b.bill_id}</span></td>
+            <td><strong>${escapeHtml(b.patient_name)}</strong></td>
+            <td><span class="mono-num" style="font-weight:600;">₹${parseFloat(b.total_amount).toFixed(2)}</span></td>
+            <td><span class="badge badge-info">${escapeHtml(b.payment_method)}</span></td>
+            <td><span class="badge ${hmsStatusBadgeClass(b.payment_status)}">${escapeHtml(b.payment_status)}</span></td>
+            <td><span class="mono-num">₹${parseFloat(b.room_charges).toFixed(2)}</span></td>
+            <td><span class="mono-num">₹${parseFloat(b.consultation_charges).toFixed(2)}</span></td>
+            <td><span class="mono-num">₹${parseFloat(b.medicine_charges).toFixed(2)}</span></td>
             <td>
                 <div style="display:inline-flex; gap:4px; align-items:center;">
-                    <button class="btn btn-secondary btn-sm" onclick="togglePaymentStatus(${b.bill_id}, '${b.payment_status}')">${b.payment_status === 'Paid' ? 'Mark Pending' : 'Mark Paid'}</button>
-                    <button class="btn btn-warning btn-sm" onclick="openDischargeModal(${b.patient_id})" title="Discharge patient and verify bed release">🛏️ Discharge</button>
-                    <button class="btn btn-danger btn-sm" onclick="confirmDeleteBill(${b.bill_id})">Del</button>
+                    ${canEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePaymentStatus(${b.bill_id}, '${b.payment_status}')">${b.payment_status === 'Paid' ? 'Mark Pending' : 'Mark Paid'}</button>` : ''}
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenBillReceipt(${b.bill_id})">Receipt</button>
+                    ${hasModulePermission(currentPermissions, 'finance', 'delete') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteBill(${b.bill_id}, '${escapeHtml(b.patient_name).replace(/'/g, "\\'")}')">Del</button>` : ''}
                 </div>
             </td>
         </tr>
@@ -3275,25 +3343,124 @@ window.hmsLoadRadiology = async function() {
 window.hmsLoadLab = async function() {
     try {
         const res = await fetch('/api/lab-tests');
-        const list = await res.json();
+        if (!res.ok) return;
+        const raw = await res.json();
         const tbody = document.getElementById('labTableBody');
         if (!tbody) return;
-        tbody.innerHTML = list.map(l => `
-            <tr>
-                <td><strong>#LAB-${String(l.test_id).padStart(4, '0')}</strong></td>
+        const list = Array.isArray(raw) ? [...raw].sort((a, b) => hmsUrgencyRank(a.status) - hmsUrgencyRank(b.status)) : [];
+        if (list.length === 0) {
+            const msg = window.hmsUiPolish
+                ? window.hmsUiPolish.renderEmptyStateHtml(
+                    'No laboratory orders in queue',
+                    'Order a diagnostic investigation or switch roles to review patient requests.',
+                    'New lab test',
+                    'window.hmsOpenLabOrderModal && window.hmsOpenLabOrderModal()'
+                )
+                : 'No lab orders found.';
+            tbody.innerHTML = `<tr><td colspan="9">${msg}</td></tr>`;
+            return;
+        }
+        const canEditLab = hasModulePermission(currentPermissions, 'diagnostics', 'edit');
+        tbody.innerHTML = list.map(l => {
+            const st = l.status || 'Ordered';
+            let actionBtn = `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintLabReport ? window.hmsPrintLabReport(${l.test_id}) : showToast('Report opened for #LAB-${l.test_id}')">Report</button>`;
+            if (canEditLab) {
+                if (['Ordered', 'Paid', 'Sample Pending', 'Billing Pending', 'Pending'].includes(st)) {
+                    actionBtn = `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsCollectLabSample(${l.test_id})">Collect sample</button>`;
+                } else if (st === 'Collected') {
+                    actionBtn = `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsOpenLabResultEntry(${l.test_id}, '${escapeHtml(l.test_name).replace(/'/g, "\\'")}', '${escapeHtml(l.unit || '')}')">Enter result</button>`;
+                } else if (st === 'Processing') {
+                    actionBtn = l.result_value !== null && l.result_value !== undefined
+                        ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsVerifyLabOrder(${l.test_id})">Verify</button>`
+                        : `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsOpenLabResultEntry(${l.test_id}, '${escapeHtml(l.test_name).replace(/'/g, "\\'")}', '${escapeHtml(l.unit || '')}')">Enter result</button>`;
+                } else if (st === 'Verified') {
+                    actionBtn = `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsReleaseLabOrder(${l.test_id})">Release</button>`;
+                }
+            }
+            const refText = (l.ref_min !== null && l.ref_max !== null) ? `${l.ref_min}-${l.ref_max} ${l.unit || ''}`.trim() : (l.reference_range || '-');
+            return `
+            <tr data-record-type="lab" data-record-id="${l.test_id}" data-record-name="${escapeHtml(l.test_name)} · ${escapeHtml(l.patient_name || '')}" data-status="${escapeHtml(st)}">
+                <td><span class="mono-num" style="font-weight:600;">#LAB-${String(l.test_id).padStart(4, '0')}</span></td>
                 <td>${escapeHtml(l.patient_name || 'Patient')}</td>
                 <td><strong>${escapeHtml(l.test_name)}</strong></td>
-                <td>Hematology</td>
-                <td><span class="badge ${l.status === 'Released' ? 'badge-success' : 'badge-warning'}">${l.status}</span></td>
-                <td><strong>${l.result_value !== null ? `${l.result_value} ${l.unit}` : 'Pending'}</strong></td>
-                <td style="font-size:12px; color:#64748b;">${l.reference_range || '-'}</td>
-                <td>${l.verified_by || 'Pathologist Verified'}</td>
-                <td>
-                    <button class="btn btn-sm btn-secondary" onclick="showToast('Printing LIS Diagnostic Report...')">Print Report</button>
-                </td>
-            </tr>
-        `).join('');
+                <td><span class="badge ${hmsStatusBadgeClass(st)}">${escapeHtml(st)}</span></td>
+                <td><strong class="mono-num">${l.result_value !== null && l.result_value !== undefined ? `${escapeHtml(l.result_value)} ${escapeHtml(l.unit || '')}` : 'Pending'}</strong></td>
+                <td>${escapeHtml(l.category || 'Laboratory')}</td>
+                <td class="mono-num" style="font-size:12px; color:var(--color-text-muted);">${escapeHtml(refText)}</td>
+                <td>${escapeHtml(l.verified_by || 'Pending verification')}</td>
+                <td>${actionBtn}</td>
+            </tr>`;
+        }).join('');
     } catch(e) {}
+};
+
+window.hmsCollectLabSample = async function(testId) {
+    try {
+        const res = await fetch(`/api/lab-tests/${testId}/collect`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            showToast(data.error || 'Cannot collect sample yet (verify bill payment first)', true);
+            return;
+        }
+        showToast(`Sample collected for #LAB-${String(testId).padStart(4, '0')}`);
+        window.hmsLoadLab();
+    } catch (_) {
+        showToast('Network error collecting sample', true);
+    }
+};
+
+window.hmsOpenLabResultEntry = function(testId, testName, unit) {
+    const modal = document.getElementById('labResultEntryModal');
+    if (!modal) return;
+    document.getElementById('lr-test-id').value = String(testId);
+    document.getElementById('labResultModalTitle').textContent = `Enter Result · ${testName}`;
+    document.getElementById('lr-ref-hint').textContent = unit ? `Expected unit: ${unit}` : 'Enter numeric measurement';
+    document.getElementById('lr-result-val').value = '';
+    document.getElementById('lr-notes').value = '';
+    modal.classList.add('show');
+    setTimeout(() => document.getElementById('lr-result-val')?.focus(), 50);
+};
+
+window.hmsSubmitLabResult = async function(e) {
+    e.preventDefault();
+    const testId = document.getElementById('lr-test-id').value;
+    const val = parseFloat(document.getElementById('lr-result-val').value);
+    const notes = document.getElementById('lr-notes').value.trim();
+    const res = await fetch(`/api/lab-tests/${testId}/result`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ result_value: val, notes })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        showToast(data.error || 'Failed to save lab result', true);
+        return;
+    }
+    document.getElementById('labResultEntryModal')?.classList.remove('show');
+    showToast('Lab result saved. Ready to verify.');
+    window.hmsLoadLab();
+};
+
+window.hmsVerifyLabOrder = async function(testId) {
+    const res = await fetch(`/api/lab-tests/${testId}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        showToast(data.error || 'Cannot verify order yet', true);
+        return;
+    }
+    showToast(`#LAB-${String(testId).padStart(4, '0')} verified`);
+    window.hmsLoadLab();
+};
+
+window.hmsReleaseLabOrder = async function(testId) {
+    const res = await fetch(`/api/lab-tests/${testId}/release`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        showToast(data.error || 'Cannot release report before verification', true);
+        return;
+    }
+    showToast(`Report released for #LAB-${String(testId).padStart(4, '0')}`);
+    window.hmsLoadLab();
 };
 
 window.hmsLoadBloodBank = async function() {
