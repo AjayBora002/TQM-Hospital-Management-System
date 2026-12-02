@@ -321,6 +321,146 @@ body.hms-app-body {
   z-index: 1000;
 }
 
+/* Pinned "My tasks" Sidebar Group */
+.sidebar-my-tasks {
+  margin: var(--space-2) 0 var(--space-1);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-bg-muted);
+}
+
+.app-sidebar.collapsed .sidebar-my-tasks {
+  display: none;
+}
+
+.my-tasks-title {
+  padding: var(--space-1) var(--space-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.my-task-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 6px 10px;
+  background: transparent;
+  border: none;
+  border-left: 2px solid var(--color-primary-subtle);
+  border-radius: var(--radius-xs);
+  color: var(--color-text-main);
+  font-size: var(--font-size-13);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition-speed), border-color var(--transition-speed), color var(--transition-speed);
+}
+
+.my-task-btn:hover {
+  background: var(--color-primary-subtle);
+  border-left-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.my-task-btn-hint {
+  font-size: 11px;
+  font-family: var(--font-family-mono);
+  color: var(--color-text-muted);
+}
+
+/* Consistent Page Header & Overflow "..." Menu */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.page-header-text {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.overflow-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.overflow-trigger {
+  min-width: 34px;
+  padding: 6px 10px;
+  font-family: var(--font-family-mono);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.overflow-dropdown {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 196px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-bg-muted);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: var(--space-1);
+  z-index: 220;
+}
+
+.overflow-dropdown.open {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.overflow-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 10px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-xs);
+  font-size: var(--font-size-13);
+  color: var(--color-text-main);
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.overflow-item:hover {
+  background: var(--color-bg-subtle);
+  color: var(--color-primary);
+}
+
+/* Global Search Recent List */
+.search-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  padding: 4px 10px 6px;
+  border-bottom: 1px solid var(--color-bg-muted);
+  margin-bottom: 4px;
+}
+
 /* Sidebar User Card at Bottom */
 .sidebar-user-card {
   padding: var(--space-2) var(--space-3);
@@ -436,18 +576,28 @@ body.hms-app-body {
   font-size: var(--font-size-13);
   color: var(--color-text-muted);
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .breadcrumb-item {
   color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .breadcrumb-separator {
   color: var(--color-bg-muted);
+  flex-shrink: 0;
 }
 
 .breadcrumb-active {
   color: var(--color-text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
   font-weight: 500;
 }
 

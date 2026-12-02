@@ -1,4 +1,21 @@
         <section id="tab-billing" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title" title="Invoices & Billing Ledger">Bills</h2>
+                    <p class="module-subtitle">Create invoices, record payments, and print receipts</p>
+                </div>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="finance:create" onclick="window.hmsFocusTabForm('billing','bill-patient-name','resetBillForm')">+ New bill</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More billing actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <a href="/api/export/bills" class="overflow-item" download role="menuitem">Export CSV</a>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="loadBills(); window.closeAllOverflowMenus();">Refresh bills</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('billing'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="module-layout">
                 <div class="form-card">
                     <h3 id="bill-form-title">Generate Patient Invoice</h3>
@@ -50,7 +67,6 @@
                         <h3>Patient Invoices</h3>
                         <div style="display: flex; gap: 8px; align-items: center;">
                             <input type="text" class="search-input" id="search-bills" placeholder="Search patient name..." oninput="filterBillsTable(this.value)">
-                            <a href="/api/export/bills" class="btn btn-secondary btn-sm" download style="text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">📥 Export CSV</a>
                         </div>
                     </div>
                     <div class="table-responsive">

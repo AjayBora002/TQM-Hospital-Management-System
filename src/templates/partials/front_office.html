@@ -1,6 +1,23 @@
 <section id="tab-patients" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Patients</h2>
+                    <p class="module-subtitle">Register patients, manage contact info, and track allergies</p>
+                </div>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="front_office:create" onclick="window.hmsFocusTabForm('patients','patient-name','resetPatientForm')">+ New patient</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More patient actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <a href="/api/export/patients" class="overflow-item" download role="menuitem">Export CSV</a>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="loadPatients(); window.closeAllOverflowMenus();">Refresh list</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('patients'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="module-layout">
-                <div class="form-card">
+                <div class="form-card" id="patient-form-card">
                     <h3 id="patient-form-title">Register Patient</h3>
                     <form id="patient-form" onsubmit="savePatient(event)">
                         <input type="hidden" id="patient-id">
@@ -58,7 +75,6 @@
                         <h3>Registered Patients</h3>
                         <div style="display: flex; gap: 8px; align-items: center;">
                             <input type="text" class="search-input" id="search-patients" placeholder="Search name or phone..." oninput="loadPatients(this.value)">
-                            <a href="/api/export/patients" class="btn btn-secondary btn-sm" download style="text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">📥 Export CSV</a>
                         </div>
                     </div>
                     <div class="table-responsive">
@@ -87,6 +103,22 @@
 
         <!-- ================= DOCTORS TAB ================= -->
         <section id="tab-doctors" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Doctors</h2>
+                    <p class="module-subtitle">Browse specialists, clinical departments, and consultation phone directory</p>
+                </div>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="people:create" onclick="window.hmsFocusTabForm('doctors','doctor-name','resetDoctorForm')">+ New doctor</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More doctor actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <button type="button" class="overflow-item" role="menuitem" onclick="loadDoctors(); window.closeAllOverflowMenus();">Refresh list</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('doctors'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="module-layout">
                 <div class="form-card" id="doctor-form-card">
                     <h3 id="doctor-form-title">Add Doctor</h3>
@@ -140,6 +172,23 @@
 
         <!-- ================= APPOINTMENTS TAB ================= -->
         <section id="tab-appointments" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Appointments</h2>
+                    <p class="module-subtitle">Schedule visits against doctor free slots and manage visit statuses</p>
+                </div>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="front_office:create" onclick="window.hmsFocusTabForm('appointments','appt-patient-name','resetApptForm')">+ Book appointment</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More appointment actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <a href="/api/export/appointments" class="overflow-item" download role="menuitem">Export CSV</a>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="loadAppointments(); window.closeAllOverflowMenus();">Refresh list</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('appointments'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="module-layout">
                 <div class="form-card">
                     <h3 id="appt-form-title">Schedule Appointment</h3>
@@ -189,7 +238,6 @@
                         <h3>Appointments Schedule</h3>
                         <div style="display: flex; gap: 8px; align-items: center;">
                             <input type="text" class="search-input" id="search-appointments" placeholder="Search doctor or patient..." oninput="filterAppointmentsTable(this.value)">
-                            <a href="/api/export/appointments" class="btn btn-secondary btn-sm" download style="text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">📥 Export CSV</a>
                         </div>
                     </div>
                     <div class="table-responsive">

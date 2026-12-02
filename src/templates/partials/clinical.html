@@ -1,4 +1,20 @@
 <section id="tab-prescriptions" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title" title="Electronic Prescriptions & Drug Allergy Checks">Prescriptions</h2>
+                    <p class="module-subtitle">Write medication orders with automatic drug allergy safety checks</p>
+                </div>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="clinical:create" onclick="window.hmsFocusTabForm('prescriptions','rx-patient-name','resetRxForm')">+ New prescription</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More prescription actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <button type="button" class="overflow-item" role="menuitem" onclick="loadPrescriptions(); window.closeAllOverflowMenus();">Refresh list</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('prescriptions'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="module-layout">
                 <div class="form-card">
                     <h3>Prescribe Medication (Clinical Safety)</h3>
@@ -150,9 +166,24 @@
 
         <!-- ================= EMR & TIMELINE TAB ================= -->
         <section id="tab-emr" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title" title="Electronic Medical Record (EMR) & SOAP Notes">Medical records</h2>
+                    <p class="module-subtitle">Inspect patient timeline, allergies, SOAP notes, prescriptions, and lab results</p>
+                </div>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" onclick="window.hmsSearchEmrTimeline()">Load record</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More medical record actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <button type="button" class="overflow-item" role="menuitem" onclick="openGlobalSearch(); window.closeAllOverflowMenus();">Global search / Recent (/)</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('emr'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div style="margin-bottom:16px; display:flex; gap:12px; align-items:center;">
-                <input type="text" id="emrSearchPatientInput" class="form-control" placeholder="Search patient name or UHID to view full 360° EMR timeline..." style="max-width:400px;">
-                <button class="btn btn-primary" onclick="window.hmsSearchEmrTimeline()">Load Patient EMR</button>
+                <input type="text" id="emrSearchPatientInput" class="form-control" placeholder="Search patient name or UHID (or pick from / Recent)..." style="max-width:420px;">
             </div>
             <div id="emrTimelineContainer">
                 <div class="empty-state-box">
@@ -165,10 +196,25 @@
 
         <!-- ================= CLINICAL ORDERS TAB ================= -->
         <section id="tab-orders" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title" title="Doctor Clinical Orders & Nursing MAR Administration">Orders</h2>
+                    <p class="module-subtitle">Create STAT, urgent, or routine clinical instructions for nursing and diagnostics</p>
+                </div>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="clinical:create" onclick="openDoctorOrderModal()">+ New order</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More order actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsLoadOrders && window.hmsLoadOrders(); window.closeAllOverflowMenus();">Refresh orders</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('orders'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="table-card">
                 <div class="table-header">
-                    <h3>Doctor Clinical Orders &amp; Nursing Administration</h3>
-                    <button class="btn btn-primary btn-sm" onclick="openDoctorOrderModal()">+ Write New Order</button>
+                    <h3>Active Clinical Orders</h3>
                 </div>
                 <div class="table-responsive">
                     <table>

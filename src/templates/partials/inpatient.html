@@ -124,13 +124,20 @@
 
         <!-- ================= STAFF TAB ================= -->
         <section id="tab-nursing" class="tab-panel">
-            <div class="table-toolbar">
-                <div>
-                    <h2 style="font-size: 1.25rem; font-weight: 700;">Nursing Station & Inpatient Ward Care</h2>
-                    <p style="color: var(--text-muted); font-size: 0.82rem;">Inpatient roster, vital signs monitoring, medication administration & task execution</p>
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title" title="Nursing Station & Medication Administration Record (MAR)">Nursing</h2>
+                    <p class="module-subtitle">Monitor ward patients, record vitals, and complete pending doctor orders</p>
                 </div>
-                <div style="display:flex; gap:10px;">
-                    <button class="btn btn-secondary btn-sm" onclick="loadNursingData()">🔄 Refresh Station</button>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="inpatient:create" onclick="window.hmsFocusTabForm('nursing','nv-patient-select')">+ Record vitals</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More nursing actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <button type="button" class="overflow-item" role="menuitem" onclick="loadNursingData(); window.closeAllOverflowMenus();">Refresh station</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('nursing'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -221,17 +228,27 @@
 
         <!-- ================= DOCTOR-NURSE COMMS TAB ================= -->
         <section id="tab-bedboard" class="tab-panel">
-            <div class="table-toolbar">
-                <div>
-                    <h2 style="font-size: 1.25rem; font-weight: 700;">Inpatient Ward Bed Board & Matrix</h2>
-                    <p style="color: var(--text-muted); font-size: 0.82rem;">Real-time bed occupancy, cleaning turnover & bed maintenance status</p>
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title" title="Inpatient Ward Bed Board Matrix">Bed board</h2>
+                    <p class="module-subtitle">Track occupied beds, cleaning turnover, and ward availability</p>
                 </div>
-                <div style="display:flex; gap:10px;">
-                    <select id="bedboard-ward-filter" class="form-control" style="width:auto; font-size:0.84rem;" onchange="loadBedBoard(this.value)">
-                        <option value="">All Wards</option>
-                    </select>
-                    <button class="btn btn-secondary btn-sm" onclick="loadBedBoard()">🔄 Refresh Board</button>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" onclick="loadBedBoard()">Refresh board</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More bed board actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <button type="button" class="overflow-item" role="menuitem" onclick="switchTab('admissions'); window.closeAllOverflowMenus();">Admit patient</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('bedboard'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
                 </div>
+            </div>
+            <div class="table-toolbar" style="justify-content:flex-start;">
+                <label for="bedboard-ward-filter" style="font-size:12px; color:var(--color-text-muted); font-weight:600; margin-right:8px;">Ward:</label>
+                <select id="bedboard-ward-filter" class="form-control" style="width:auto; min-width:180px; font-size:13px;" onchange="loadBedBoard(this.value)">
+                    <option value="">All Wards</option>
+                </select>
             </div>
 
             <!-- Occupancy Counters -->

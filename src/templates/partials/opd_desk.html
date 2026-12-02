@@ -1,17 +1,20 @@
         <!-- OPD Department Token Counter Desk -->
         <section id="tab-opd-desk" class="tab-panel">
-            <div class="module-header">
-                <div>
-                    <h2 class="module-title">OPD Department Token Desk</h2>
-                    <p class="module-subtitle">Department Counter Check-In · Sequential Token Issuance (&lt;DEPT&gt;-NNN) · Live Queue &amp; Display Control</p>
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title" title="OPD Department Token Counter Desk">Check-in desk</h2>
+                    <p class="module-subtitle">Check in arrivals, issue department tokens, and call the next patient</p>
                 </div>
-                <div style="display:flex; gap:10px; align-items:center;">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenDisplayBoard()">
-                        📺 Open Public Display Board
-                    </button>
-                    <button type="button" class="btn btn-primary" onclick="window.hmsCallNextPatient(this)">
-                        📢 Call Next Patient
-                    </button>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="opd_desk:edit" onclick="window.hmsCallNextPatient(this)">Call next patient</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More desk actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenDisplayBoard(); window.closeAllOverflowMenus();">Open waiting room display</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsRefreshOpdQueue(); window.closeAllOverflowMenus();">Refresh queue</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('opd-desk'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 

@@ -113,23 +113,22 @@ function switchTab(tabId, pushHash = true) {
         b.setAttribute('aria-current', 'page');
     });
 
-    // Auto-expand accordion group containing this tab and compute breadcrumb group
+    // Auto-expand accordion group containing this tab, collapse others, and compute breadcrumb group
     let groupTitle = 'Workspace';
     const activeBtn = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
     if (activeBtn) {
         const parentGroup = activeBtn.closest('.sidebar-group');
         if (parentGroup) {
-            parentGroup.classList.remove('collapsed');
             const grpKey = parentGroup.getAttribute('data-module');
+            collapseSidebarGroupsExceptActive(grpKey);
             const hdr = document.querySelector(`.sidebar-section-header[data-group="${grpKey}"]`);
             if (hdr) {
-                hdr.classList.remove('collapsed');
-                hdr.setAttribute('aria-expanded', 'true');
                 const titleEl = hdr.querySelector('.sidebar-section-title');
                 if (titleEl) groupTitle = titleEl.textContent.trim();
             }
         }
     }
+    if (typeof window.closeAllOverflowMenus === 'function') window.closeAllOverflowMenus();
 
     // Update Breadcrumbs (Hospital / Group / Page)
     const bcWrap = document.getElementById('breadcrumbsContainer');
@@ -1714,51 +1713,186 @@ async function loadCurrentUser() {
     }
 }
 
+function isNavItemAllowedForRole(item, role, permissions) {
+    const mod = item.getAttribute('data-module');
+    const tab = item.getAttribute('data-tab');
+    if (!mod || tab === 'dashboard') return true;
+    const normalizedMod = (mod === 'portal') ? 'patient_portal' : (mod === 'support') ? 'support_services' : mod;
+    let isAllowed = Boolean(permissions && permissions[normalizedMod] && permissions[normalizedMod].includes('view'));
+    if (role === 'Patient' && !['dashboard', 'portal', 'appointments', 'billing'].includes(tab)) {
+        isAllowed = false;
+    }
+    if (role === 'Receptionist' && ['nursing', 'transfers', 'handover', 'bedboard', 'admissions'].includes(tab)) {
+        isAllowed = false;
+    }
+    return isAllowed;
+}
+
+function getDefaultExpandedGroup(role, permissions) {
+    const tabToGroup = (tab) => {
+        const btn = document.querySelector(`.nav-item[data-tab="${tab}"]`);
+        return btn?.closest('.sidebar-group')?.getAttribute('data-module') || null;
+    };
+    if (currentTab && currentTab !== 'dashboard') {
+        const g = tabToGroup(currentTab);
+        if (g) return g;
+    }
+    const roleGroupDefaults = {
+        'Receptionist': 'front_office',
+        'OPD Desk Attendant': 'front_office',
+        'Doctor': 'clinical',
+        'Nurse': 'inpatient',
+        'Ward Manager': 'inpatient',
+        'Lab Technician': 'diagnostics',
+        'Radiologist': 'diagnostics',
+        'Blood Bank Technician': 'diagnostics',
+        'Cashier': 'finance',
+        'Insurance/TPA Desk': 'finance',
+        'Quality Manager': 'quality',
+        'Infection Control Nurse': 'quality',
+        'Patient': 'patient_portal',
+        'MRD Officer': 'clinical',
+        'Telemedicine Doctor': 'specialty',
+        'Physiotherapist': 'specialty',
+        'OT Manager': 'specialty',
+        'Dietitian': 'support_services',
+        'Housekeeping Supervisor': 'support_services',
+        'Biomedical Engineer': 'support_services',
+        'Store/Inventory Manager': 'support_services',
+        'Ambulance Dispatcher': 'support_services',
+        'CSSD Technician': 'safety_ops',
+        'Mortuary Attendant': 'safety_ops',
+        'Security Officer': 'safety_ops',
+        'HR Manager': 'people',
+        'Admin': 'front_office',
+        'Hospital Manager': 'front_office'
+    };
+    const preferred = roleGroupDefaults[role];
+    if (preferred) {
+        const grp = document.querySelector(`.sidebar-group[data-module="${preferred}"]`);
+        if (grp && grp.style.display !== 'none') return preferred;
+    }
+    const firstVisibleHdr = Array.from(document.querySelectorAll('.sidebar-section-header')).find(h => h.style.display !== 'none');
+    return firstVisibleHdr ? firstVisibleHdr.getAttribute('data-group') : null;
+}
+
+function collapseSidebarGroupsExceptActive(activeGroupKey) {
+    document.querySelectorAll('.sidebar-section-header').forEach(hdr => {
+        const gk = hdr.getAttribute('data-group');
+        const grp = document.querySelector(`.sidebar-group[data-module="${gk}"]`);
+        if (!grp) return;
+        const shouldExpand = Boolean(activeGroupKey && gk === activeGroupKey);
+        grp.classList.toggle('collapsed', !shouldExpand);
+        hdr.classList.toggle('collapsed', !shouldExpand);
+        hdr.setAttribute('aria-expanded', shouldExpand ? 'true' : 'false');
+    });
+}
+
+function renderMyTasksSidebar(role, permissions) {
+    const box = document.getElementById('sidebarMyTasksContainer');
+    if (!box) return;
+    const roleTasks = {
+        'Receptionist': [
+            { label: 'Register patient', hint: 'New', action: () => window.hmsFocusTabForm('patients', 'patient-name', 'resetPatientForm') },
+            { label: 'Book appointment', hint: 'Slot', action: () => window.hmsFocusTabForm('appointments', 'appt-patient-name', 'resetApptForm') },
+            { label: 'Doctor schedule', hint: 'List', action: () => switchTab('doctors') }
+        ],
+        'OPD Desk Attendant': [
+            { label: 'Check in patient', hint: 'Token', action: () => window.hmsFocusTabForm('opd-desk', 'opdDeskSearchInput') },
+            { label: 'Call next patient', hint: 'Next', action: () => { switchTab('opd-desk'); setTimeout(() => window.hmsCallNextPatient && window.hmsCallNextPatient(), 120); } },
+            { label: 'Waiting room board', hint: 'TV', action: () => { switchTab('opd-desk'); setTimeout(() => window.hmsOpenDisplayBoard && window.hmsOpenDisplayBoard(), 120); } }
+        ],
+        'Doctor': [
+            { label: 'Open medical record', hint: 'EMR', action: () => window.hmsFocusTabForm('emr', 'emrSearchPatientInput') },
+            { label: 'New prescription', hint: 'Rx', action: () => window.hmsFocusTabForm('prescriptions', 'rx-patient-name', 'resetRxForm') },
+            { label: 'Order tests / care', hint: 'Order', action: () => { switchTab('orders'); } }
+        ],
+        'Nurse': [
+            { label: 'Ward patients', hint: 'List', action: () => switchTab('nursing') },
+            { label: 'Record vitals', hint: 'SpO2', action: () => window.hmsFocusTabForm('nursing', 'nv-patient-select') },
+            { label: 'Bed board', hint: 'Beds', action: () => switchTab('bedboard') }
+        ],
+        'Lab Technician': [
+            { label: 'Process lab queue', hint: 'Queue', action: () => switchTab('lab') },
+            { label: 'New lab investigation', hint: 'New', action: () => { switchTab('lab'); setTimeout(() => window.hmsOpenLabOrderModal && window.hmsOpenLabOrderModal(), 120); } },
+            { label: 'Blood bank units', hint: 'Stock', action: () => switchTab('bloodbank') }
+        ],
+        'Cashier': [
+            { label: 'Collect payment', hint: 'Pay', action: () => switchTab('billing') },
+            { label: 'New patient bill', hint: 'Bill', action: () => window.hmsFocusTabForm('billing', 'bill-patient-name', 'resetBillForm') },
+            { label: 'Advance deposits', hint: 'IPD', action: () => switchTab('advances') }
+        ],
+        'Admin': [
+            { label: 'Hospital overview', hint: 'KPI', action: () => switchTab('dashboard') },
+            { label: 'Patients directory', hint: 'List', action: () => switchTab('patients') },
+            { label: 'Users & roles', hint: 'RBAC', action: () => switchTab('users') }
+        ],
+        'Quality Manager': [
+            { label: 'Quality audits', hint: 'NABH', action: () => switchTab('audit') },
+            { label: 'Log defect', hint: 'Q07', action: () => switchTab('defects') },
+            { label: 'Incidents & CAPA', hint: 'RCA', action: () => switchTab('capa') }
+        ],
+        'Patient': [
+            { label: 'My health summary', hint: 'Home', action: () => switchTab('portal') },
+            { label: 'Book appointment', hint: 'Slot', action: () => switchTab('appointments') },
+            { label: 'My bills', hint: 'Pay', action: () => switchTab('billing') }
+        ]
+    };
+
+    let tasks = roleTasks[role];
+    if (!tasks) {
+        const visibleTabs = Array.from(document.querySelectorAll('.sidebar-group .nav-item'))
+            .filter(el => el.style.display !== 'none')
+            .slice(0, 3);
+        tasks = visibleTabs.map(el => ({
+            label: el.querySelector('.nav-label')?.textContent?.trim() || 'Open',
+            hint: 'Go',
+            action: () => switchTab(el.getAttribute('data-tab'))
+        }));
+    }
+
+    if (!tasks || !tasks.length) {
+        box.hidden = true;
+        box.innerHTML = '';
+        return;
+    }
+
+    box.hidden = false;
+    box.innerHTML = `<div class="my-tasks-title">My tasks</div>` + tasks.slice(0, 3).map((t, idx) =>
+        `<button type="button" class="my-task-btn" data-my-task-index="${idx}"><span>${escapeHtml(t.label)}</span><span class="my-task-btn-hint">${escapeHtml(t.hint)}</span></button>`
+    ).join('');
+    box.querySelectorAll('.my-task-btn').forEach((btn, idx) => {
+        btn.addEventListener('click', () => tasks[idx] && tasks[idx].action());
+    });
+}
+
 function applyRolePermissions(role, permissions) {
     const allNavItems = document.querySelectorAll('.nav-item');
 
     allNavItems.forEach(item => {
-        const mod = item.getAttribute('data-module');
-        const tab = item.getAttribute('data-tab');
-
-        if (!mod) {
-            item.style.display = 'flex';
-            return;
-        }
-
-        let isAllowed = false;
-        const normalizedMod = (mod === 'portal') ? 'patient_portal' : (mod === 'support') ? 'support_services' : mod;
-        if (tab === 'dashboard') {
-            isAllowed = true;
-        } else if (permissions && permissions[normalizedMod]) {
-            isAllowed = permissions[normalizedMod].includes('view');
-        } else {
-            isAllowed = false;
-        }
-
-        // Hard restriction for Patient role: only portal, appointments, billing
-        if (role === 'Patient' && !['dashboard', 'portal', 'appointments', 'billing'].includes(tab)) {
-            isAllowed = false;
-        }
-
-        // Hard restriction for Receptionist: only front office duties (no nursing, transfers, handover)
-        if (role === 'Receptionist' && ['nursing', 'transfers', 'handover', 'bedboard', 'admissions'].includes(tab)) {
-            isAllowed = false;
-        }
-
+        const isAllowed = isNavItemAllowedForRole(item, role, permissions);
         item.style.display = isAllowed ? 'flex' : 'none';
     });
 
-    // Hide section headers if all items in the group are hidden
+    // Enforce max 7 visible items per group and hide empty section headers
     document.querySelectorAll('.sidebar-section-header').forEach(header => {
         const groupKey = header.getAttribute('data-group');
         const groupEl = document.querySelector(`.sidebar-group[data-module="${groupKey}"]`);
         if (groupEl) {
-            const hasVisibleChild = Array.from(groupEl.querySelectorAll('.nav-item')).some(item => item.style.display !== 'none');
+            const visibleItems = Array.from(groupEl.querySelectorAll('.nav-item')).filter(item => item.style.display !== 'none');
+            visibleItems.forEach((item, idx) => {
+                if (idx >= 7) item.style.display = 'none';
+            });
+            const hasVisibleChild = visibleItems.length > 0;
             header.style.display = hasVisibleChild ? 'flex' : 'none';
             groupEl.style.display = hasVisibleChild ? 'block' : 'none';
         }
     });
+
+    // Pin top 3 actions in "My tasks" and collapse all groups except active one
+    renderMyTasksSidebar(role, permissions);
+    const activeGrp = getDefaultExpandedGroup(role, permissions);
+    collapseSidebarGroupsExceptActive(activeGrp);
 
     // Gate audit log card on dashboard: only Admin, Hospital Manager, Quality Manager
     const auditCard = document.getElementById('dashboardAuditCard');
@@ -1829,6 +1963,14 @@ function applyRolePermissions(role, permissions) {
         panel.querySelectorAll('.table-header .btn-primary').forEach(btn => {
             btn.hidden = !canCreateFinance;
         });
+    });
+
+    // Gate header/inline buttons tagged with data-create-perm="module:action"
+    document.querySelectorAll('[data-create-perm]').forEach(el => {
+        const spec = el.getAttribute('data-create-perm') || '';
+        const [mod, action = 'create'] = spec.split(':');
+        const allowed = hasModulePermission(permissions, mod, action);
+        el.hidden = !allowed;
     });
 
     syncModuleLayoutState();
@@ -2522,12 +2664,81 @@ function bannerAction(action) {
 window.bannerAction = bannerAction;
 
 // ================= GLOBAL SEARCH MODAL ('/') =================
+// ================= RECENT RECORDS & GLOBAL SEARCH MODAL ('/') =================
+function _getRecentStorageKey() {
+    const uname = (currentUserData && currentUserData.username) || activeUserRole || 'user';
+    return `hms_recent_records_${uname}`;
+}
+
+function getRecentItems() {
+    try {
+        const raw = localStorage.getItem(_getRecentStorageKey());
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list.slice(0, 5) : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function recordRecentItem(entry) {
+    if (!entry || !entry.label) return;
+    try {
+        const key = `${entry.type || 'record'}:${entry.id || entry.label}`;
+        const list = getRecentItems().filter(it => `${it.type || 'record'}:${it.id || it.label}` !== key);
+        list.unshift({
+            type: entry.type || 'patient',
+            id: entry.id || null,
+            label: entry.label,
+            sub: entry.sub || '',
+            tab: entry.tab || 'patients',
+            patient: entry.patient || null
+        });
+        localStorage.setItem(_getRecentStorageKey(), JSON.stringify(list.slice(0, 5)));
+    } catch (_) {}
+}
+window.recordRecentItem = recordRecentItem;
+
+function renderRecentSearchList() {
+    const resultsEl = document.getElementById('globalSearchResults');
+    if (!resultsEl) return;
+    const recent = getRecentItems();
+    if (!recent.length) {
+        resultsEl.innerHTML = '<div style="padding:14px; color:var(--color-text-muted); text-align:center; font-size:13px;">No recent records yet. Type a name, UHID, or phone number above to search.</div>';
+        return;
+    }
+    resultsEl.innerHTML = `<div class="search-section-label">Recent (Last ${recent.length})</div>` + recent.map((item, idx) => `
+        <div class="autocomplete-item recent-search-item" style="padding:10px 12px; display:flex; justify-content:space-between; align-items:center;" data-recent-idx="${idx}" onclick="handleSelectRecentSearch(${idx})">
+            <div>
+                <strong>${escapeHtml(item.label)}</strong>
+                <div style="font-size:11px; color:var(--color-text-muted);">${escapeHtml(item.sub || item.type)}</div>
+            </div>
+            <span class="badge badge-neutral">Recent</span>
+        </div>
+    `).join('');
+}
+
+window.handleSelectRecentSearch = function(idx) {
+    const item = getRecentItems()[idx];
+    if (!item) return;
+    if (item.patient) {
+        handleSelectSearchResult(item.patient);
+        return;
+    }
+    const m = document.getElementById('globalSearchModal');
+    if (m) m.classList.remove('show');
+    if (item.tab) switchTab(item.tab);
+};
+
 function openGlobalSearch() {
     const m = document.getElementById('globalSearchModal');
     if (m) {
         m.classList.add('show');
         const inp = document.getElementById('globalSearchInput');
-        if (inp) inp.focus();
+        if (inp) {
+            inp.value = '';
+            inp.focus();
+        }
+        renderRecentSearchList();
     }
 }
 window.openGlobalSearch = openGlobalSearch;
@@ -2539,6 +2750,7 @@ window.addEventListener('keydown', (e) => {
     } else if (e.key === 'Escape') {
         const m = document.getElementById('globalSearchModal');
         if (m) m.classList.remove('show');
+        if (typeof window.closeAllOverflowMenus === 'function') window.closeAllOverflowMenus();
     }
 });
 
@@ -2550,7 +2762,7 @@ if (globalSearchInput) {
         const query = globalSearchInput.value.trim();
         const resultsEl = document.getElementById('globalSearchResults');
         if (!query) {
-            resultsEl.innerHTML = '';
+            renderRecentSearchList();
             return;
         }
         debounce = setTimeout(async () => {
@@ -2558,16 +2770,16 @@ if (globalSearchInput) {
                 const res = await fetch(`/api/patients?q=${encodeURIComponent(query)}`);
                 const list = await res.json();
                 if (!list || list.length === 0) {
-                    resultsEl.innerHTML = '<div style="padding:12px; color:#94a3b8; text-align:center;">No matching patients found.</div>';
+                    resultsEl.innerHTML = '<div style="padding:12px; color:var(--color-text-muted); text-align:center;">No matching patients found.</div>';
                     return;
                 }
-                resultsEl.innerHTML = list.slice(0, 8).map(p => `
+                resultsEl.innerHTML = `<div class="search-section-label">Matching Patients (${list.length})</div>` + list.slice(0, 8).map(p => `
                     <div class="autocomplete-item" style="padding:10px 12px; display:flex; justify-content:space-between; align-items:center;" onclick="handleSelectSearchResult(${JSON.stringify(p).replace(/"/g, '&quot;')})">
                         <div>
                             <strong>${escapeHtml(p.full_name)}</strong> <span style="font-size:12px; color:var(--color-text-muted);">(${escapeHtml(p.gender)}, ${escapeHtml(p.blood_group)})</span>
                             <div style="font-size:11px; color:var(--color-text-muted);">${escapeHtml(p.uhid || ('UHID-2026-' + String(p.patient_id).padStart(5, '0')))} | Phone: ${escapeHtml(p.phone)}</div>
                         </div>
-                        <span class="badge badge-info">Select</span>
+                        <span class="badge badge-info">Open</span>
                     </div>
                 `).join('');
             } catch(e) {}
@@ -2577,11 +2789,54 @@ if (globalSearchInput) {
 
 function handleSelectSearchResult(patient) {
     selectPatientContext(patient);
+    recordRecentItem({
+        type: 'patient',
+        id: patient.patient_id,
+        label: patient.full_name,
+        sub: `${patient.uhid || ('UHID-' + patient.patient_id)} · ${patient.phone || ''}`,
+        tab: currentTab || 'patients',
+        patient
+    });
     const m = document.getElementById('globalSearchModal');
     if (m) m.classList.remove('show');
-    showToast(`Patient context set to: ${patient.full_name}`);
+    showToast(`Selected patient: ${patient.full_name}`);
 }
 window.handleSelectSearchResult = handleSelectSearchResult;
+
+// Overflow "..." dropdown menu helper and primary form focus helper
+window.closeAllOverflowMenus = function() {
+    document.querySelectorAll('.overflow-dropdown.open').forEach(dd => dd.classList.remove('open'));
+};
+
+window.toggleOverflowMenu = function(btn, e) {
+    if (e) e.stopPropagation();
+    const wrap = btn.closest('.overflow-menu-wrap');
+    const dd = wrap ? wrap.querySelector('.overflow-dropdown') : null;
+    if (!dd) return;
+    const wasOpen = dd.classList.contains('open');
+    window.closeAllOverflowMenus();
+    if (!wasOpen) dd.classList.add('open');
+};
+
+window.hmsFocusTabForm = function(tabId, focusFieldId, resetFnName) {
+    if (currentTab !== tabId) switchTab(tabId);
+    setTimeout(() => {
+        if (resetFnName && typeof window[resetFnName] === 'function') {
+            window[resetFnName]();
+        }
+        const el = focusFieldId ? document.getElementById(focusFieldId) : null;
+        if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.focus();
+        }
+    }, 80);
+};
+
+window.addEventListener('click', (e) => {
+    if (!e.target.closest('.overflow-menu-wrap')) {
+        window.closeAllOverflowMenus();
+    }
+});
 
 // ================= DEDICATED PRINT PREVIEWS =================
 function openPrintPreview(htmlContent) {
@@ -3593,17 +3848,21 @@ function toggleSidebarGroup(groupKey) {
 
 function filterSidebarModules(query) {
     const q = (query || '').toLowerCase().trim();
+    if (!q) {
+        applyRolePermissions(activeUserRole, currentPermissions);
+        return;
+    }
     document.querySelectorAll('.sidebar-group').forEach(group => {
         let hasMatch = false;
         group.querySelectorAll('.nav-item').forEach(item => {
             const label = (item.querySelector('.nav-label')?.textContent || '').toLowerCase();
-            const mod = item.getAttribute('data-module');
-            const isAllowed = !mod || (currentPermissions && currentPermissions[mod]?.includes('view'));
+            const tip = (item.getAttribute('title') || '').toLowerCase();
+            const isAllowed = isNavItemAllowedForRole(item, activeUserRole, currentPermissions);
             if (!isAllowed) {
                 item.style.display = 'none';
                 return;
             }
-            if (!q || label.includes(q)) {
+            if (label.includes(q) || tip.includes(q)) {
                 item.style.display = 'flex';
                 hasMatch = true;
             } else {
@@ -3614,7 +3873,7 @@ function filterSidebarModules(query) {
         const hdr = document.querySelector(`.sidebar-section-header[data-group="${grpKey}"]`);
         if (hdr) {
             hdr.style.display = hasMatch ? 'flex' : 'none';
-            if (q && hasMatch) {
+            if (hasMatch) {
                 group.classList.remove('collapsed');
                 hdr.classList.remove('collapsed');
             }

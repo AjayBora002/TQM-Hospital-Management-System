@@ -20,12 +20,21 @@
 
         <!-- ================= LABORATORY LIS TAB ================= -->
         <section id="tab-lab" class="tab-panel">
-            <div class="table-toolbar">
-                <div>
-                    <h2 class="module-title">Laboratory Information System (LIS)</h2>
-                    <p class="module-subtitle">Phlebotomy barcode collection, hematology/biochemistry analyzers, critical value alerts, and TAT tracking.</p>
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title" title="Laboratory Information System (LIS)">Lab tests</h2>
+                    <p class="module-subtitle">Collect samples, enter results, and verify &amp; release pathology reports</p>
                 </div>
-                <button class="btn btn-primary" onclick="window.hmsOpenLabOrderModal()">+ New Lab Investigation</button>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="diagnostics:create" onclick="window.hmsOpenLabOrderModal()">+ New lab test</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More lab actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsLoadLab(); window.closeAllOverflowMenus();">Refresh lab queue</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('lab'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
+                </div>
             </div>
             <div class="table-card"><div class="table-responsive">
                 <table>
