@@ -438,13 +438,10 @@
                         <span>Switch Role</span>
                     </button>
                     {% endif %}
-                    <div class="branch-selector-wrapper">
-                        <svg class="branch-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 21h18M5 21V7l8-4v18M13 7h6a2 2 0 0 1 2 2v12"></path></svg>
-                        <select class="branch-select" id="branchSelect" title="Hospital Facility Branch">
-                            <option value="apex">Apex Central Hospital</option>
-                            <option value="city">City Care Clinic (Branch 1)</option>
-                        </select>
-                    </div>
+                    <span class="facility-label" title="Hospital Facility">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 21h18M5 21V7l8-4v18M13 7h6a2 2 0 0 1 2 2v12"></path></svg>
+                        <span>Apex Central Hospital</span>
+                    </span>
 
                     <button type="button" class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Paper / Ink Theme" aria-label="Toggle color theme" aria-pressed="false">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>

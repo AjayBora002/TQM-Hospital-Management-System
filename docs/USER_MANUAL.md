@@ -125,7 +125,7 @@ All demo accounts are pre-seeded in SQLite with default credentials:
   12. **Patient Portal**
 
 ### 4.2 Top Bar Features
-- **Hospital Branch Selector**: Multi-facility selector for Apex Central Hospital (Main Campus) and City Care Clinic.
+- **Facility Label**: Displays the active facility name (**Apex Central Hospital**) as a static clinical header indicator.
 - **Global Search Button**: Clicking or pressing the `/` key anywhere in the application opens the global patient search dialog.
 - **Notification Bell**: Live system alert counter for critical clinical orders and turnaround time warnings.
 - **User Profile Menu**: Displays user initials avatar, full name, role badge, session status, password management, and one-click Sign Out.

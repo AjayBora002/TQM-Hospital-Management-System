@@ -103,10 +103,24 @@ function openConfirmModal(title, message, onConfirm) {
     document.getElementById('confirmModal').classList.add('show');
 }
 
-function closeModal() {
-    document.getElementById('confirmModal').classList.remove('show');
-    pendingModalAction = null;
+function closeModal(modalId) {
+    const targetId = modalId || 'confirmModal';
+    const el = document.getElementById(targetId);
+    if (el) {
+        el.classList.remove('show', 'open');
+    }
+    if (targetId === 'confirmModal') {
+        pendingModalAction = null;
+    }
 }
+window.closeModal = closeModal;
+
+document.addEventListener('click', (e) => {
+    const overlay = e.target && e.target.classList && e.target.classList.contains('modal-overlay') ? e.target : null;
+    if (overlay && overlay.id && overlay.id !== 'loginModal') {
+        closeModal(overlay.id);
+    }
+});
 
 document.getElementById('modalConfirmBtn').addEventListener('click', () => {
     if (pendingModalAction) {

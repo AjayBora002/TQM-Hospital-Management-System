@@ -631,30 +631,19 @@ body.hms-app-body {
   border-color: var(--color-primary);
 }
 
-.branch-selector-wrapper {
-  display: flex;
+.facility-label {
+  display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  background: var(--color-bg-base);
-  border: 1px solid var(--color-bg-muted);
-  border-radius: var(--radius-md);
-  padding: 4px 8px;
-}
-
-.branch-selector-wrapper .branch-icon {
   color: var(--color-text-muted);
-  flex-shrink: 0;
-}
-
-.branch-select {
-  border: none;
-  background: transparent;
-  font-family: var(--font-family);
   font-size: var(--font-size-12);
   font-weight: 500;
-  color: var(--color-text-main);
-  cursor: pointer;
-  outline: none;
+  white-space: nowrap;
+  padding: 0 var(--space-1);
+}
+
+.facility-label svg {
+  flex-shrink: 0;
 }
 
 .global-search-btn {
@@ -1131,7 +1120,7 @@ footer {
 }
 
 @media (max-width: 1100px) {
-  .branch-selector-wrapper {
+  .facility-label {
     display: none;
   }
 }

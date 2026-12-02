@@ -18,6 +18,12 @@ function _escape(str) {
         .replace(/'/g, '&#039;');
 }
 
+function _opdNotify(msg, isError = false) {
+    if (typeof window.showToast === 'function') {
+        window.showToast(msg, isError);
+    }
+}
+
 window.hmsInitOpdDesk = async function() {
     try {
         const res = await fetch('/api/opd-desk/departments');
@@ -147,7 +153,7 @@ window.hmsCheckinPatient = async function(apptId, btnElement) {
         });
         const data = await res.json();
         if (!res.ok) {
-            alert(`Check-in failed: ${data.error || 'Server error'}`);
+            _opdNotify(`Check-in failed: ${data.error || 'Server error'}`, true);
             if (btnElement) {
                 btnElement.disabled = false;
                 btnElement.textContent = 'Issue Token';
@@ -155,11 +161,11 @@ window.hmsCheckinPatient = async function(apptId, btnElement) {
             return;
         }
 
-        alert(`✅ Token Issued: ${data.token_display}\nPriority: ${data.priority}\nStatus: Waiting`);
+        _opdNotify(`Token issued: ${data.token_display} (${data.priority} · Waiting)`);
         window.hmsSearchApptForCheckin();
         window.hmsRefreshOpdQueue();
     } catch (err) {
-        alert(`Failed to check in: ${err.message}`);
+        _opdNotify(`Failed to check in: ${err.message}`, true);
         if (btnElement) {
             btnElement.disabled = false;
             btnElement.textContent = 'Issue Token';
@@ -240,10 +246,11 @@ window.hmsRefreshOpdQueue = async function() {
 
 window.hmsCallNextPatient = async function(btnElement) {
     if (!activeOpdDeptId) {
-        alert('Please select a department first');
+        _opdNotify('Please select a department first', true);
         return;
     }
 
+    const origLabel = btnElement ? btnElement.textContent : 'Call next patient';
     if (btnElement) {
         btnElement.disabled = true;
         btnElement.textContent = 'Calling...';
@@ -257,18 +264,24 @@ window.hmsCallNextPatient = async function(btnElement) {
         });
         const data = await res.json();
         if (!res.ok) {
-            alert(data.error || 'No waiting patients in queue');
+            _opdNotify(data.error || 'Could not call next patient', true);
             return;
         }
 
-        alert(`📢 Called Next Patient:\nToken: ${data.called_patient.token_display}\nPatient: ${data.called_patient.patient_name}`);
+        const called = data.called || data.called_patient;
+        if (!called) {
+            _opdNotify(data.message || 'No patients currently waiting in queue');
+            return;
+        }
+
+        _opdNotify(`Called next patient: Token ${called.token_display || ''}${called.patient_name ? ` · ${called.patient_name}` : ''}`);
         window.hmsRefreshOpdQueue();
     } catch (err) {
-        alert(`Failed to call next patient: ${err.message}`);
+        _opdNotify(`Failed to call next patient: ${err.message}`, true);
     } finally {
         if (btnElement) {
             btnElement.disabled = false;
-            btnElement.textContent = 'Call Next Patient';
+            btnElement.textContent = origLabel || 'Call next patient';
         }
     }
 };
@@ -282,12 +295,12 @@ window.hmsUpdateQueueStatus = async function(queueId, newStatus) {
         });
         if (!res.ok) {
             const data = await res.json();
-            alert(`Status update failed: ${data.error || 'Server error'}`);
+            _opdNotify(`Status update failed: ${data.error || 'Server error'}`, true);
             return;
         }
         window.hmsRefreshOpdQueue();
     } catch (err) {
-        alert(`Failed to update status: ${err.message}`);
+        _opdNotify(`Failed to update status: ${err.message}`, true);
     }
 };
 

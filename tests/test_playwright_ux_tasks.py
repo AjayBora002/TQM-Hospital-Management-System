@@ -137,6 +137,8 @@ class TestPlaywrightUxTasks(unittest.TestCase):
             # 1. RECEPTIONIST (Landing: #patients)
             # ------------------------------------------------------------------
             self._login_demo_role(page, "receptionist")
+            self.assertEqual(page.locator("#branchSelect").count(), 0, "#branchSelect dropdown must be removed")
+            self.assertEqual((page.locator(".facility-label").text_content() or "").strip(), "Apex Central Hospital")
             self.assertTrue(page.locator("#firstRunHintBanner").is_visible(), "First-run hint visible on landing")
             self.assertLessEqual(page.locator("#roleDashboardContainer .stat-card").count(), 4)
             # Required-first check on patient form: More details starts collapsed
@@ -192,11 +194,12 @@ class TestPlaywrightUxTasks(unittest.TestCase):
             self.assertTrue(page.locator("#recordDetailDrawer").is_hidden())
             self.assertLessEqual(drawer_clicks, 3)
 
-            # Verify Global Search opens with '/' and shows Recent (Last 5)
+            # Verify Global Search opens with '/', shows Recent (Last 5), and Close (Esc) button closes it
             page.keyboard.press("/")
             page.wait_for_selector("#globalSearchModal.show", timeout=4000)
             self.assertIn("Recent", page.text_content("#globalSearchResults") or "")
-            page.keyboard.press("Escape")
+            page.click('#globalSearchModal button:has-text("Close")')
+            self.assertFalse(page.locator("#globalSearchModal").evaluate("el => el.classList.contains('show') || el.classList.contains('open')"), "Close (Esc) button must close Global Search modal")
 
             # ------------------------------------------------------------------
             # 2. OPD DESK ATTENDANT (Landing: #opd-desk)
@@ -212,10 +215,15 @@ class TestPlaywrightUxTasks(unittest.TestCase):
             time.sleep(0.35)
             self.assertLessEqual(opd_clicks, 4)
 
-            # Task 2.2: Call next patient CTA in top-right (<= 2 clicks)
+            # Task 2.2: Call next patient CTA in top-right (<= 2 clicks) with toast feedback & zero TypeError
+            dialogs_seen = []
+            page.on("dialog", lambda d: (dialogs_seen.append(d.message), d.dismiss()))
             call_clicks = 0
             page.click('#tab-opd-desk .page-header-actions .btn-primary'); call_clicks += 1
-            time.sleep(0.3)
+            page.wait_for_selector("#toast.show", timeout=5000)
+            toast_txt = page.text_content("#toast") or ""
+            self.assertEqual(dialogs_seen, [], f"Unexpected native alert dialog: {dialogs_seen}")
+            self.assertNotIn("Cannot read properties of undefined", toast_txt)
             self.assertLessEqual(call_clicks, 2)
 
             # Task 2.3: Open overflow "..." & Page guide drawer (<= 3 clicks)

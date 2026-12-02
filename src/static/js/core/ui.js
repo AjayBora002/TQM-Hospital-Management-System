@@ -37,9 +37,10 @@ export function openModal(modalId) {
 }
 
 export function closeModal(modalId) {
-  const modal = document.getElementById(modalId);
+  const targetId = modalId || "confirmModal";
+  const modal = document.getElementById(targetId);
   if (modal) {
-    modal.classList.remove("open");
+    modal.classList.remove("open", "show");
   }
 }
 
