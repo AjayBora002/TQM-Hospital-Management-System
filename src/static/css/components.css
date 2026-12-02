@@ -429,6 +429,91 @@
   gap: var(--space-2);
 }
 
+/* Single-Job Subtabs, Role First-Run Hint & Flat Action Strips (Phase 5) */
+.subtab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-bg-muted);
+  padding-bottom: var(--space-2);
+}
+
+.subtab-btn {
+  padding: 6px 14px;
+  font-size: var(--font-size-13);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.subtab-btn:hover {
+  color: var(--color-text-main);
+  background: var(--color-bg-subtle);
+}
+
+.subtab-btn.active {
+  color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  border-color: var(--color-bg-muted);
+  border-bottom-color: var(--color-primary);
+}
+
+.first-run-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-bg-muted);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-13);
+}
+
+.first-run-hint[hidden] {
+  display: none !important;
+}
+
+.first-run-tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  color: var(--color-text-main);
+}
+
+.first-run-tip {
+  color: var(--color-text-muted);
+}
+
+.first-run-tip strong {
+  color: var(--color-text-main);
+}
+
+.workspace-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.help-guide-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--font-size-13);
+  color: var(--color-text-main);
+}
+
 .table-card table,
 .data-table {
   width: 100%;

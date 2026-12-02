@@ -498,6 +498,8 @@
             <!-- Scrollable Content Viewport -->
             <div class="content-viewport" id="contentViewport">
                 <main id="mainContent" tabindex="-1">
+                    <!-- Dismissible Role First-Run Hint (Phase 5) -->
+                    <div id="firstRunHintBanner" class="first-run-hint" role="region" aria-label="Quick start tips" hidden></div>
 
 <!-- ================= DASHBOARD TAB ================= -->
                 <!-- Domain Module Tab Panes (Modular Jinja Partials) -->
@@ -826,6 +828,24 @@
             </div>
         </div>
     </div>
+
+    <!-- Per-Page Plain-Language Help Drawer ('?' Guide, Phase 5) -->
+    <div id="pageHelpDrawerOverlay" class="detail-drawer-overlay" onclick="window.hmsClosePageHelp && window.hmsClosePageHelp()" hidden></div>
+    <aside id="pageHelpDrawer" class="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="pageHelpTitle" hidden>
+        <div class="detail-drawer-topbar">
+            <button type="button" class="btn btn-secondary btn-sm" id="pageHelpCloseBtn" onclick="window.hmsClosePageHelp && window.hmsClosePageHelp()">← Back to page</button>
+            <span class="detail-drawer-crumb">Page Guide</span>
+        </div>
+        <div class="detail-drawer-head">
+            <h3 class="detail-drawer-title" id="pageHelpTitle">Page Guide</h3>
+            <p class="detail-drawer-sub" id="pageHelpSubtitle">Plain-language quick reference</p>
+        </div>
+        <div class="detail-drawer-body" id="pageHelpBody"></div>
+        <div class="detail-drawer-footer">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsClosePageHelp(); window.hmsUiPolish && window.hmsUiPolish.openShortcutsModal();">Keyboard shortcuts (?)</button>
+            <button type="button" class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="window.hmsClosePageHelp()">Done</button>
+        </div>
+    </aside>
 
     <!-- Record Detail Slide-Over Side Drawer (Phase 4) -->
     <div id="detailDrawerOverlay" class="detail-drawer-overlay" onclick="window.hmsCloseDetailDrawer && window.hmsCloseDetailDrawer()" hidden></div>

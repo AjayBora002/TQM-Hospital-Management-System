@@ -63,6 +63,7 @@
         const printCont = document.getElementById('printModalContainer');
         if (printCont) printCont.classList.remove('open');
         if (typeof window.hmsCloseDetailDrawer === 'function') window.hmsCloseDetailDrawer();
+        if (typeof window.hmsClosePageHelp === 'function') window.hmsClosePageHelp();
     }
 
     function openShortcutsModal() {

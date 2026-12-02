@@ -130,7 +130,7 @@
                     <p class="module-subtitle">Monitor ward patients, record vitals, and complete pending doctor orders</p>
                 </div>
                 <div class="page-header-actions">
-                    <button type="button" class="btn btn-primary" data-create-perm="inpatient:create" onclick="window.hmsFocusTabForm('nursing','nv-patient-select')">+ Record vitals</button>
+                    <button type="button" class="btn btn-primary" data-create-perm="inpatient:create" onclick="window.hmsSwitchSubtab('nursing','vitals'); window.hmsFocusTabForm('nursing','nv-patient-select')">+ Record vitals</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More nursing actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">
@@ -141,13 +141,17 @@
                 </div>
             </div>
 
-            <!-- Inpatient Care & Bed Allocation Overview -->
-            <div class="table-card" style="margin-bottom: 20px;">
+            <!-- Single-Job Progressive Subtabs (Ward Patients | Record Vitals | Doctor Orders) -->
+            <div class="subtab-bar" role="tablist" aria-label="Nursing station workflows">
+                <button type="button" class="subtab-btn active" data-subtab-group="nursing" data-subtab="patients" onclick="window.hmsSwitchSubtab('nursing','patients')">Ward patients</button>
+                <button type="button" class="subtab-btn" data-subtab-group="nursing" data-subtab="vitals" onclick="window.hmsSwitchSubtab('nursing','vitals')">Record vitals</button>
+                <button type="button" class="subtab-btn" data-subtab-group="nursing" data-subtab="orders" onclick="window.hmsSwitchSubtab('nursing','orders')">Doctor orders</button>
+            </div>
+
+            <!-- Subtab 1: Ward Inpatients Table -->
+            <div class="table-card subtab-panel" data-subtab-group="nursing" data-subtab="patients" style="margin-bottom: var(--space-4);">
                 <div class="table-header">
-                    <div>
-                        <h3>Ward Inpatients Under Active Nursing Care</h3>
-                        <p style="color:var(--text-muted); font-size:0.8rem;">Admitted patients, assigned beds, primary diagnoses & clinical alerts</p>
-                    </div>
+                    <h3>Ward Inpatients</h3>
                     <span id="nursing-patient-count" class="badge badge-info">0 Inpatients</span>
                 </div>
                 <div class="table-responsive">
@@ -166,14 +170,14 @@
                             </tr>
                         </thead>
                         <tbody id="nursing-inpatients-table-body">
-                            <tr><td colspan="9" style="text-align:center;">Loading ward inpatients...</td></tr>
+                            <tr><td colspan="9"><div class="skeleton-block skeleton-line"></div></td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
-                <!-- Record Patient Vitals Form -->
+            <!-- Subtab 2: Record Patient Vitals Form -->
+            <div class="subtab-panel" data-subtab-group="nursing" data-subtab="vitals" hidden style="max-width:560px;">
                 <div class="form-card">
                     <h3>Record Inpatient Vitals</h3>
                     <p class="module-subtitle" style="margin-bottom:12px;">SpO2 below 90% triggers an immediate emergency alert</p>
@@ -217,16 +221,16 @@
                         </div>
                     </form>
                 </div>
+            </div>
 
-                <!-- Doctor's Orders Acknowledgment & Administration Board -->
-                <div class="table-card">
-                    <div class="table-header">
-                        <h3>Pending Doctor Clinical Orders</h3>
-                        <span id="nursing-orders-count" class="badge badge-warning">0 Pending</span>
-                    </div>
-                    <div style="max-height: 380px; overflow-y: auto; padding-right: 4px;" id="nursing-orders-container">
-                        <p style="text-align:center; color:var(--text-muted); padding:20px;">Loading clinical orders...</p>
-                    </div>
+            <!-- Subtab 3: Pending Doctor Clinical Orders -->
+            <div class="table-card subtab-panel" data-subtab-group="nursing" data-subtab="orders" hidden>
+                <div class="table-header">
+                    <h3>Pending Doctor Orders</h3>
+                    <span id="nursing-orders-count" class="badge badge-warning">0 Pending</span>
+                </div>
+                <div style="padding: var(--space-4); max-height: 440px; overflow-y: auto;" id="nursing-orders-container">
+                    <div class="skeleton-block skeleton-line"></div>
                 </div>
             </div>
         </section>

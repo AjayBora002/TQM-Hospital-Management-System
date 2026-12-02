@@ -1,89 +1,43 @@
         <section id="tab-dashboard" class="tab-panel active">
             <!-- Dynamic Role-Specific Page Header -->
-            <div class="dashboard-role-header" id="dashboardRoleHeader">
-                <div>
-                    <h2 id="dashboardPageTitle" class="dashboard-role-title">Hospital Overview</h2>
-                    <p id="dashboardPageSubtitle" class="dashboard-role-subtitle">Role-scoped real-time metrics</p>
+            <div class="page-header" id="dashboardRoleHeader">
+                <div class="page-header-text">
+                    <h2 id="dashboardPageTitle" class="module-title">Hospital Overview</h2>
+                    <p id="dashboardPageSubtitle" class="module-subtitle">Live operational summary</p>
                 </div>
-                <span class="badge badge-info" id="dashboardRoleBadge">Workspace</span>
+                <div class="page-header-actions">
+                    <span class="badge badge-info" id="dashboardRoleBadge">Workspace</span>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="Dashboard actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <button type="button" class="overflow-item" role="menuitem" onclick="loadDashboardData(); window.closeAllOverflowMenus();">Refresh metrics</button>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp('dashboard'); window.closeAllOverflowMenus();">Page help (?)</button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <!-- Dynamic Role-Tailored Workspace Banner -->
+            <!-- Dynamic Role-Tailored Workspace Strip -->
             <div id="roleWorkspaceContainer"></div>
 
-            <!-- Role-Specific Dashboard Widgets Container (Non-Executive Roles) -->
+            <!-- Role-Specific Dashboard Widgets Container (Non-Executive Roles, max 4 KPI tiles above fold) -->
             <div id="roleDashboardContainer" hidden></div>
 
-            <!-- Core Operational Counters + Timestamp-Derived Clinical KPIs (Admin & Hospital Manager) -->
-            <div class="grid-dashboard" id="adminDashboardStatsGrid" aria-label="Key performance indicators">
+            <!-- At Most 4 Primary KPI Tiles Above the Fold (Admin & Hospital Manager) -->
+            <div class="grid-dashboard" id="adminDashboardStatsGrid" aria-label="Primary performance indicators" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
                 <div class="stat-card">
-                    <span class="stat-label">Total Patients</span>
+                    <span class="stat-label">Patients</span>
                     <span class="stat-value" id="stat-patients">0</span>
                 </div>
-                <div class="stat-card teal">
-                    <span class="stat-label">Active Doctors</span>
-                    <span class="stat-value" id="stat-doctors">0</span>
-                </div>
-                <div class="stat-card amber">
-                    <span class="stat-label">Scheduled Appts</span>
-                    <span class="stat-value" id="stat-appointments">0</span>
-                </div>
-                <div class="stat-card green">
-                    <span class="stat-label">Available Rooms</span>
-                    <span class="stat-value" id="stat-rooms">0</span>
-                </div>
-                <div class="stat-card">
-                    <span class="stat-label">OPD Waiting Queue</span>
-                    <span class="stat-value" id="stat-opd-waiting">0</span>
-                </div>
-                <div class="stat-card green">
-                    <span class="stat-label">Revenue Collected</span>
-                    <span class="stat-value" id="stat-revenue">₹0</span>
-                </div>
-
-                <!-- Timestamp-Driven KPI Cards with Threshold Marker & Tiny Sparkline -->
                 <div class="stat-card kpi-threshold-ok" id="card-kpi-opd-wait">
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                        <span class="stat-label">OPD Waiting Time (Avg)</span>
+                        <span class="stat-label">Avg Wait Time</span>
                         <span id="spark-kpi-opd-wait"></span>
                     </div>
                     <span class="stat-value" id="stat-kpi-opd-wait">0m</span>
                     <div class="kpi-meta-row">
-                        <span id="kpi-sub-opd-wait">Median: 0m · Breach: 0%</span>
+                        <span id="kpi-sub-opd-wait">Median 0m</span>
                         <span class="kpi-status-pill ok" id="kpi-status-opd-wait">On Target</span>
-                    </div>
-                </div>
-                <div class="stat-card teal kpi-threshold-ok" id="card-kpi-doctor-cycle">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                        <span class="stat-label">Doctor Cycle Time (Avg)</span>
-                        <span id="spark-kpi-doctor-cycle"></span>
-                    </div>
-                    <span class="stat-value" id="stat-kpi-doctor-cycle">0m</span>
-                    <div class="kpi-meta-row">
-                        <span id="kpi-sub-doctor-cycle">Median: 0m · Breach: 0%</span>
-                        <span class="kpi-status-pill ok" id="kpi-status-doctor-cycle">On Target</span>
-                    </div>
-                </div>
-                <div class="stat-card amber kpi-threshold-ok" id="card-kpi-lab-tat">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                        <span class="stat-label">Lab TAT (Avg)</span>
-                        <span id="spark-kpi-lab-tat"></span>
-                    </div>
-                    <span class="stat-value" id="stat-kpi-lab-tat">0m</span>
-                    <div class="kpi-meta-row">
-                        <span id="kpi-sub-lab-tat">Median: 0m · Breach: 0%</span>
-                        <span class="kpi-status-pill ok" id="kpi-status-lab-tat">On Target</span>
-                    </div>
-                </div>
-                <div class="stat-card kpi-threshold-ok" id="card-kpi-no-show">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                        <span class="stat-label">No-Show Rate</span>
-                        <span id="spark-kpi-no-show"></span>
-                    </div>
-                    <span class="stat-value" id="stat-kpi-no-show">0%</span>
-                    <div class="kpi-meta-row">
-                        <span id="kpi-sub-no-show">0 of 0 appts</span>
-                        <span class="kpi-status-pill ok" id="kpi-status-no-show">On Target</span>
                     </div>
                 </div>
                 <div class="stat-card kpi-threshold-ok" id="card-kpi-bed-occupancy">
@@ -93,18 +47,22 @@
                     </div>
                     <span class="stat-value" id="stat-kpi-bed-occupancy">0%</span>
                     <div class="kpi-meta-row">
-                        <span id="kpi-sub-bed-occupancy">0 / 0 beds occupied</span>
-                        <span class="kpi-status-pill ok" id="kpi-status-bed-occupancy">Normal Load</span>
+                        <span id="kpi-sub-bed-occupancy">0 / 0 beds</span>
+                        <span class="kpi-status-pill ok" id="kpi-status-bed-occupancy">Normal</span>
                     </div>
+                </div>
+                <div class="stat-card green">
+                    <span class="stat-label">Collections</span>
+                    <span class="stat-value" id="stat-revenue">₹0</span>
                 </div>
             </div>
 
-            <!-- Inline SVG Analytics Charts (No External Chart Dependencies) -->
+            <!-- Inline SVG Analytics Charts Below Above-the-Fold KPIs -->
             <div class="dashboard-charts-grid" id="adminDashboardChartsGrid">
                 <div class="chart-card">
                     <div class="chart-card-header">
-                        <h3 class="chart-card-title">KPI Performance vs SLA Thresholds</h3>
-                        <span class="badge badge-info">Live Timestamps</span>
+                        <h3 class="chart-card-title">KPIs vs SLA Targets</h3>
+                        <span class="badge badge-info">Live</span>
                     </div>
                     <div id="kpiThresholdSvgChart" class="chart-svg-wrap">
                         <div class="skeleton-block skeleton-line"></div>
@@ -113,8 +71,8 @@
                 </div>
                 <div class="chart-card">
                     <div class="chart-card-header">
-                        <h3 class="chart-card-title">Appointment Pipeline Distribution</h3>
-                        <span class="badge badge-neutral">Stored DB Counts</span>
+                        <h3 class="chart-card-title">Appointment Pipeline</h3>
+                        <span class="badge badge-neutral">Schedule</span>
                     </div>
                     <div id="apptBreakdownSvgChart" class="chart-svg-wrap">
                         <div class="skeleton-block skeleton-line"></div>
@@ -122,6 +80,62 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Progressive Secondary Indicators & Audit Trail -->
+            <details class="form-more-details" id="dashboardMoreKpis" style="margin-bottom:var(--space-4);">
+                <summary>More indicators (doctors, appointments, cycle time, lab TAT, no-show rate)</summary>
+                <div class="grid-dashboard" style="margin-top:var(--space-3); margin-bottom:0;">
+                    <div class="stat-card teal">
+                        <span class="stat-label">Doctors</span>
+                        <span class="stat-value" id="stat-doctors">0</span>
+                    </div>
+                    <div class="stat-card amber">
+                        <span class="stat-label">Scheduled</span>
+                        <span class="stat-value" id="stat-appointments">0</span>
+                    </div>
+                    <div class="stat-card green">
+                        <span class="stat-label">Free Rooms</span>
+                        <span class="stat-value" id="stat-rooms">0</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">OPD Queue</span>
+                        <span class="stat-value" id="stat-opd-waiting">0</span>
+                    </div>
+                    <div class="stat-card teal kpi-threshold-ok" id="card-kpi-doctor-cycle">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <span class="stat-label">Consult Time</span>
+                            <span id="spark-kpi-doctor-cycle"></span>
+                        </div>
+                        <span class="stat-value" id="stat-kpi-doctor-cycle">0m</span>
+                        <div class="kpi-meta-row">
+                            <span id="kpi-sub-doctor-cycle">Median 0m</span>
+                            <span class="kpi-status-pill ok" id="kpi-status-doctor-cycle">On Target</span>
+                        </div>
+                    </div>
+                    <div class="stat-card amber kpi-threshold-ok" id="card-kpi-lab-tat">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <span class="stat-label">Lab TAT</span>
+                            <span id="spark-kpi-lab-tat"></span>
+                        </div>
+                        <span class="stat-value" id="stat-kpi-lab-tat">0m</span>
+                        <div class="kpi-meta-row">
+                            <span id="kpi-sub-lab-tat">Median 0m</span>
+                            <span class="kpi-status-pill ok" id="kpi-status-lab-tat">On Target</span>
+                        </div>
+                    </div>
+                    <div class="stat-card kpi-threshold-ok" id="card-kpi-no-show">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <span class="stat-label">No-Show Rate</span>
+                            <span id="spark-kpi-no-show"></span>
+                        </div>
+                        <span class="stat-value" id="stat-kpi-no-show">0%</span>
+                        <div class="kpi-meta-row">
+                            <span id="kpi-sub-no-show">0 of 0</span>
+                            <span class="kpi-status-pill ok" id="kpi-status-no-show">On Target</span>
+                        </div>
+                    </div>
+                </div>
+            </details>
 
             <div class="dashboard-bottom-grid" id="adminDashboardBottomGrid">
                 <div class="table-card" id="dashboardAuditCard">

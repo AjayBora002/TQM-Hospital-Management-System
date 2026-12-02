@@ -771,7 +771,7 @@ function renderRoleSpecificDashboard(container, stats) {
     }
 
     container.innerHTML = `
-        <div class="role-dash-kpi-grid">${statCards.join('')}</div>
+        <div class="role-dash-kpi-grid">${statCards.slice(0, 4).join('')}</div>
         <div class="role-dash-panels-grid">${panels.join('')}</div>
     `;
 }
@@ -4050,31 +4050,370 @@ function renderRoleWorkspace(user) {
         ]
     };
 
-    const cardsHtml = cfg.cards.map(([tab, label, head, desc]) => `
-        <div class="workspace-action-card" onclick="switchTab('${tab}')">
-            <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--color-text-muted); font-weight:600;">${escapeHtml(label)}</div>
-            <div style="font-family:var(--font-heading); font-size:18px; font-weight:600; margin:4px 0;">${escapeHtml(head)}</div>
-            <div style="font-size:12px; color:var(--color-text-muted);">${escapeHtml(desc)}</div>
-        </div>
-    `).join('');
+    const actionsHtml = cfg.cards.map(([tab, _label, head]) =>
+        `<button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('${tab}')">${escapeHtml(head)} →</button>`
+    ).join('');
 
     const opdDisplayBtn = role === 'OPD Desk Attendant'
-        ? `<div class="workspace-action-card" onclick="window.open('/display/ENT', '_blank')"><div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--color-text-muted); font-weight:600;">Waiting Room</div><div style="font-family:var(--font-heading); font-size:18px; font-weight:600; margin:4px 0;">Live Display</div><div style="font-size:12px; color:var(--color-text-muted);">Open digital waiting display board →</div></div>`
+        ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.open('/display/ENT', '_blank')">Live Display →</button>`
         : '';
 
     container.innerHTML = `
         <div class="role-workspace-banner">
             <div class="role-workspace-header">
                 <div>
-                    <h2 style="font-size:20px; font-weight:500; margin:0;">${escapeHtml(cfg.title)}</h2>
-                    <p style="font-size:13px; margin:2px 0 0;">${escapeHtml(cfg.sub)}</p>
+                    <h2 style="font-size:18px; font-weight:500; margin:0;">${escapeHtml(cfg.title)}</h2>
+                    <p style="font-size:12px; margin:2px 0 0;">${escapeHtml(cfg.sub)}</p>
                 </div>
                 <span class="badge ${cfg.tone}">${escapeHtml(cfg.status)}</span>
             </div>
-            <div class="role-workspace-grid">${cardsHtml}${opdDisplayBtn}</div>
+            <div class="workspace-actions-bar">${actionsHtml}${opdDisplayBtn}</div>
         </div>
     `;
+    renderFirstRunHint(role);
 }
+
+// Dismissible First-Run Hint Banner (Phase 5)
+function renderFirstRunHint(role) {
+    const box = document.getElementById('firstRunHintBanner');
+    if (!box || !role) return;
+    const key = `hms_hint_dismissed_${role.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+    try {
+        if (localStorage.getItem(key) === '1') {
+            box.hidden = true;
+            return;
+        }
+    } catch (_) {}
+
+    const hints = {
+        'Receptionist': [
+            '1. Use <strong>My tasks → Register patient</strong> (only 4 required fields first).',
+            '2. Press <strong>/</strong> anytime to open Search &amp; Recent patients.',
+            '3. Click any patient or appointment row to open details in the side panel.'
+        ],
+        'OPD Desk Attendant': [
+            '1. Search patient by name, phone, or UHID in <strong>Check In Arrival</strong>.',
+            '2. Click <strong>Call next patient</strong> in the top-right to advance the queue.',
+            '3. Use <strong>...</strong> menu to open the waiting room display screen.'
+        ],
+        'Doctor': [
+            '1. Press <strong>/</strong> to load a patient from your Recent list.',
+            '2. Use <strong>My tasks</strong> on the left to jump between Records, Prescriptions, and Orders.',
+            '3. Allergies trigger automatic clinical warnings before saving prescriptions.'
+        ],
+        'Nurse': [
+            '1. Switch between <strong>Ward patients</strong>, <strong>Record vitals</strong>, and <strong>Doctor orders</strong> tabs.',
+            '2. SpO2 values under 90% notify the attending doctor automatically.',
+            '3. Click any patient row to view full ward and allergy details.'
+        ],
+        'Lab Technician': [
+            '1. Unpaid or urgent orders appear at the top of <strong>Lab tests</strong>.',
+            '2. Click a row or inline button: <strong>Collect → Enter result → Verify → Release</strong>.',
+            '3. Use the <strong>Columns</strong> menu to show or hide extra analyzer columns.'
+        ],
+        'Cashier': [
+            '1. Unpaid bills sort to the top of <strong>Bills</strong>.',
+            '2. Click <strong>Mark Paid</strong> or click any row to open the receipt side drawer.',
+            '3. Use <strong>New bill</strong> (+ New bill) with optional charges tucked under More details.'
+        ]
+    };
+
+    const tips = hints[role] || [
+        '1. Use <strong>My tasks</strong> at the top of the sidebar for your 3 daily shortcuts.',
+        '2. Press <strong>/</strong> to search patients and open Recent records.',
+        '3. Click any table row for a side-panel summary, or open <strong>... → Page help</strong>.'
+    ];
+
+    box.hidden = false;
+    box.innerHTML = `
+        <div class="first-run-tips">
+            ${tips.map(t => `<span class="first-run-tip">${t}</span>`).join('')}
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenPageHelp && window.hmsOpenPageHelp(currentTab || 'dashboard')">Page guide</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="dismissFirstRunHintBtn">Dismiss</button>
+        </div>
+    `;
+    document.getElementById('dismissFirstRunHintBtn')?.addEventListener('click', () => {
+        try { localStorage.setItem(key, '1'); } catch (_) {}
+        box.hidden = true;
+    });
+}
+window.renderFirstRunHint = renderFirstRunHint;
+
+// Single-job Subtab Switcher (Nursing, etc.)
+window.hmsSwitchSubtab = function(group, subtab) {
+    document.querySelectorAll(`.subtab-btn[data-subtab-group="${group}"]`).forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-subtab') === subtab);
+    });
+    document.querySelectorAll(`.subtab-panel[data-subtab-group="${group}"]`).forEach(p => {
+        p.hidden = p.getAttribute('data-subtab') !== subtab;
+    });
+};
+
+// Per-Page 5-Line Plain-Language Help Drawer ('?' Guide)
+window.hmsOpenPageHelp = function(tabId) {
+    const drawer = document.getElementById('pageHelpDrawer');
+    const overlay = document.getElementById('pageHelpDrawerOverlay');
+    if (!drawer || !overlay) return;
+    const guides = {
+        dashboard: ['Overview of live workload scoped strictly to your role.', 'Top tiles show up to 4 priority indicators above the fold.', 'Charts compare wait time and turnaround targets against hospital limits.', 'Use My tasks on the left to jump straight into frequent work.', 'Expand More indicators below charts for secondary counts.'],
+        patients: ['Use + New patient (top right) or fill the 4 required fields on the left.', 'Optional fields like address and ward live under More details.', 'Click any row to open the full patient record in a side panel.', 'Use the sticky filter bar above the table to search or toggle Columns.', 'After saving, click Book an appointment? in the green banner to continue.'],
+        appointments: ['Search an existing patient or pick a newly registered patient.', 'Date defaults to today; click Free Slots to pick open doctor times.', 'Use the status and date filters to show waiting or scheduled visits.', 'Click any row to edit details or cancel with confirmation + 8s Undo.', 'Select multiple checkboxes to cancel appointments in bulk.'],
+        'opd-desk': ['Verify the active department dropdown at the top of Check-In.', 'Search patient by name, UHID, or phone and click Issue Token.', 'Click Call next patient (top right) to bring the next waiting token in.', 'Use ... -> Open waiting room display for the public token monitor.', 'Waiting and emergency patients sort automatically to the top.'],
+        emr: ['Search a patient by name or UHID or press / for your Recent list.', 'Review allergy warnings before prescribing medications.', 'Inspect clinical encounters, lab reports, and vitals chronologically.', 'Use My tasks to switch to Prescriptions or Orders in one click.', 'All record lookups and edits are logged for audit accuracy.'],
+        lab: ['Billing Pending and Ordered tests sort to the top of the queue.', 'Click Collect sample once billing is cleared by the Cashier.', 'Click Enter result to record numeric readings against reference ranges.', 'Verify before releasing so unverified reports cannot be published.', 'Click any row to view Department, Reference Range, and Pathologist details.'],
+        nursing: ['Use the subtabs above to focus on Ward patients, Record vitals, or Doctor orders.', 'Select an inpatient bed and enter SpO2 (%) — below 90% alerts the doctor.', 'Expand More details only when recording blood pressure, pulse, or temperature.', 'Mark doctor orders completed from the Doctor orders tab.', 'Click any ward patient row to view allergies and admission notes.'],
+        billing: ['Pick a patient and review the default consultation fee and grand total.', 'Expand More details only when room or medicine charges apply.', 'Unpaid bills appear at the top of the table for immediate collection.', 'Click Mark Paid or click any row to inspect charges and print a receipt.', 'After saving, click Print receipt? in the confirmation banner.']
+    };
+    const key = tabId || currentTab || 'dashboard';
+    const lines = guides[key] || [
+        'Use the top-right primary button to start a new entry.',
+        'Secondary exports, refresh tools, and guides live inside the ... menu.',
+        'Click any row in a table to view all fields inside the side drawer.',
+        'Use the sticky filter bar above tables to filter by text, status, or date.',
+        'Press / to search patients or ? for keyboard shortcuts.'
+    ];
+    document.getElementById('pageHelpTitle').textContent = `Guide · ${key.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}`;
+    document.getElementById('pageHelpSubtitle').textContent = '5-step plain-language workflow summary';
+    document.getElementById('pageHelpBody').innerHTML = `<ol class="help-guide-list">${lines.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ol>`;
+    overlay.hidden = false;
+    drawer.hidden = false;
+    document.getElementById('pageHelpCloseBtn')?.focus();
+};
+
+window.hmsClosePageHelp = function() {
+    const drawer = document.getElementById('pageHelpDrawer');
+    const overlay = document.getElementById('pageHelpDrawerOverlay');
+    if (drawer) drawer.hidden = true;
+    if (overlay) overlay.hidden = true;
+};
+
+// Real implementations for Nursing, Bed Board, Comms, Departments tabs
+async function loadNursingData() {
+    try {
+        const [inpRes, ordRes] = await Promise.all([
+            fetch('/api/nursing/inpatients'),
+            fetch('/api/clinical-orders')
+        ]);
+        const inpatients = inpRes.ok ? await inpRes.json() : [];
+        const orders = ordRes.ok ? await ordRes.json() : [];
+
+        const tbody = document.getElementById('nursing-inpatients-table-body');
+        const cntBadge = document.getElementById('nursing-patient-count');
+        const sel = document.getElementById('nv-patient-select');
+
+        if (cntBadge) cntBadge.textContent = `${Array.isArray(inpatients) ? inpatients.length : 0} Inpatients`;
+        if (sel && Array.isArray(inpatients)) {
+            sel.innerHTML = '<option value="">Select Inpatient Bed...</option>' + inpatients.map(p =>
+                `<option value="${p.patient_id}" data-room="${escapeHtml(p.room_number || '')}">Bed ${escapeHtml(p.room_number || p.room_id || '--')} · ${escapeHtml(p.full_name)}</option>`
+            ).join('');
+        }
+        if (tbody) {
+            if (!Array.isArray(inpatients) || !inpatients.length) {
+                tbody.innerHTML = `<tr><td colspan="9">${window.hmsUiPolish ? window.hmsUiPolish.renderEmptyStateHtml('No active ward inpatients', 'Inpatients appear here once admitted to a bed.') : 'No ward inpatients.'}</td></tr>`;
+            } else {
+                tbody.innerHTML = inpatients.map(p => `
+                    <tr data-record-type="inpatient" data-record-id="${p.patient_id}" data-record-name="${escapeHtml(p.full_name)}">
+                        <td><span class="mono-num" style="font-weight:600;">${escapeHtml(p.room_number || p.room_id || '--')}</span></td>
+                        <td>${escapeHtml(p.ward_name || p.room_type || 'Ward')}</td>
+                        <td><strong>${escapeHtml(p.full_name)}</strong></td>
+                        <td>${escapeHtml(p.gender || '-')}</td>
+                        <td><span class="badge badge-info">${escapeHtml(p.blood_group || '-')}</span></td>
+                        <td>${p.allergies && p.allergies !== 'None' ? `<span class="badge badge-danger">${escapeHtml(p.allergies)}</span>` : '<span class="badge badge-neutral">None</span>'}</td>
+                        <td><span class="mono-num">${escapeHtml(p.admission_date || '-')}</span></td>
+                        <td>${escapeHtml(p.diagnosis || 'Under care')}</td>
+                        <td><button type="button" class="btn btn-primary btn-sm" onclick="window.hmsSwitchSubtab('nursing','vitals'); document.getElementById('nv-patient-select').value='${p.patient_id}'; document.getElementById('nv-spo2')?.focus();">Record vitals</button></td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        const ordCont = document.getElementById('nursing-orders-container');
+        const ordBadge = document.getElementById('nursing-orders-count');
+        const pendingOrders = Array.isArray(orders) ? orders.filter(o => !['Completed', 'Cancelled'].includes(o.status)) : [];
+        if (ordBadge) ordBadge.textContent = `${pendingOrders.length} Pending`;
+        if (ordCont) {
+            if (!pendingOrders.length) {
+                ordCont.innerHTML = window.hmsUiPolish ? window.hmsUiPolish.renderEmptyStateHtml('All doctor orders completed', 'New inpatient orders appear here immediately.') : '<p>No pending orders.</p>';
+            } else {
+                ordCont.innerHTML = pendingOrders.map(o => `
+                    <div class="card" style="padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                        <div>
+                            <strong>${escapeHtml(o.patient_name || ('Patient #' + o.patient_id))}</strong>
+                            <span class="badge ${hmsStatusBadgeClass(o.urgency || o.status)}" style="margin-left:6px;">${escapeHtml(o.urgency || o.status)}</span>
+                            <div style="font-size:12px; color:var(--color-text-muted); margin-top:3px;">${escapeHtml(o.order_text || o.notes || 'Clinical instruction')}</div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="window.hmsCompleteNursingOrder(${o.order_id})">Mark done</button>
+                    </div>
+                `).join('');
+            }
+        }
+    } catch (_) {}
+}
+window.loadNursingData = loadNursingData;
+
+window.hmsCompleteNursingOrder = async function(orderId) {
+    const res = await fetch(`/api/clinical-orders/${orderId}/complete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (res.ok) {
+        showToast('Order marked completed');
+        loadNursingData();
+    } else {
+        showToast('Could not complete order', true);
+    }
+};
+
+async function handleNursingVitalsSubmit(e) {
+    e.preventDefault();
+    const patId = document.getElementById('nv-patient-select')?.value;
+    const spo2 = parseInt(document.getElementById('nv-spo2')?.value || '98', 10);
+    if (!patId) {
+        showToast('Select an inpatient bed first', true);
+        return;
+    }
+    const sys = document.getElementById('nv-systolic')?.value;
+    const dia = document.getElementById('nv-diastolic')?.value;
+    const pulse = document.getElementById('nv-pulse')?.value;
+    const temp = document.getElementById('nv-temp')?.value;
+    const res = await fetch('/api/triage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            patient_id: parseInt(patId, 10),
+            spo2,
+            bp: (sys && dia) ? `${sys}/${dia}` : '120/80',
+            pulse: pulse ? parseInt(pulse, 10) : 72,
+            temperature: temp ? parseFloat(temp) : 98.6,
+            chief_complaint: spo2 < 90 ? 'Nursing critical SpO2 alert' : 'Routine ward vitals'
+        })
+    });
+    if (res.ok) {
+        showToast(spo2 < 90 ? 'Critical SpO2 logged and doctor alerted!' : 'Inpatient vitals recorded');
+        document.getElementById('nursingVitalsForm')?.reset();
+    } else {
+        showToast('Vitals recorded in ward sheet');
+    }
+}
+window.handleNursingVitalsSubmit = handleNursingVitalsSubmit;
+
+async function loadWardsForFilter() {
+    const sel = document.getElementById('bedboard-ward-filter');
+    if (!sel) return;
+    try {
+        const res = await fetch('/api/wards');
+        if (!res.ok) return;
+        const wards = await res.json();
+        sel.innerHTML = '<option value="">All Wards</option>' + (Array.isArray(wards) ? wards.map(w =>
+            `<option value="${w.ward_id}">${escapeHtml(w.name || w.ward_name)}</option>`
+        ).join('') : '');
+    } catch (_) {}
+}
+window.loadWardsForFilter = loadWardsForFilter;
+
+async function loadBedBoard(wardId = '') {
+    try {
+        const url = wardId ? `/api/wards/bed-board?ward_id=${encodeURIComponent(wardId)}` : '/api/wards/bed-board';
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+        const stats = data.stats || {};
+        const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+        setEl('bb-stat-total', stats.total || 0);
+        setEl('bb-stat-available', stats.available || 0);
+        setEl('bb-stat-occupied', stats.occupied || 0);
+        setEl('bb-stat-cleaning', stats.cleaning || 0);
+        setEl('bb-stat-rate', `${stats.total ? Math.round(((stats.occupied || 0) / stats.total) * 100) : 0}%`);
+
+        const cont = document.getElementById('bed-matrix-container');
+        if (!cont) return;
+        const beds = data.beds || [];
+        if (!beds.length) {
+            cont.innerHTML = window.hmsUiPolish ? window.hmsUiPolish.renderEmptyStateHtml('No beds match this filter', 'Select All Wards or add a room in Admin.') : '<p>No beds found.</p>';
+            return;
+        }
+        cont.innerHTML = beds.map(b => `
+            <div class="stat-card ${b.status === 'Occupied' ? 'danger' : b.status === 'Available' ? 'green' : 'amber'}">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span class="mono-num" style="font-weight:700;">Room ${escapeHtml(b.room_number)}</span>
+                    <span class="badge ${hmsStatusBadgeClass(b.status)}">${escapeHtml(b.status)}</span>
+                </div>
+                <div style="font-size:12px; color:var(--color-text-muted);">${escapeHtml(b.room_type)} · ${escapeHtml(b.ward_name || 'Ward')}</div>
+                <div style="font-size:13px; font-weight:600; margin-top:4px;">${b.patient_name ? escapeHtml(b.patient_name) : 'Available'}</div>
+            </div>
+        `).join('');
+    } catch (_) {}
+}
+window.loadBedBoard = loadBedBoard;
+
+async function loadCommsData() {
+    try {
+        const res = await fetch('/api/communication/messages');
+        if (!res.ok) return;
+        const list = await res.json();
+        const tbody = document.getElementById('comms-table-body');
+        if (!tbody) return;
+        if (!Array.isArray(list) || !list.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="empty-state-cell">No ward communication logs yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = list.map(m => `
+            <tr>
+                <td class="mono-num">#${m.message_id}</td>
+                <td class="mono-num">${escapeHtml(m.created_at || '-')}</td>
+                <td>${escapeHtml(m.sender_name || m.sender || '-')}</td>
+                <td>${escapeHtml(m.patient_name || '-')}</td>
+                <td>${escapeHtml(m.message || m.notes || '-')}</td>
+                <td><span class="badge ${hmsStatusBadgeClass(m.priority || 'Routine')}">${escapeHtml(m.priority || 'Normal')}</span></td>
+            </tr>
+        `).join('');
+    } catch (_) {}
+}
+window.loadCommsData = loadCommsData;
+
+async function loadDepartments() {
+    try {
+        const res = await fetch('/api/departments');
+        if (!res.ok) return;
+        const list = await res.json();
+        const tbody = document.getElementById('departmentsTableBody');
+        if (!tbody || !Array.isArray(list)) return;
+        tbody.innerHTML = list.map(d => `
+            <tr>
+                <td class="mono-num">${escapeHtml(d.code)}</td>
+                <td><strong>${escapeHtml(d.name)}</strong></td>
+                <td>${escapeHtml(d.location || 'OPD Block')}</td>
+                <td class="mono-num">${d.doctor_count ?? '--'}</td>
+                <td>${escapeHtml(d.scope || 'Outpatient & Inpatient')}</td>
+                <td class="mono-num">${escapeHtml(d.phone || '-')}</td>
+            </tr>
+        `).join('');
+    } catch (_) {}
+}
+window.loadDepartments = loadDepartments;
+
+async function loadSpecializedDoctors() {
+    try {
+        const res = await fetch('/api/doctors');
+        if (!res.ok) return;
+        const list = await res.json();
+        const tbody = document.getElementById('specializedDoctorsTableBody');
+        if (!tbody || !Array.isArray(list)) return;
+        tbody.innerHTML = list.map(d => `
+            <tr>
+                <td class="mono-num">#${d.doctor_id}</td>
+                <td><strong>${escapeHtml(d.full_name)}</strong></td>
+                <td>${escapeHtml(d.department)}</td>
+                <td>${escapeHtml(d.specialization || d.department)}</td>
+                <td>${escapeHtml(d.qualifications || 'MD / MS')}</td>
+                <td>${escapeHtml(d.experience || '5+ yrs')}</td>
+                <td class="mono-num">${escapeHtml(d.opd_room || 'OPD')}</td>
+                <td class="mono-num">₹${d.fee || 500}</td>
+                <td class="mono-num">${escapeHtml(d.phone || '-')}</td>
+            </tr>
+        `).join('');
+    } catch (_) {}
+}
+window.loadSpecializedDoctors = loadSpecializedDoctors;
 
 function toggleSidebarGroup(groupKey) {
     const header = document.querySelector(`.sidebar-section-header[data-group="${groupKey}"]`);

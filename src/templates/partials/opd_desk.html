@@ -18,57 +18,44 @@
                 </div>
             </div>
 
-            <div class="grid-2col" style="margin-bottom: 20px;">
-                <!-- Check-in & Search Card -->
-                <div class="form-card">
-                    <h3 style="margin-bottom: 15px;">Patient Check-In &amp; Issue Token</h3>
-                    <div class="form-group">
-                        <label>Department Scope</label>
+            <!-- Top Summary Strip (No Nested Cards) -->
+            <div class="grid-dashboard" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: var(--space-4);">
+                <div class="stat-card">
+                    <span class="stat-label">Now Serving</span>
+                    <span class="stat-value" id="opdNowServingToken">--</span>
+                </div>
+                <div class="stat-card amber">
+                    <span class="stat-label">In Waiting</span>
+                    <span class="stat-value" id="opdWaitingCount">0</span>
+                </div>
+                <div class="stat-card green">
+                    <span class="stat-label">Completed</span>
+                    <span class="stat-value" id="opdCompletedCount">0</span>
+                </div>
+                <div class="stat-card teal" id="opdDoctorServingBox">
+                    <span class="stat-label">Room · Doctor</span>
+                    <div style="font-size:14px; font-weight:600; color:var(--color-text-main); margin-top:4px;"><span id="opdServingDoctor">Assigned</span></div>
+                    <div style="font-size:12px; color:var(--color-text-muted);"><span id="opdServingRoom">OPD Room</span></div>
+                </div>
+            </div>
+
+            <!-- Flat Check-In Bar Card -->
+            <div class="form-card" style="margin-bottom: var(--space-4);">
+                <h3>Check In Arrival &amp; Issue Token</h3>
+                <div style="display:grid; grid-template-columns: minmax(180px, 260px) 1fr auto; gap:10px; align-items:end;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="opdDeskDeptSelect">Department</label>
                         <select id="opdDeskDeptSelect" class="form-control" onchange="window.hmsOnDeptChange()">
-                            <option value="">Loading assigned departments...</option>
+                            <option value="">Loading departments...</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label>Search Appointment / UHID / Phone / Patient Name</label>
-                        <div style="display: flex; gap: 8px;">
-                            <input type="text" id="opdDeskSearchInput" class="form-control" placeholder="Enter UHID, Phone, or Name" onkeyup="if(event.key==='Enter') window.hmsSearchApptForCheckin()">
-                            <button type="button" class="btn btn-secondary" onclick="window.hmsSearchApptForCheckin()">Search</button>
-                        </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="opdDeskSearchInput">Find appointment (Name, UHID, or Phone)</label>
+                        <input type="text" id="opdDeskSearchInput" class="form-control" placeholder="e.g. Rohan Sharma or UHID-2026-..." onkeyup="if(event.key==='Enter') window.hmsSearchApptForCheckin()">
                     </div>
-                    <div id="opdDeskSearchResults" style="margin-top: 15px; max-height: 250px; overflow-y: auto;">
-                        <p style="font-size: 0.85rem; color: var(--text-muted);">Search for patient appointment slip above to check in.</p>
-                    </div>
+                    <button type="button" class="btn btn-secondary" onclick="window.hmsSearchApptForCheckin()">Search</button>
                 </div>
-
-                <!-- Live Now Serving & Summary Card -->
-                <div class="form-card opd-summary-card" style="display: flex; flex-direction: column; justify-content: space-between;">
-                    <div>
-                        <h3 style="margin-bottom: 12px;">Active Department Summary</h3>
-                        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
-                            <div class="stat-card" style="flex: 1; padding: 12px;">
-                                <span class="stat-label">Now Serving</span>
-                                <span class="stat-value" id="opdNowServingToken" style="font-size: 1.8rem; color: var(--primary);">--</span>
-                            </div>
-                            <div class="stat-card amber" style="flex: 1; padding: 12px;">
-                                <span class="stat-label">In Waiting</span>
-                                <span class="stat-value" id="opdWaitingCount" style="font-size: 24px; color: var(--color-warning-text);">0</span>
-                            </div>
-                            <div class="stat-card green" style="flex: 1; padding: 12px;">
-                                <span class="stat-label">Completed</span>
-                                <span class="stat-value" id="opdCompletedCount" style="font-size: 24px; color: var(--color-success-text);">0</span>
-                            </div>
-                        </div>
-                        <div id="opdDoctorServingBox" class="modal-info-panel" style="margin-bottom:0; font-size:13px;">
-                            <strong>Consulting Doctor:</strong> <span id="opdServingDoctor">Dr. Assigned</span><br>
-                            <strong>Room / Cabin:</strong> <span id="opdServingRoom">Room 102</span>
-                        </div>
-                    </div>
-                    <div style="margin-top: 15px;">
-                        <button type="button" class="btn btn-secondary btn-sm" style="width: 100%;" onclick="window.hmsRefreshOpdQueue()">
-                            🔄 Refresh Queue Status
-                        </button>
-                    </div>
-                </div>
+                <div id="opdDeskSearchResults" style="margin-top: 12px; max-height: 220px; overflow-y: auto;"></div>
             </div>
 
             <!-- Department Queue Table -->
