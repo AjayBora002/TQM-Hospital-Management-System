@@ -114,6 +114,25 @@ def release_lab_result(test_id):
     return jsonify({"message": "Result released successfully", "lab_test": updated}), 200
 
 
+@lab_tests_bp.route("/lab-tests/<int:test_id>/barcode", methods=["GET"])
+@require_permission("diagnostics", "view")
+def get_lab_sample_barcode(test_id):
+    from utils.barcode_qr import render_barcode_svg
+    t = lab_model.get_by_id(test_id)
+    if not t:
+        return jsonify({"error": "Lab test not found"}), 404
+    barcode_val = t.get("sample_barcode") or f"LAB-2026-{test_id:05d}"
+    svg = render_barcode_svg(barcode_val, width=220, height=56)
+    return jsonify({
+        "test_id": test_id,
+        "sample_barcode": barcode_val,
+        "patient_name": t.get("patient_name"),
+        "uhid": f"UHID-2026-{int(t.get('patient_id', 0)):04d}",
+        "test_name": t.get("test_name"),
+        "barcode_svg": svg,
+    }), 200
+
+
 @lab_tests_bp.route("/lab-tests/<int:test_id>/history", methods=["GET"])
 @require_permission("diagnostics", "view")
 def get_lab_test_history(test_id):

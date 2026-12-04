@@ -80,6 +80,10 @@ def order_test(
             (patient_id, doctor_id, test_name.strip(), category, unit, float(ref_min), float(ref_max), status or "Pending", notes or "", bill_id, created_ts)
         )
         test_id = cur.lastrowid
+        lcols = [r["name"] for r in conn.execute("PRAGMA table_info(lab_tests)").fetchall()]
+        if "sample_barcode" in lcols:
+            yr = created_ts[:4] if len(created_ts) >= 4 else "2026"
+            conn.execute("UPDATE lab_tests SET sample_barcode = ? WHERE test_id = ?", (f"LAB-{yr}-{test_id:05d}", test_id))
         cur.execute(
             "INSERT INTO lab_status_history (test_id, from_status, to_status, changed_by, changed_at, reason) "
             "VALUES (?, NULL, ?, ?, ?, ?)",

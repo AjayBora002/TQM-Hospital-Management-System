@@ -32,7 +32,7 @@ def generate_bill_receipt_html(bill_id: int) -> str:
         h_phone = prof.get("phone") or ""
         h_reg = prof.get("registration_no") or ""
         h_contact = " | ".join([x for x in (h_addr, f"Tel: {h_phone}" if h_phone else "", f"Reg: {h_reg}" if h_reg else "") if x])
-        invoice_no = f"INV-{bill_dict['bill_id']:05d}"
+        invoice_no = bill_dict.get("invoice_no") or f"INV-{bill_dict['bill_id']:05d}"
         created_at = bill_dict.get("created_at", datetime.now().isoformat())
         payment_badge_color = "#1E6B47" if bill_dict["payment_status"] == "Paid" else ("#9A5B13" if bill_dict["payment_status"] == "Partially Paid" else "#B3261E")
 

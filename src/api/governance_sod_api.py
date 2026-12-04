@@ -111,14 +111,27 @@ def _execute_approved_action(conn, req_row, approver: str):
 
     elif action_type == "BILL_REFUND":
         if target_id:
-            conn.execute("UPDATE bills SET payment_status = 'Refunded' WHERE bill_id = ?", (target_id,))
-            log_audit(conn, "bills", target_id, "UPDATE", f"Four-eyes approved bill refund #{target_id}: {payload.get('reason', '')}", approver)
+            r_reason = (payload.get("reason") or "Approved refund").strip()
+            cols = [r["name"] for r in conn.execute("PRAGMA table_info(bills)").fetchall()]
+            if "refund_reason" in cols:
+                conn.execute("UPDATE bills SET payment_status = 'Refunded', refund_reason = ? WHERE bill_id = ?", (r_reason, target_id))
+            else:
+                conn.execute("UPDATE bills SET payment_status = 'Refunded' WHERE bill_id = ?", (target_id,))
+            log_audit(conn, "bills", target_id, "UPDATE", f"Four-eyes approved bill refund #{target_id}: {r_reason}", approver)
 
     elif action_type == "BILL_DISCOUNT":
         if target_id:
             disc = float(payload.get("discount_amount", 0.0))
-            conn.execute("UPDATE bills SET total_amount = MAX(0, total_amount - ?) WHERE bill_id = ?", (disc, target_id))
-            log_audit(conn, "bills", target_id, "UPDATE", f"Four-eyes approved bill discount Rs.{disc:.2f} on #{target_id}", approver)
+            d_reason = (payload.get("reason") or "Approved discount").strip()
+            cols = [r["name"] for r in conn.execute("PRAGMA table_info(bills)").fetchall()]
+            if "discount_amount" in cols and "discount_reason" in cols:
+                conn.execute(
+                    "UPDATE bills SET discount_amount = COALESCE(discount_amount, 0) + ?, discount_reason = ?, total_amount = MAX(0, total_amount - ?) WHERE bill_id = ?",
+                    (disc, d_reason, disc, target_id),
+                )
+            else:
+                conn.execute("UPDATE bills SET total_amount = MAX(0, total_amount - ?) WHERE bill_id = ?", (disc, target_id))
+            log_audit(conn, "bills", target_id, "UPDATE", f"Four-eyes approved bill discount Rs.{disc:.2f} on #{target_id}: {d_reason}", approver)
 
 
 @governance_sod_bp.route("/approvals/<int:approval_id>/approve", methods=["POST"])

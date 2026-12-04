@@ -259,6 +259,116 @@ def _mig_009_specialty_encounters(conn):
             conn.execute("ALTER TABLE encounters ADD COLUMN specialty_data TEXT NOT NULL DEFAULT '{}'")
 
 
+def _mig_010_phase5_real_hospital_features(conn):
+    bill_cols = _table_columns(conn, "bills")
+    if bill_cols:
+        if "invoice_no" not in bill_cols:
+            conn.execute("ALTER TABLE bills ADD COLUMN invoice_no TEXT DEFAULT ''")
+        if "discount_amount" not in bill_cols:
+            conn.execute("ALTER TABLE bills ADD COLUMN discount_amount REAL NOT NULL DEFAULT 0.0")
+        if "discount_reason" not in bill_cols:
+            conn.execute("ALTER TABLE bills ADD COLUMN discount_reason TEXT DEFAULT ''")
+        if "refund_reason" not in bill_cols:
+            conn.execute("ALTER TABLE bills ADD COLUMN refund_reason TEXT DEFAULT ''")
+        if "tariff_items_json" not in bill_cols:
+            conn.execute("ALTER TABLE bills ADD COLUMN tariff_items_json TEXT DEFAULT '[]'")
+        if "package_id" not in bill_cols:
+            conn.execute("ALTER TABLE bills ADD COLUMN package_id INTEGER")
+        # Backfill sequential invoice_no on existing rows
+        rows = conn.execute("SELECT bill_id, created_at FROM bills WHERE COALESCE(invoice_no, '') = '' ORDER BY bill_id ASC").fetchall()
+        for r in rows:
+            yr = (r["created_at"] or "2026")[:4]
+            if not yr.isdigit():
+                yr = "2026"
+            conn.execute("UPDATE bills SET invoice_no = ? WHERE bill_id = ?", (f"INV-{yr}-{r['bill_id']:05d}", r["bill_id"]))
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_bills_invoice_no ON bills(invoice_no) WHERE invoice_no != ''")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS cashier_day_end (
+            closing_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+            closing_date    TEXT NOT NULL,
+            closed_by       TEXT NOT NULL,
+            total_cash      REAL NOT NULL DEFAULT 0.0,
+            total_card      REAL NOT NULL DEFAULT 0.0,
+            total_upi       REAL NOT NULL DEFAULT 0.0,
+            total_insurance REAL NOT NULL DEFAULT 0.0,
+            total_collected REAL NOT NULL DEFAULT 0.0,
+            bill_count      INTEGER NOT NULL DEFAULT 0,
+            notes           TEXT DEFAULT '',
+            closed_at       TEXT NOT NULL
+        )
+    """)
+
+    lab_cols = _table_columns(conn, "lab_tests")
+    if lab_cols and "sample_barcode" not in lab_cols:
+        conn.execute("ALTER TABLE lab_tests ADD COLUMN sample_barcode TEXT DEFAULT ''")
+        lrows = conn.execute("SELECT test_id, created_at FROM lab_tests WHERE COALESCE(sample_barcode, '') = ''").fetchall()
+        for lr in lrows:
+            yr = (lr["created_at"] or "2026")[:4]
+            if not yr.isdigit():
+                yr = "2026"
+            conn.execute("UPDATE lab_tests SET sample_barcode = ? WHERE test_id = ?", (f"LAB-{yr}-{lr['test_id']:05d}", lr["test_id"]))
+
+    adm_cols = _table_columns(conn, "admissions")
+    if adm_cols:
+        if "is_mlc" not in adm_cols:
+            conn.execute("ALTER TABLE admissions ADD COLUMN is_mlc INTEGER NOT NULL DEFAULT 0")
+        if "mlc_number" not in adm_cols:
+            conn.execute("ALTER TABLE admissions ADD COLUMN mlc_number TEXT DEFAULT ''")
+        if "police_station" not in adm_cols:
+            conn.execute("ALTER TABLE admissions ADD COLUMN police_station TEXT DEFAULT ''")
+        if "mlc_notes" not in adm_cols:
+            conn.execute("ALTER TABLE admissions ADD COLUMN mlc_notes TEXT DEFAULT ''")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS patient_consents (
+            consent_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            patient_id    INTEGER NOT NULL,
+            template_name TEXT NOT NULL,
+            version       TEXT NOT NULL DEFAULT 'v1.0',
+            signed_by     TEXT NOT NULL,
+            witness_name  TEXT DEFAULT '',
+            notes         TEXT DEFAULT '',
+            status        TEXT NOT NULL DEFAULT 'Signed' CHECK(status IN ('Signed','Revoked')),
+            signed_at     TEXT NOT NULL,
+            FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS medical_certificates (
+            cert_id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            patient_id        INTEGER NOT NULL,
+            doctor_id         INTEGER,
+            cert_type         TEXT NOT NULL CHECK(cert_type IN ('Medical','Fitness','Sick Leave','Referral Letter')),
+            start_date        TEXT DEFAULT '',
+            end_date          TEXT DEFAULT '',
+            diagnosis_summary TEXT NOT NULL DEFAULT '',
+            remarks           TEXT DEFAULT '',
+            issued_by         TEXT NOT NULL,
+            issued_at         TEXT NOT NULL,
+            FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS payroll_runs (
+            payroll_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            staff_id      INTEGER NOT NULL,
+            pay_period    TEXT NOT NULL,
+            shifts_worked INTEGER NOT NULL DEFAULT 0,
+            leave_days    INTEGER NOT NULL DEFAULT 0,
+            base_pay      REAL NOT NULL DEFAULT 0.0,
+            deductions    REAL NOT NULL DEFAULT 0.0,
+            net_pay       REAL NOT NULL DEFAULT 0.0,
+            status        TEXT NOT NULL DEFAULT 'Generated' CHECK(status IN ('Generated','Approved','Paid')),
+            generated_by  TEXT NOT NULL,
+            generated_at  TEXT NOT NULL,
+            FOREIGN KEY (staff_id) REFERENCES staff(staff_id) ON DELETE CASCADE
+        )
+    """)
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -269,6 +379,7 @@ MIGRATIONS = [
     (7, "007_audit_hash_chain_and_triggers", _mig_007_audit_hash_chain_and_triggers),
     (8, "008_sod_breakglass_support_incharge", _mig_008_sod_breakglass_support_incharge),
     (9, "009_specialty_encounters", _mig_009_specialty_encounters),
+    (10, "010_phase5_real_hospital_features", _mig_010_phase5_real_hospital_features),
 ]
 
 

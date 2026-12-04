@@ -33,9 +33,208 @@ def create_bill():
         consultation_charges=float(data.get("consultation_charges", 0)),
         medicine_charges=float(data.get("medicine_charges", 0)),
         payment_method=data.get("payment_method", "Cash"),
-        payment_status=data.get("payment_status", "Paid")
+        payment_status=data.get("payment_status", "Paid"),
+        tariff_items=data.get("tariff_ids"),
+        package_id=data.get("package_id"),
+        performed_by=session.get("username", "cashier"),
     )
     return jsonify({"bill_id": new_id, "total": total, "status": "created"}), 201
+
+
+@bills_bp.route("/bills/accrue-ipd", methods=["POST"])
+@require_permission("finance", "create")
+def accrue_ipd_bed_charges():
+    """Accrues daily IPD bed charges from active admissions using room rate_per_day."""
+    from datetime import datetime
+    from database.db_manager import get_connection, log_audit
+    data = request.get_json() or {}
+    target_pid = data.get("patient_id")
+    user = session.get("username", "cashier")
+    today_dt = datetime.now().date()
+    conn = get_connection()
+    try:
+        sql = """
+            SELECT a.admission_id, a.patient_id, a.admission_date, r.room_number, r.rate_per_day
+            FROM admissions a
+            JOIN rooms r ON r.room_id = a.room_id
+            WHERE a.status = 'Admitted'
+        """
+        params = []
+        if target_pid:
+            sql += " AND a.patient_id = ?"
+            params.append(int(target_pid))
+        stays = conn.execute(sql, tuple(params)).fetchall()
+        accrued = []
+        for s in stays:
+            try:
+                adm_dt = datetime.strptime(str(s["admission_date"])[:10], "%Y-%m-%d").date()
+            except ValueError:
+                adm_dt = today_dt
+            days = max(1, (today_dt - adm_dt).days + 1)
+            room_amt = round(days * float(s["rate_per_day"] or 1500.0), 2)
+            bid, tot = bill_model.add(
+                patient_id=s["patient_id"],
+                room_charges=room_amt,
+                consultation_charges=0.0,
+                medicine_charges=0.0,
+                payment_method="Card",
+                payment_status="Pending",
+                performed_by=user,
+            )
+            log_audit(conn, "bills", bid, "INSERT", f"IPD daily bed accrual ({days}d @ {s['rate_per_day']}/d = {room_amt}) for admission #{s['admission_id']}", user)
+            accrued.append({"bill_id": bid, "patient_id": s["patient_id"], "days": days, "room_charges": room_amt})
+        conn.commit()
+        return jsonify({"message": f"Accrued IPD bed charges for {len(accrued)} active stay(s)", "accrued": accrued}), 201
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/bills/<int:bill_id>/discount-request", methods=["POST"])
+@require_permission("finance", "create")
+def request_bill_discount(bill_id):
+    from database.db_manager import get_connection
+    from api.governance_sod_api import queue_pending_approval
+    data = request.get_json() or {}
+    reason = (data.get("reason") or "").strip()
+    try:
+        disc = float(data.get("discount_amount", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Numeric discount_amount is required"}), 400
+    if not reason or len(reason) < 3:
+        return jsonify({"error": "Discount reason (>= 3 chars) is required"}), 400
+    if disc <= 0:
+        return jsonify({"error": "Discount amount must be > 0"}), 400
+
+    conn = get_connection()
+    try:
+        brow = conn.execute("SELECT bill_id, total_amount FROM bills WHERE bill_id = ?", (bill_id,)).fetchone()
+        if not brow:
+            return jsonify({"error": "Bill not found"}), 404
+        if disc > float(brow["total_amount"]):
+            return jsonify({"error": "Discount cannot exceed bill total"}), 400
+        aid = queue_pending_approval(
+            conn, "BILL_DISCOUNT", "bills", bill_id,
+            {"discount_amount": disc, "reason": reason},
+            session.get("username", "cashier"), session.get("role", "Cashier"),
+        )
+        conn.commit()
+        return jsonify({"pending_approval": True, "approval_id": aid, "message": "Discount queued for second-role approval"}), 202
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/bills/<int:bill_id>/refund-request", methods=["POST"])
+@require_permission("finance", "create")
+def request_bill_refund(bill_id):
+    from database.db_manager import get_connection
+    from api.governance_sod_api import queue_pending_approval
+    data = request.get_json() or {}
+    reason = (data.get("reason") or "").strip()
+    if not reason or len(reason) < 3:
+        return jsonify({"error": "Refund reason (>= 3 chars) is required"}), 400
+
+    conn = get_connection()
+    try:
+        brow = conn.execute("SELECT bill_id, payment_status FROM bills WHERE bill_id = ?", (bill_id,)).fetchone()
+        if not brow:
+            return jsonify({"error": "Bill not found"}), 404
+        if brow["payment_status"] not in ("Paid", "Partially Paid"):
+            return jsonify({"error": f"Only Paid/Partially Paid bills can be refunded (current: {brow['payment_status']})"}), 400
+        aid = queue_pending_approval(
+            conn, "BILL_REFUND", "bills", bill_id,
+            {"reason": reason},
+            session.get("username", "cashier"), session.get("role", "Cashier"),
+        )
+        conn.commit()
+        return jsonify({"pending_approval": True, "approval_id": aid, "message": "Refund queued for second-role approval"}), 202
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/bills/<int:bill_id>/upi-qr", methods=["GET"])
+@require_permission("finance", "view")
+def get_simulated_upi_qr(bill_id):
+    from database.db_manager import get_connection
+    from utils.barcode_qr import render_qr_svg
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT b.bill_id, b.invoice_no, b.total_amount, p.full_name FROM bills b JOIN patients p ON p.patient_id = b.patient_id WHERE b.bill_id = ?",
+            (bill_id,),
+        ).fetchone()
+        if not row:
+            return jsonify({"error": "Bill not found"}), 404
+        inv = row["invoice_no"] or f"INV-{row['bill_id']:05d}"
+        amt = round(float(row["total_amount"]), 2)
+        upi_uri = f"upi://pay?pa=demo@apexhms&pn=ApexCentralHospital&tr={inv}&am={amt:.2f}&cu=INR"
+        svg = render_qr_svg(upi_uri, size=144, label=f"Simulated UPI QR for {inv}")
+        return jsonify({
+            "bill_id": bill_id,
+            "invoice_no": inv,
+            "amount": amt,
+            "patient_name": row["full_name"],
+            "upi_uri": upi_uri,
+            "qr_svg": svg,
+            "simulated": True,
+            "disclaimer": "SIMULATED DEMO UPI QR — No real payment gateway connected",
+        }), 200
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/bills/day-end", methods=["GET", "POST"])
+@require_permission("finance", "view")
+def cashier_day_end():
+    from datetime import datetime
+    from database.db_manager import get_connection, log_audit
+    from auth.permissions import has_permission
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    conn = get_connection()
+    try:
+        if request.method == "GET":
+            closings = conn.execute("SELECT * FROM cashier_day_end ORDER BY closing_id DESC LIMIT 20").fetchall()
+            paid_today = conn.execute(
+                "SELECT payment_method, COALESCE(SUM(total_amount), 0) AS amt, COUNT(*) AS cnt "
+                "FROM bills WHERE payment_status = 'Paid' AND substr(created_at, 1, 10) = ? GROUP BY payment_method",
+                (today_str,),
+            ).fetchall()
+            summary = {"Cash": 0.0, "Card": 0.0, "UPI": 0.0, "Insurance": 0.0, "bill_count": 0}
+            for r in paid_today:
+                m = r["payment_method"]
+                summary[m] = round(float(r["amt"] or 0), 2)
+                summary["bill_count"] += int(r["cnt"] or 0)
+            summary["total_collected"] = round(summary["Cash"] + summary["Card"] + summary["UPI"] + summary["Insurance"], 2)
+            return jsonify({"today": summary, "history": [dict(c) for c in closings]}), 200
+
+        if not has_permission(session.get("role", ""), "finance", "create"):
+            return jsonify({"error": "Permission denied for closing cashier register"}), 403
+        data = request.get_json() or {}
+        closing_date = (data.get("closing_date") or today_str).strip()
+        notes = (data.get("notes") or "Day-end drawer balanced").strip()
+        user = session.get("username", "cashier")
+        paid_rows = conn.execute(
+            "SELECT payment_method, COALESCE(SUM(total_amount), 0) AS amt, COUNT(*) AS cnt "
+            "FROM bills WHERE payment_status = 'Paid' AND substr(created_at, 1, 10) = ? GROUP BY payment_method",
+            (closing_date,),
+        ).fetchall()
+        sums = {"Cash": 0.0, "Card": 0.0, "UPI": 0.0, "Insurance": 0.0}
+        bcnt = 0
+        for r in paid_rows:
+            if r["payment_method"] in sums:
+                sums[r["payment_method"]] = round(float(r["amt"] or 0), 2)
+            bcnt += int(r["cnt"] or 0)
+        tot = round(sum(sums.values()), 2)
+        cur = conn.execute(
+            "INSERT INTO cashier_day_end (closing_date, closed_by, total_cash, total_card, total_upi, total_insurance, total_collected, bill_count, notes, closed_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (closing_date, user, sums["Cash"], sums["Card"], sums["UPI"], sums["Insurance"], tot, bcnt, notes, datetime.now().isoformat(timespec="seconds")),
+        )
+        cid = cur.lastrowid
+        log_audit(conn, "cashier_day_end", cid, "INSERT", f"Day-end register closed for {closing_date}: Rs.{tot:.2f} ({bcnt} paid bills)", user)
+        conn.commit()
+        return jsonify({"message": "Cashier day-end register closed", "closing_id": cid, "total_collected": tot, "bill_count": bcnt}), 201
+    finally:
+        conn.close()
 
 
 @bills_bp.route("/bills/<int:bill_id>/status", methods=["PUT"])
