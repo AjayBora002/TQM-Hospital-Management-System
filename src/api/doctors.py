@@ -38,14 +38,23 @@ def get_specialized_doctors():
 def get_doctor_choices():
     from database.db_manager import get_connection
     dept = (request.args.get("department") or "").strip()
+    q = (request.args.get("q") or "").strip().lower()
     conn = get_connection()
     try:
-        sql = "SELECT doctor_id, full_name, department FROM doctors WHERE COALESCE(is_active, 1) = 1"
+        sql = """
+            SELECT DISTINCT d.doctor_id, d.full_name, d.department
+            FROM doctors d
+            INNER JOIN (SELECT DISTINCT doctor_id FROM doctor_schedule) ds ON ds.doctor_id = d.doctor_id
+            WHERE COALESCE(d.is_active, 1) = 1
+        """
         params = []
         if dept:
-            sql += " AND department = ?"
+            sql += " AND d.department = ?"
             params.append(dept)
-        sql += " ORDER BY department, full_name"
+        if q:
+            sql += " AND (LOWER(d.full_name) LIKE ? OR LOWER(d.department) LIKE ?)"
+            params.extend([f"%{q}%", f"%{q}%"])
+        sql += " ORDER BY d.department, d.full_name"
         rows = conn.execute(sql, tuple(params)).fetchall()
         return jsonify([
             {

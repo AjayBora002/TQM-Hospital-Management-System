@@ -33,10 +33,9 @@
                                 <div id="rx-patient-allergy-notice" style="display:none; font-size:0.8rem; margin-top:4px;"></div>
                             </div>
                             <div class="form-group">
-                                <label for="rx-doctor-id">Attending Doctor *</label>
-                                <select id="rx-doctor-id" class="form-control" required>
-                                    <option value="">-- Select Doctor --</option>
-                                </select>
+                                <label for="rx-doctor-display">Prescribing Doctor (Session Author)</label>
+                                <input type="text" id="rx-doctor-display" class="form-control" readonly placeholder="Logged-in prescribing doctor">
+                                <input type="hidden" id="rx-doctor-id" value="">
                             </div>
                             <div class="form-group">
                                 <label for="rx-medicine-id">Medicine *</label>

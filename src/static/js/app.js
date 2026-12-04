@@ -1202,8 +1202,15 @@ window.hmsFilterApptDoctors = function() {
     } else {
         if (alertBox) alertBox.style.display = 'none';
         if (formBtn) formBtn.disabled = false;
+        const byDept = {};
+        filtered.forEach(c => {
+            const d = c.department || 'General';
+            (byDept[d] = byDept[d] || []).push(c);
+        });
         sel.innerHTML = '<option value="">-- Select Doctor --</option>' +
-            filtered.map(c => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+            Object.keys(byDept).sort().map(d =>
+                `<optgroup label="${escapeHtml(d)}">${byDept[d].map(c => `<option value="${c.id}">${escapeHtml(c.full_name || c.label)}</option>`).join('')}</optgroup>`
+            ).join('');
     }
 };
 
@@ -2730,6 +2737,10 @@ function filterPrescriptionsTable(query) {
 }
 
 async function loadDoctorChoicesForRx() {
+    const disp = document.getElementById('rx-doctor-display');
+    const hid = document.getElementById('rx-doctor-id');
+    const userName = (document.getElementById('userNameDisplay')?.textContent || '').trim();
+    if (disp) disp.value = userName || 'Logged-in Doctor';
     if (!hasModulePermission(currentPermissions, 'front_office', 'view') &&
         !hasModulePermission(currentPermissions, 'clinical', 'view') &&
         !hasModulePermission(currentPermissions, 'opd_desk', 'view') &&
@@ -2740,15 +2751,10 @@ async function loadDoctorChoicesForRx() {
         const res = await fetch('/api/doctors/choices');
         if (res.ok) {
             const docs = await res.json();
-            const sel = document.getElementById('rx-doctor-id');
-            if (sel) {
-                sel.innerHTML = '<option value="">-- Select Doctor --</option>' +
-                    docs.map(d => {
-                        const did = d.id ?? d.doctor_id ?? '';
-                        const lbl = d.label || (d.full_name ? `${d.full_name}${d.department ? ` (${d.department})` : ''}` : `Doctor #${did}`);
-                        return `<option value="${did}">${escapeHtml(lbl)}</option>`;
-                    }).join('');
-            }
+            const base = userName.split('(')[0].trim().toLowerCase();
+            const mine = docs.find(d => (d.full_name || '').toLowerCase().startsWith(base)) || null;
+            if (hid) hid.value = mine ? String(mine.id ?? mine.doctor_id ?? '') : '';
+            if (disp && mine) disp.value = mine.label || mine.full_name;
         }
     } catch (e) {
         console.error(e);
@@ -2828,12 +2834,8 @@ async function savePrescription(e) {
         showToast('Please search and select a patient from auto-complete', true);
         return;
     }
-    if (!did) {
-        showToast('Please select a prescribing doctor', true);
-        return;
-    }
     if (!mid) {
-        showToast('Please select a pharmacy medicine', true);
+        showToast('Please select a medication from formulary', true);
         return;
     }
 
@@ -2843,7 +2845,7 @@ async function savePrescription(e) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 patient_id: pid,
-                doctor_id: did,
+                doctor_id: did || null,
                 medicine_id: mid,
                 dosage: dosage,
                 frequency: freq,
