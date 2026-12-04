@@ -389,14 +389,12 @@ def get_user_scope(conn, username: str, role: str) -> dict:
     if not username:
         return scope
 
-    u = conn.execute("SELECT user_id, full_name, email, department FROM users WHERE username = ?", (username,)).fetchone()
+    u = conn.execute("SELECT user_id, full_name, email FROM users WHERE username = ?", (username,)).fetchone()
     if u:
         scope["user_id"] = u["user_id"]
-        if u["department"]:
-            scope["department"] = u["department"]
-            scope["departments"].add(u["department"])
-        for r in conn.execute("SELECT department FROM user_departments WHERE user_id = ?", (u["user_id"],)).fetchall():
+        for r in conn.execute("SELECT d.name as department FROM user_departments ud JOIN departments d ON d.department_id = ud.department_id WHERE ud.user_id = ?", (u["user_id"],)).fetchall():
             if r["department"]:
+                scope["department"] = scope["department"] or r["department"]
                 scope["departments"].add(r["department"])
         for r in conn.execute("SELECT ward_id FROM user_wards WHERE user_id = ?", (u["user_id"],)).fetchall():
             scope["ward_ids"].add(r["ward_id"])
@@ -634,9 +632,13 @@ def resolve_session_doctor_id(conn, submitted_doctor_id=None) -> int:
     if not uid:
         return int(submitted_doctor_id) if submitted_doctor_id else 1
 
-    u = conn.execute("SELECT full_name, department FROM users WHERE user_id = ?", (uid,)).fetchone()
+    u = conn.execute("SELECT full_name FROM users WHERE user_id = ?", (uid,)).fetchone()
     base_name = (u["full_name"] if u else session.get("full_name", "")).split("(")[0].strip()
-    dept = u["department"] if u else ""
+    dept_row = conn.execute(
+        "SELECT d.name FROM user_departments ud JOIN departments d ON d.department_id = ud.department_id WHERE ud.user_id = ? LIMIT 1",
+        (uid,),
+    ).fetchone()
+    dept = dept_row["name"] if dept_row else ""
 
     doc = None
     if base_name:
