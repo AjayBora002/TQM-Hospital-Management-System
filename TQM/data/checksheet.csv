@@ -20,3 +20,9 @@ date,module,error_category,count,remarks
 2026-11-23,Lab Workflow,Clinical Safety,2,Lab test results released without pathologist verification; blocked release until verified_at and verified_by recorded
 2026-11-24,Patient Identity,Data Entry & Duplicate,3,Duplicate patients created without cross-check; implemented server-side fuzzy match (name+DOB/phone) with HTTP 409 and masked entries
 2026-11-25,Operational Reporting,Data Visibility & SLA,2,Absence of automated timestamp KPI tracking for OPD waiting times and Lab TAT; built timestamp-derived KPI engine
+2026-12-04,App Shell Navigation,UI Layout Defect,1,Duplicate sidebar toggle button rendered in index.html instead of single header toggle
+2026-12-04,Extended Services & Ops UI,Broken API Integration,1,Frontend module loaders called 15 unprefixed/missing API routes (/api/visitors /api/icu /api/radiology /api/transfers /api/advances /api/insurance /api/housekeeping /api/dietetics /api/ambulance /api/biomedical /api/facility /api/rosters /api/leaves /api/capa /api/patient-portal/my-records) resulting in 404 console errors
+2026-12-04,RBAC & Cross-Module Loaders,Authorization & JS Error,1,Cross-module background fetches and audit route permission gaps (5 endpoints) caused HTTP 403 and uncaught TypeError in audit log renderer
+2026-12-04,Patient Feedback Form,Validation Gap,1,feedbackForm comments textarea lacked required attribute permitting blank complaint/feedback submission
+2026-12-04,Search & Filter Controls,Accessibility Defect,1,Six visible table search and filter inputs lacked programmatic label or aria-label attributes
+2026-12-04,Operational Tables,Empty State UX,1,Six table bodies (triageTableBody otTableBody defects-table-body dischargeSummariesTableBody bloodRequestsTableBody staff-table-body) rendered zero rows without a visible empty-state indicator
