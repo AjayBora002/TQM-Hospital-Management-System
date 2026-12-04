@@ -383,6 +383,32 @@ def record_vitals(patient_id, systolic, diastolic, pulse, temperature, spo2, tri
         (patient_id, systolic, diastolic, pulse, temperature, spo2, triage_status, now(), user)
     )
     vital_id = cur.lastrowid
+    try:
+        from models.safety_dqi import compute_news2_score, create_safety_alert
+        news2 = compute_news2_score({
+            "systolic": systolic,
+            "diastolic": diastolic,
+            "pulse": pulse,
+            "temperature": temperature,
+            "spo2": spo2,
+        })
+        if news2["requires_alert"]:
+            bd = ", ".join(f"{k}={v}" for k, v in (news2.get("breakdown") or {}).items() if v)
+            create_safety_alert(
+                conn,
+                alert_type="NEWS2",
+                patient_id=patient_id,
+                summary=f"NEWS2={news2['score']} ({news2['risk']} Risk): {bd}",
+                severity=news2["severity"],
+                score=news2["score"],
+                source_table="vitals_log",
+                source_id=vital_id,
+                target_role="Doctor",
+                sla_minutes=news2["sla_minutes"],
+                performed_by=user,
+            )
+    except Exception:
+        pass
     log_audit(
         conn, "vitals_log", vital_id, "INSERT",
         f"Recorded vitals for patient #{patient_id}: BP {systolic}/{diastolic}, HR {pulse}, Temp {temperature}F, SpO2 {spo2}% ({triage_status})",

@@ -3,9 +3,87 @@ prescription.py -- Model for Prescriptions and Patient Visit Medical History.
 Links medicines directly to patients with automated Clinical Poka-Yoke allergy checks.
 """
 from datetime import datetime
+import json
+import re
 from database.db_manager import get_connection, log_audit
 from utils.exception_handler import ValidationError
 from utils.validators import check_drug_allergy_contraindication
+
+
+class PrescribingSafetyConflict(Exception):
+    """Raised when DDI / Duplicate Therapy / Max-Dose safety checks require an override reason."""
+    def __init__(self, alerts):
+        self.alerts = alerts
+        super().__init__("; ".join(a["message"] for a in alerts))
+
+
+DDI_PAIRS = [
+    ("warfarin", "aspirin", "Major bleeding risk when combining Warfarin and Aspirin"),
+    ("warfarin", "ibuprofen", "Major GI/systemic bleeding risk with Warfarin + NSAID"),
+    ("amlodipine", "simvastatin", "Amlodipine increases Simvastatin exposure (myopathy risk)"),
+    ("ciprofloxacin", "theophylline", "Ciprofloxacin elevates Theophylline toxicity risk"),
+    ("lisinopril", "spironolactone", "Hyperkalemia risk with ACE inhibitor + Spironolactone"),
+    ("azithromycin", "amiodarone", "QT prolongation risk with Azithromycin + Amiodarone"),
+    ("metformin", "contrast", "Lactic acidosis risk with Metformin + Iodinated Contrast"),
+    ("paracetamol", "acetaminophen", "Duplicate Paracetamol/Acetaminophen hepatotoxicity risk"),
+]
+
+
+def _check_prescribing_safety(conn, patient_id: int, drug_name: str, drug_cat: str, dosage: str, duration_days: int):
+    alerts = []
+    d_lower = (drug_name or "").lower()
+    active_rows = conn.execute(
+        """
+        SELECT rx.prescription_id, COALESCE(f.name, m.name) as med_name, COALESCE(f.category, m.category, '') as med_cat
+        FROM prescriptions rx
+        LEFT JOIN formulary f ON rx.medicine_id = f.formulary_id
+        LEFT JOIN medicines m ON rx.medicine_id = m.medicine_id
+        WHERE rx.patient_id = ? AND rx.status = 'Active'
+        """,
+        (patient_id,),
+    ).fetchall()
+
+    for r in active_rows:
+        existing_name = (r["med_name"] or "").lower()
+        # Duplicate therapy check
+        if existing_name and (existing_name in d_lower or d_lower in existing_name):
+            alerts.append({
+                "type": "Duplicate Therapy",
+                "severity": "High",
+                "message": f"Patient already has an active prescription for '{r['med_name']}' (#{r['prescription_id']}).",
+            })
+        # DDI matrix check
+        for a, b, msg in DDI_PAIRS:
+            if (a in d_lower and b in existing_name) or (b in d_lower and a in existing_name):
+                alerts.append({
+                    "type": "Drug-Drug Interaction",
+                    "severity": "Critical",
+                    "message": f"{msg} (active: {r['med_name']}).",
+                })
+
+    # Max-dose / duration check
+    mg_match = re.search(r"(\d+(?:\.\d+)?)\s*mg", (dosage or "").lower())
+    if mg_match:
+        mg_val = float(mg_match.group(1))
+        if ("paracetamol" in d_lower or "acetaminophen" in d_lower) and mg_val > 1000:
+            alerts.append({
+                "type": "Max Dose Warning",
+                "severity": "High",
+                "message": f"Single dose {mg_val:g}mg exceeds standard 1000mg Paracetamol limit.",
+            })
+        elif mg_val > 2000:
+            alerts.append({
+                "type": "Max Dose Warning",
+                "severity": "High",
+                "message": f"Single dose {mg_val:g}mg exceeds 2000mg high-dose threshold.",
+            })
+    if int(duration_days or 0) > 30 and any(k in (drug_cat or "").lower() for k in ("antibiotic", "analgesic", "nsaid", "antimicrobial")):
+        alerts.append({
+            "type": "Duration Warning",
+            "severity": "Medium",
+            "message": f"Duration {duration_days} days exceeds 30-day threshold for {drug_cat}.",
+        })
+    return alerts
 
 
 def _now():
@@ -22,7 +100,8 @@ def create_prescription(
     instructions: str = "",
     appointment_id: int = None,
     prescribed_date: str = None,
-    performed_by: str = "doctor_user"
+    performed_by: str = "doctor_user",
+    override_reason: str = ""
 ):
     """
     Creates a prescription record.
@@ -87,15 +166,46 @@ def create_prescription(
                 field="medicine_id"
             )
 
+        # 5. Phase 6c Prescribing Safety (DDI, Duplicate Therapy, Max Dose)
+        safety_alerts = _check_prescribing_safety(conn, patient_id, m["name"], m["category"], dosage, duration_days)
+        clean_override = (override_reason or "").strip()
+        if safety_alerts and not clean_override:
+            raise PrescribingSafetyConflict(safety_alerts)
+
         cursor = conn.cursor()
         now_ts = _now()
         cursor.execute(
             "INSERT INTO prescriptions "
-            "(patient_id, doctor_id, appointment_id, medicine_id, dosage, frequency, duration_days, instructions, prescribed_date, status) "
-            "VALUES (?,?,?,?,?,?,?,?,?,'Active')",
-            (patient_id, doctor_id, appointment_id, medicine_id, dosage.strip(), frequency.strip(), duration_days, (instructions or "").strip(), prescribed_date)
+            "(patient_id, doctor_id, appointment_id, medicine_id, dosage, frequency, duration_days, instructions, prescribed_date, status, "
+            "safety_alerts_json, override_reason, overridden_by) "
+            "VALUES (?,?,?,?,?,?,?,?,?,'Active',?,?,?)",
+            (
+                patient_id, doctor_id, appointment_id, medicine_id,
+                dosage.strip(), frequency.strip(), duration_days,
+                (instructions or "").strip(), prescribed_date,
+                json.dumps(safety_alerts) if safety_alerts else None,
+                clean_override or None,
+                performed_by if (safety_alerts and clean_override) else None,
+            )
         )
         rx_id = cursor.lastrowid
+        if safety_alerts and clean_override:
+            try:
+                from models.safety_dqi import create_safety_alert
+                create_safety_alert(
+                    conn,
+                    alert_type="RX_OVERRIDE",
+                    patient_id=patient_id,
+                    summary=f"{m['name']}: {safety_alerts[0]['type']} overridden ({clean_override[:100]})",
+                    severity="High",
+                    source_table="prescriptions",
+                    source_id=rx_id,
+                    target_role="Quality Manager",
+                    sla_minutes=60,
+                    performed_by=performed_by,
+                )
+            except Exception:
+                pass
 
         log_audit(
             conn,

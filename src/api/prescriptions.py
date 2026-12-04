@@ -60,9 +60,16 @@ def create_prescription():
             instructions=data.get("instructions", ""),
             appointment_id=data.get("appointment_id"),
             prescribed_date=data.get("prescribed_date"),
-            performed_by=user
+            performed_by=user,
+            override_reason=data.get("override_reason", "")
         )
         return jsonify({"message": "Prescription created successfully", "prescription_id": rx_id}), 201
+    except prescription_model.PrescribingSafetyConflict as e:
+        return jsonify({
+            "error": str(e),
+            "requires_override": True,
+            "alerts": e.alerts,
+        }), 409
     except (TypeError, ValueError) as e:
         return jsonify({"error": f"Invalid input parameter: {e}"}), 400
     except ValidationError as e:

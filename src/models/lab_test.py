@@ -138,6 +138,23 @@ def record_result(test_id: int, result_value: float, notes: str = "", performed_
                 (test_id, t["status"], new_status, performed_by, completed_ts, f"Result recorded: {val}")
             )
         flag_desc = "ABNORMAL" if is_abnormal else "NORMAL"
+        if is_abnormal:
+            try:
+                from models.safety_dqi import create_safety_alert
+                create_safety_alert(
+                    conn,
+                    alert_type="CRITICAL_LAB",
+                    patient_id=t["patient_id"],
+                    summary=f"Abnormal {t['test_name']}: {val} {t['unit']} (Ref {t['ref_min']}-{t['ref_max']})",
+                    severity="Critical",
+                    source_table="lab_tests",
+                    source_id=test_id,
+                    target_role="Doctor",
+                    sla_minutes=15,
+                    performed_by=performed_by,
+                )
+            except Exception:
+                pass
         log_audit(
             conn, "lab_tests", test_id, "UPDATE",
             f"Recorded result {val} {t['unit']} ({flag_desc}) for {t['test_name']}",

@@ -599,6 +599,40 @@ class FeedbackService:
                 (data.get("uhid"), data.get("patient_name", "Anonymous Patient"), dept, int(rating), comments, data.get("category", "Care Quality"), "Open", None, now_str)
             )
             fb_id = cur.lastrowid
+            auto_capa_id = None
+            if int(rating) <= 2:
+                try:
+                    from datetime import timedelta
+                    due_date = (datetime.now() + timedelta(hours=48)).strftime("%Y-%m-%d")
+                    cur.execute(
+                        "INSERT INTO quality_incidents (incident_type, department, severity, description, reported_by, reported_at, status) "
+                        "VALUES (?,?,?,?,?,?,'CAPA Initiated')",
+                        (
+                            "Documentation Defect",
+                            dept,
+                            "Moderate (Temporary Harm)",
+                            f"Low Patient Feedback (#{fb_id}, {rating}/5): {comments[:250]}",
+                            user,
+                            now_str,
+                        ),
+                    )
+                    inc_id = cur.lastrowid
+                    cur.execute(
+                        "INSERT INTO capa_actions (incident_id, root_cause, corrective_action, preventive_action, assigned_to, due_date, status) "
+                        "VALUES (?,?,?,?,?,?,'Open')",
+                        (
+                            inc_id,
+                            f"Patient rating {rating}/5 in {dept}: {comments[:160]}",
+                            "48h SLA service recovery & department review",
+                            "Verify corrective workflow with department head",
+                            "Quality Manager",
+                            due_date,
+                        ),
+                    )
+                    auto_capa_id = cur.lastrowid
+                    cur.execute("UPDATE patient_feedback SET auto_capa_id = ? WHERE feedback_id = ?", (auto_capa_id, fb_id))
+                except Exception:
+                    pass
             log_audit(conn, "patient_feedback", fb_id, "INSERT", f"Submitted patient feedback for {dept} with rating {rating}/5", user)
             conn.commit()
             return fb_id

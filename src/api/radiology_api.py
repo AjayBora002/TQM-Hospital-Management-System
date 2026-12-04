@@ -108,9 +108,31 @@ def report_radiology_findings(order_id):
         """, (findings, impression, dicom_link, status, radiologist_id, now_str, order_id))
         if cursor.rowcount == 0:
             return jsonify({"error": "Radiology order not found"}), 404
+        is_critical = bool(data.get("is_critical")) or any(
+            kw in impression.lower() for kw in ("critical", "urgent", "hemorrhage", "pneumothorax", "acute stroke", "perforation")
+        )
+        if is_critical:
+            row = conn.execute("SELECT patient_id, modality, body_part FROM radiology_orders WHERE order_id = ?", (order_id,)).fetchone()
+            if row:
+                try:
+                    from models.safety_dqi import create_safety_alert
+                    create_safety_alert(
+                        conn,
+                        alert_type="CRITICAL_RADIOLOGY",
+                        patient_id=row["patient_id"],
+                        summary=f"Critical {row['modality']} ({row['body_part']}): {impression[:140]}",
+                        severity="Critical",
+                        source_table="radiology_orders",
+                        source_id=order_id,
+                        target_role="Doctor",
+                        sla_minutes=15,
+                        performed_by=user,
+                    )
+                except Exception:
+                    pass
         log_audit(conn, "radiology_orders", order_id, "UPDATE", f"Radiology report filed: {status}", user)
         conn.commit()
-        return jsonify({"message": "Radiology report submitted successfully"}), 200
+        return jsonify({"message": "Radiology report submitted successfully", "critical_alert": is_critical}), 200
     finally:
         conn.close()
 

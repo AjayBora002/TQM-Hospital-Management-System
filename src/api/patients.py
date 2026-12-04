@@ -244,12 +244,16 @@ def add_patient_vitals(patient_id):
         pulse=parsed.get("pulse"),
         temperature=parsed.get("temperature"),
         spo2=parsed.get("spo2"),
-        triage_status=parsed.get("triage_status", "Normal")
+        triage_status=parsed.get("triage_status", "Normal"),
+        user=session.get("username", "front_desk_user"),
     )
+    from models.safety_dqi import compute_news2_score
+    news2 = compute_news2_score(parsed)
     return jsonify({
         "vital_id": vital_id,
         "triage_status": parsed.get("triage_status"),
         "alerts": parsed.get("alerts", []),
+        "news2": news2,
         "status": "recorded"
     }), 201
 

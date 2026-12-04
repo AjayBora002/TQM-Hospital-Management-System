@@ -369,6 +369,61 @@ def _mig_010_phase5_real_hospital_features(conn):
     """)
 
 
+def _mig_011_safety_and_data_quality_net(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS safety_alerts (
+            alert_id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            alert_type          TEXT NOT NULL CHECK(alert_type IN ('NEWS2','CRITICAL_LAB','CRITICAL_RADIOLOGY','RX_OVERRIDE')),
+            patient_id          INTEGER NOT NULL,
+            source_table        TEXT NOT NULL DEFAULT '',
+            source_id           INTEGER,
+            severity            TEXT NOT NULL DEFAULT 'Warning' CHECK(severity IN ('Warning','High','Critical')),
+            score               REAL,
+            summary             TEXT NOT NULL,
+            target_role         TEXT NOT NULL DEFAULT 'Doctor',
+            sla_minutes         INTEGER NOT NULL DEFAULT 15,
+            created_at          TEXT NOT NULL,
+            due_at              TEXT NOT NULL,
+            acknowledged_by     TEXT DEFAULT '',
+            acknowledged_at     TEXT DEFAULT '',
+            time_to_ack_minutes REAL,
+            escalated           INTEGER NOT NULL DEFAULT 0,
+            escalated_at        TEXT DEFAULT '',
+            status              TEXT NOT NULL DEFAULT 'Active' CHECK(status IN ('Active','Escalated','Acknowledged')),
+            FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
+        )
+    """)
+
+    rx_cols = _table_columns(conn, "prescriptions")
+    if rx_cols:
+        if "safety_alerts_json" not in rx_cols:
+            conn.execute("ALTER TABLE prescriptions ADD COLUMN safety_alerts_json TEXT DEFAULT '[]'")
+        if "override_reason" not in rx_cols:
+            conn.execute("ALTER TABLE prescriptions ADD COLUMN override_reason TEXT DEFAULT ''")
+        if "overridden_by" not in rx_cols:
+            conn.execute("ALTER TABLE prescriptions ADD COLUMN overridden_by TEXT DEFAULT ''")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS patient_merge_history (
+            merge_id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            primary_patient_id     INTEGER NOT NULL,
+            merged_patient_id      INTEGER NOT NULL,
+            merged_snapshot_json   TEXT NOT NULL,
+            reassigned_ids_json    TEXT NOT NULL DEFAULT '{}',
+            merged_by              TEXT NOT NULL,
+            merged_at              TEXT NOT NULL,
+            undo_expires_at        TEXT NOT NULL,
+            undone_by              TEXT DEFAULT '',
+            undone_at              TEXT DEFAULT '',
+            status                 TEXT NOT NULL DEFAULT 'Merged' CHECK(status IN ('Merged','Undone'))
+        )
+    """)
+
+    fb_cols = _table_columns(conn, "patient_feedback")
+    if fb_cols and "auto_capa_id" not in fb_cols:
+        conn.execute("ALTER TABLE patient_feedback ADD COLUMN auto_capa_id INTEGER")
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -380,6 +435,7 @@ MIGRATIONS = [
     (8, "008_sod_breakglass_support_incharge", _mig_008_sod_breakglass_support_incharge),
     (9, "009_specialty_encounters", _mig_009_specialty_encounters),
     (10, "010_phase5_real_hospital_features", _mig_010_phase5_real_hospital_features),
+    (11, "011_safety_and_data_quality_net", _mig_011_safety_and_data_quality_net),
 ]
 
 
