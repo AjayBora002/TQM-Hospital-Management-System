@@ -566,7 +566,8 @@ def _run_rbac_pairs(permission_pairs, fn, *args, **kwargs):
     session["last_activity"] = now
     first = permission_pairs[0]
     primary_mod = first[0] if isinstance(first, tuple) else first
-    primary_act = (first[1] if len(first) > 1 else "execute") if isinstance(first, tuple) else ("view" if primary_mod.endswith(".view") else "execute")
+    raw_act = first[1] if (isinstance(first, tuple) and len(first) > 1) else None
+    primary_act = raw_act if raw_act is not None else ("view" if str(primary_mod).endswith(".view") else "execute")
 
     guard_resp = check_role_runtime_guard(user_id, username, role, primary_mod, primary_act)
     if guard_resp is not None:

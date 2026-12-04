@@ -5,7 +5,7 @@ and server-side RBAC enforcement.
 import sqlite3
 from flask import Blueprint, request, jsonify
 import models.appointment as appointment_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.validators import validate_appointment_payload
 from utils.exception_handler import ValidationError
 from .helpers import rows_to_list
@@ -14,13 +14,13 @@ appointments_bp = Blueprint("appointments", __name__)
 
 
 @appointments_bp.route("/appointments", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission("front_office.appointment.view", "patient_portal.self.book")
 def get_appointments():
     return jsonify(rows_to_list(appointment_model.list_all()))
 
 
 @appointments_bp.route("/appointments", methods=["POST"])
-@require_permission("front_office", "create")
+@require_any_permission("front_office.appointment.book", "patient_portal.self.book")
 def create_appointment():
     from database.db_manager import get_connection
     data = request.json or {}

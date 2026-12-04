@@ -16,6 +16,8 @@ _DOCTOR_READ_PERMS = (
     ("telemedicine", "view"),
     ("admin", "view"),
     ("people", "view"),
+    ("patient_portal.self.book", None),
+    ("clinical.telemedicine.consult", None),
 )
 
 

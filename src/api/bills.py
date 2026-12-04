@@ -3,14 +3,14 @@ bills.py -- Patient billing and invoice REST API endpoints with server-side RBAC
 """
 from flask import Blueprint, request, jsonify, Response, session
 import models.bill as bill_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from .helpers import rows_to_list
 
 bills_bp = Blueprint("bills", __name__)
 
 
 @bills_bp.route("/bills", methods=["GET"])
-@require_permission("finance", "view")
+@require_any_permission("billing.view", "patient_portal.self.pay")
 def get_bills():
     bills_list = rows_to_list(bill_model.list_all())
     user_role = session.get("role", "")

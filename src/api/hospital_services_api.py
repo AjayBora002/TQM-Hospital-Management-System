@@ -161,14 +161,14 @@ def update_cssd_cycle_status(cycle_id):
 # 4. LAUNDRY & LINEN MANAGEMENT
 # -------------------------------------------------------------
 @hospital_services_bp.route("/laundry", methods=["GET"])
-@require_permission("laundry", "view")
+@require_permission("support.housekeeping.manage")
 def list_laundry_linen():
     linen = LaundryService.list_linen()
     return jsonify(linen), 200
 
 
 @hospital_services_bp.route("/laundry", methods=["POST"])
-@require_permission("laundry", "create")
+@require_permission("support.housekeeping.manage")
 def log_laundry_linen():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -233,14 +233,14 @@ def update_infection_surveillance_status(surv_id):
 # 6. DIALYSIS SESSIONS
 # -------------------------------------------------------------
 @hospital_services_bp.route("/dialysis", methods=["GET"])
-@require_permission("dialysis", "view")
+@require_any_permission("clinical.consultation.manage", "clinical.nursing_note.create")
 def list_dialysis_sessions():
     sessions = DialysisService.list_sessions()
     return jsonify(sessions), 200
 
 
 @hospital_services_bp.route("/dialysis", methods=["POST"])
-@require_permission("dialysis", "create")
+@require_any_permission("clinical.consultation.manage", "clinical.nursing_note.create")
 def schedule_dialysis_session():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -269,14 +269,14 @@ def update_dialysis_status(sess_id):
 # 7. MATERNITY & NURSERY REGISTER
 # -------------------------------------------------------------
 @hospital_services_bp.route("/maternity", methods=["GET"])
-@require_permission("maternity", "view")
+@require_any_permission("clinical.consultation.manage", "clinical.nursing_note.create")
 def list_maternity_records():
     records = MaternityService.list_records()
     return jsonify(records), 200
 
 
 @hospital_services_bp.route("/maternity", methods=["POST"])
-@require_permission("maternity", "create")
+@require_any_permission("clinical.consultation.manage", "clinical.nursing_note.create")
 def log_delivery():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -339,14 +339,14 @@ def update_physiotherapy_status(sess_id):
 # 9. HEALTH CHECKUP PACKAGES
 # -------------------------------------------------------------
 @hospital_services_bp.route("/health-packages", methods=["GET"])
-@require_permission("health_packages", "view")
+@require_any_permission("front_office.patient.register", "billing.tariff.manage")
 def list_health_packages():
     packages = HealthPackageService.list_packages()
     return jsonify(packages), 200
 
 
 @hospital_services_bp.route("/health-packages", methods=["POST"])
-@require_permission("health_packages", "create")
+@require_any_permission("front_office.patient.register", "billing.tariff.manage")
 def create_health_package():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -374,14 +374,14 @@ def toggle_health_package_status(pkg_id):
 # 10. VACCINATION REGISTER
 # -------------------------------------------------------------
 @hospital_services_bp.route("/vaccination", methods=["GET"])
-@require_permission("vaccination", "view")
+@require_any_permission("clinical.consultation.manage", "clinical.nursing_note.create")
 def list_vaccinations():
     vaccinations = VaccinationService.list_vaccinations()
     return jsonify(vaccinations), 200
 
 
 @hospital_services_bp.route("/vaccination", methods=["POST"])
-@require_permission("vaccination", "create")
+@require_any_permission("clinical.consultation.manage", "clinical.nursing_note.create")
 def log_vaccination():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -409,14 +409,14 @@ def update_vaccination_status(vac_id):
 # 11. REFERRALS MANAGEMENT
 # -------------------------------------------------------------
 @hospital_services_bp.route("/referrals", methods=["GET"])
-@require_permission("referrals", "view")
+@require_any_permission("clinical.order.create", "front_office.appointment.book")
 def list_referrals():
     referrals = ReferralService.list_referrals()
     return jsonify(referrals), 200
 
 
 @hospital_services_bp.route("/referrals", methods=["POST"])
-@require_permission("referrals", "create")
+@require_any_permission("clinical.order.create", "front_office.appointment.book")
 def create_referral():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -550,14 +550,14 @@ def log_security_exit(log_id):
 # 16. MORTALITY & MORBIDITY (M&M) REVIEW
 # -------------------------------------------------------------
 @hospital_services_bp.route("/mm-reviews", methods=["GET"])
-@require_permission("mm_reviews", "view")
+@require_permission("quality.audit.manage")
 def list_mm_reviews():
     reviews = MmReviewService.list_reviews()
     return jsonify(reviews), 200
 
 
 @hospital_services_bp.route("/mm-reviews", methods=["POST"])
-@require_permission("mm_reviews", "create")
+@require_permission("quality.audit.manage")
 def log_mm_review():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -585,14 +585,14 @@ def update_mm_review_status(rev_id):
 # 17. MEDICAL GAS & FIRE SAFETY CHECKLISTS
 # -------------------------------------------------------------
 @hospital_services_bp.route("/safety-checklists", methods=["GET"])
-@require_permission("safety_checklists", "view")
+@require_any_permission("ot.checklist.manage", "quality.audit.manage")
 def list_safety_checklists():
     checklists = SafetyChecklistService.list_checklists()
     return jsonify(checklists), 200
 
 
 @hospital_services_bp.route("/safety-checklists", methods=["POST"])
-@require_permission("safety_checklists", "create")
+@require_any_permission("ot.checklist.manage", "quality.audit.manage")
 def log_safety_inspection():
     data = request.get_json() or {}
     user = session.get("username", "admin")

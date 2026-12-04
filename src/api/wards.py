@@ -4,7 +4,7 @@ wards.py -- REST API Blueprint for Inpatient Wards, Bed Board & Occupancy with R
 from flask import Blueprint, request, jsonify, session
 from models import ward_bed as ward_model
 from database.db_manager import get_connection
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 
 wards_bp = Blueprint("wards_api", __name__)
 
@@ -43,7 +43,7 @@ def get_occupancy():
 
 
 @wards_bp.route("/icu", methods=["GET"])
-@require_permission("inpatient", "view")
+@require_any_permission("inpatient.bed.view", "clinical.summary.view")
 def list_icu_logs():
     conn = get_connection()
     try:

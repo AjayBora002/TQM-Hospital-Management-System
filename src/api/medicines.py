@@ -4,14 +4,14 @@ Pharmacy stock/dispensing/expiry management is out of scope in this version.
 """
 from flask import Blueprint, request, jsonify, session
 import models.medicine as medicine_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from .helpers import rows_to_list
 
 medicines_bp = Blueprint("medicines", __name__)
 
 
 @medicines_bp.route("/formulary", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.prescription.view", "admin.masters.manage")
 def get_formulary():
     q = request.args.get("q")
     rows = medicine_model.list_formulary(query=q)
