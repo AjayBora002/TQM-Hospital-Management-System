@@ -34,3 +34,5 @@ date,module,error_category,count,remarks
 2026-12-04,Demo Database Hygiene,Test Data Pollution,1,Playwright UX and role tests initialized and wrote UX Audit Patient rows directly into src/database/hms.db instead of temp HMS_DB_PATH
 2026-12-04,UI Permission Trimming,Over-Broad UI Surface,1,Sidebar items form-cards and My Tasks shortcuts used display:none or generic fallbacks exposing Radiologist/Owner/Lab/Vendor/Admin to 403 tabs and forms
 2026-12-04,Dashboard & Search UI,Unauthorized Cross-Links,1,Global Patient Search and Dashboard Audit/Backup cards were visible to roles lacking patient or log permissions
+2026-12-04,Receptionist Role Scope,Over-Trimmed Permissions,1,Receptionist lacked opd_desk.checkin and opd_desk.queue.view while health-packages/referrals leaked into sidebar and My Tasks lacked Issue visitor pass
+2026-12-04,Dashboard Quick-Links,Unfiltered Workspace Links,1,renderRoleWorkspace rendered role quick-link cards without filtering against ROLE_FINE_PERMISSIONS

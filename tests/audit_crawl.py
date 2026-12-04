@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 import config
 from database.db_manager import init_db, seed_demo_sample_data, SEEDED_DEMO_USERS
+from auth.permissions import CORE_TASKS, normalize_role
 from web_app import app
 from playwright.sync_api import sync_playwright
 
@@ -305,6 +306,27 @@ def run_audit_crawl(out_path=None):
                                 }""", tab_id)
                                 time.sleep(0.1)
 
+                # Rule (b): Every role can reach all its CORE_TASKS from the visible sidebar or My Tasks
+                all_dom_tabs = page.evaluate("() => Array.from(document.querySelectorAll('#appSidebar .nav-item[data-tab]')).map(el => el.getAttribute('data-tab'))")
+                nav_tab_set = set(all_dom_tabs)
+                for core_tab, _req_perm in CORE_TASKS.get(normalize_role(role_name), []):
+                    if core_tab != "dashboard" and core_tab not in nav_tab_set:
+                        findings["denied_or_forbidden_ui"].append({"role": role_name, "username": username, "element": f"missing_core_tab:{core_tab}"})
+
+                # Rule (a): Audit every visible dashboard quick-link button -> must not land on 403/denied page
+                ql_count = page.locator(".workspace-actions-bar button").count()
+                for q_idx in range(ql_count):
+                    q_btn = page.locator(".workspace-actions-bar button").nth(q_idx)
+                    if not q_btn.is_visible() or "Live Display" in (q_btn.inner_text() or ""):
+                        continue
+                    q_label = (q_btn.inner_text() or "").strip()
+                    q_btn.click()
+                    time.sleep(0.15)
+                    if page.locator("#tab-access-denied.active").count() > 0:
+                        findings["denied_or_forbidden_ui"].append({"role": role_name, "username": username, "element": f"quick-link:{q_label}"})
+                    page.evaluate("typeof switchTab === 'function' && switchTab('dashboard')")
+                    time.sleep(0.1)
+
                 # Audit every visible My Tasks shortcut for this role -> must not land on 403/denied page
                 my_task_count = page.locator("#sidebarMyTasksContainer .my-task-btn").count()
                 for m_idx in range(my_task_count):
@@ -314,6 +336,8 @@ def run_audit_crawl(out_path=None):
                     m_label = (m_btn.inner_text() or "").strip()
                     m_btn.click()
                     time.sleep(0.15)
+                    for extra in context.pages[1:]:
+                        extra.close()
                     if page.locator("#tab-access-denied.active").count() > 0:
                         findings["denied_or_forbidden_ui"].append({"role": role, "username": username, "element": f"my-task:{m_label}"})
 

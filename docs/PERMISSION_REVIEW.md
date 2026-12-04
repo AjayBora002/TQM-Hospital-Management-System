@@ -38,3 +38,11 @@
 | **Doctor** | `MAR Administration`, `Billing`, `Bed Allocation`, `Admin` & `People` tabs |
 | **Cashier** | All clinical tabs (`EMR`, `Prescriptions`, `Orders`, `Nursing`, `Bedboard`, `Admissions`, `Triage`) |
 | **Lab / Blood Bank / Support Roles** | Cross-module tabs, `Global Patient Search` button, `Dashboard Audit/Backup` cards |
+
+## Over-Trimming & Core Tasks Audit Additions
+
+| Role | Fix Applied |
+|---|---|
+| **Receptionist** | Restored `opd_desk.checkin` & `opd_desk.queue.view`; trimmed `health-packages` & `referrals` from sidebar; My Tasks set to `Register patient`, `Book appointment`, `Issue visitor pass` |
+| **System Administrator** | Added `admin.masters.manage` alignment on `/api/health-packages`; removed unfiltered fallback quick-links |
+| **All 34 Roles** | Added `CORE_TASKS` + `validate_role_core_tasks()` startup check (`0` errors) and filtered `renderRoleWorkspace()` quick-links via `isTabPermittedByFinePerms()` |
