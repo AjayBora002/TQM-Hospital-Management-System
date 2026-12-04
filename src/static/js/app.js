@@ -2124,8 +2124,8 @@ const TAB_REQUIRED_FINE_PERMS = {
     'appointments': ['front_office.appointment.view', 'patient_portal.self.book'],
     'opd-desk': ['opd_desk.queue.view'],
     'visitors': ['front_office.visitor.manage'],
-    'health-packages': ['front_office.patient.register', 'billing.tariff.manage'],
-    'referrals': ['clinical.order.create', 'front_office.appointment.book'],
+    'health-packages': ['billing.tariff.manage', 'admin.masters.manage'],
+    'referrals': ['clinical.order.create'],
     'triage': ['clinical.triage.manage', 'clinical.vitals.record'],
     'emr': ['clinical.soap_note.create', 'clinical.soap_note.view', 'clinical.consultation.manage'],
     'prescriptions': ['clinical.prescription.create', 'clinical.prescription.view'],
@@ -2274,7 +2274,7 @@ function renderMyTasksSidebar(role, permissions) {
         'Receptionist': [
             { tab: 'patients', label: 'Register patient', hint: 'New', action: () => window.hmsFocusTabForm('patients', 'patient-name', 'resetPatientForm') },
             { tab: 'appointments', label: 'Book appointment', hint: 'Slot', action: () => window.hmsFocusTabForm('appointments', 'appt-patient-name', 'resetApptForm') },
-            { tab: 'doctors', label: 'Doctor schedule', hint: 'List', action: () => switchTab('doctors') }
+            { tab: 'visitors', label: 'Issue visitor pass', hint: 'Pass', action: () => window.hmsFocusTabForm('visitors', 'vis-name') }
         ],
         'OPD Desk Attendant': [
             { tab: 'opd-desk', label: 'Check in patient', hint: 'Token', action: () => window.hmsFocusTabForm('opd-desk', 'opdDeskSearchInput') },
@@ -5079,12 +5079,17 @@ function renderRoleWorkspace(user) {
         ]
     };
 
-    const actionsHtml = cfg.cards.map(([tab, _label, head]) =>
+    const permittedCards = (cfg.cards || []).filter(([tab]) => isTabPermittedByFinePerms(tab));
+    const actionsHtml = permittedCards.map(([tab, _label, head]) =>
         `<button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('${tab}')">${escapeHtml(head)} →</button>`
     ).join('');
 
-    const opdDisplayBtn = role === 'OPD Desk Attendant'
+    const opdDisplayBtn = (role === 'OPD Desk Attendant' && isTabPermittedByFinePerms('opd-desk'))
         ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.open('/display/ENT', '_blank')">Live Display →</button>`
+        : '';
+
+    const actionsBarHtml = (actionsHtml || opdDisplayBtn)
+        ? `<div class="workspace-actions-bar">${actionsHtml}${opdDisplayBtn}</div>`
         : '';
 
     container.innerHTML = `
@@ -5096,7 +5101,7 @@ function renderRoleWorkspace(user) {
                 </div>
                 <span class="badge ${cfg.tone}">${escapeHtml(cfg.status)}</span>
             </div>
-            <div class="workspace-actions-bar">${actionsHtml}${opdDisplayBtn}</div>
+            ${actionsBarHtml}
         </div>
     `;
     renderFirstRunHint(role);
