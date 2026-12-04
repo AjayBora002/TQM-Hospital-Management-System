@@ -159,7 +159,8 @@ ROLE_FINE_PERMISSIONS = {
         "front_office.patient.register", "front_office.patient.edit",
         "front_office.patient.view", "front_office.appointment.book",
         "front_office.appointment.edit", "front_office.appointment.view",
-        "front_office.visitor.manage", "billing.view",
+        "front_office.visitor.manage", "opd_desk.checkin",
+        "opd_desk.queue.view", "billing.view",
     },
     "OPD Desk Attendant": {
         "opd_desk.checkin", "opd_desk.token.issue", "opd_desk.queue.view",
@@ -218,6 +219,133 @@ ROLE_FINE_PERMISSIONS = {
         "patient_portal.self.pay", "patient_portal.self.feedback",
     },
 }
+
+# Core tasks per role (tab_id, required_fine_permission) from STAKEHOLDER_PLAN & permission matrix
+CORE_TASKS = {
+    "System Administrator": [("users", "admin.users.manage"), ("approvals", "governance.approval.manage"), ("backup", "admin.backups.manage")],
+    "Hospital Administrator": [("approvals", "governance.approval.manage"), ("departments", "admin.masters.manage"), ("rosters", "people.shift.manage")],
+    "Hospital Manager": [("dashboard", "reports.operational.view"), ("bedboard", "inpatient.bed.view"), ("reports", "reports.operational.view")],
+    "Hospital Owner": [("dashboard", "reports.l1_owner.view"), ("spc", "quality.spc_fmea.view"), ("reports", "reports.l1_owner.view")],
+    "Quality Manager": [("capa", "quality.capa.manage"), ("audit", "quality.audit.manage"), ("safety-command", "quality.safety_net.manage")],
+    "Compliance Officer": [("approvals", "compliance.break_glass.review"), ("audit", "compliance.audit.view"), ("reports", "reports.operational.view")],
+    "Finance Admin": [("billing", "billing.view"), ("approvals", "billing.refund.approve"), ("tariffs", "billing.tariff.manage")],
+    "HR Admin": [("staff", "people.staff.manage"), ("rosters", "people.shift.manage"), ("payroll", "people.payroll.manage")],
+    "Demo Evaluator": [("dashboard", "reports.operational.view"), ("patients", "front_office.patient.view"), ("audit", "admin.logs.view")],
+    "Vendor Support": [("audit", "admin.logs.view"), ("dashboard", "admin.health.view")],
+    "Doctor": [("emr", "clinical.soap_note.create"), ("prescriptions", "clinical.prescription.create"), ("orders", "clinical.order.create")],
+    "Telemedicine Doctor": [("telemedicine", "clinical.telemedicine.consult"), ("emr", "clinical.soap_note.create"), ("prescriptions", "clinical.prescription.create")],
+    "Nurse": [("nursing", "clinical.vitals.record"), ("nursing", "clinical.mar.administer"), ("handover", "clinical.handover.manage")],
+    "Ward Manager": [("bedboard", "inpatient.bed.allocate"), ("transfers", "inpatient.bed.transfer"), ("housekeeping", "support.housekeeping.manage")],
+    "OT Manager": [("ot", "ot.schedule.manage"), ("safety-checklists", "ot.checklist.manage")],
+    "Receptionist": [("patients", "front_office.patient.register"), ("appointments", "front_office.appointment.book"), ("doctors", "front_office.patient.view"), ("visitors", "front_office.visitor.manage"), ("opd-desk", "opd_desk.checkin"), ("billing", "billing.view")],
+    "OPD Desk Attendant": [("opd-desk", "opd_desk.checkin"), ("opd-desk", "opd_desk.token.issue"), ("triage", "clinical.vitals.record")],
+    "Cashier": [("billing", "billing.payment.take"), ("billing", "billing.invoice.create"), ("advances", "billing.advance.manage")],
+    "Insurance/TPA Desk": [("insurance", "insurance.claims.manage"), ("billing", "billing.view")],
+    "Lab Technician": [("lab", "diagnostics.sample.collect"), ("lab", "diagnostics.result.enter"), ("lab", "diagnostics.result.verify")],
+    "Radiologist": [("radiology", "diagnostics.radiology.report"), ("radiology", "diagnostics.radiology.view")],
+    "Blood Bank Technician": [("bloodbank", "diagnostics.bloodbank.manage")],
+    "Dietitian": [("dietetics", "support.dietetics.manage")],
+    "Physiotherapist": [("physiotherapy", "support.physiotherapy.manage")],
+    "MRD Officer": [("mrd", "mrd.record.index"), ("mrd", "mrd.certificate.issue")],
+    "Housekeeping Supervisor": [("housekeeping", "support.housekeeping.manage")],
+    "Biomedical Engineer": [("biomedical", "support.biomedical.manage")],
+    "Ambulance Dispatcher": [("ambulance", "support.ambulance.manage")],
+    "Security Officer": [("security-log", "support.security.manage")],
+    "Store/Inventory Manager": [("facility", "support.store.manage")],
+    "Mortuary Attendant": [("mortuary", "support.mortuary.manage")],
+    "CSSD Technician": [("cssd", "support.cssd.manage")],
+    "Infection Control Nurse": [("infection-control", "support.infection_control.manage"), ("audit", "quality.audit.manage")],
+    "Patient": [("portal", "patient_portal.self.view"), ("appointments", "patient_portal.self.book"), ("billing", "patient_portal.self.pay")],
+}
+
+TAB_REQUIRED_FINE_PERMS = {
+    "dashboard": [],
+    "doctors": ["front_office.patient.view", "people.roster.view", "opd_desk.queue.view", "admin.masters.manage"],
+    "patients": ["front_office.patient.register", "front_office.patient.edit", "clinical.summary.view", "billing.invoice.create", "opd_desk.checkin", "mrd.record.index"],
+    "appointments": ["front_office.appointment.view", "patient_portal.self.book"],
+    "opd-desk": ["opd_desk.queue.view"],
+    "visitors": ["front_office.visitor.manage"],
+    "health-packages": ["billing.tariff.manage", "admin.masters.manage"],
+    "referrals": ["clinical.order.create"],
+    "triage": ["clinical.triage.manage", "clinical.vitals.record"],
+    "emr": ["clinical.soap_note.create", "clinical.soap_note.view", "clinical.consultation.manage"],
+    "prescriptions": ["clinical.prescription.create", "clinical.prescription.view"],
+    "orders": ["clinical.order.create"],
+    "emergency": ["clinical.triage.manage"],
+    "mrd": ["mrd.record.index", "mrd.clinical_doc.view"],
+    "icu": ["inpatient.bed.view", "clinical.summary.view"],
+    "ot": ["ot.view", "ot.schedule.manage"],
+    "telemedicine": ["clinical.telemedicine.consult"],
+    "dialysis": ["clinical.consultation.manage", "clinical.nursing_note.create"],
+    "maternity": ["clinical.consultation.manage", "clinical.nursing_note.create"],
+    "physiotherapy": ["support.physiotherapy.manage"],
+    "vaccination": ["clinical.consultation.manage", "clinical.nursing_note.create"],
+    "lab": ["diagnostics.lab.view"],
+    "radiology": ["diagnostics.radiology.view"],
+    "bloodbank": ["diagnostics.bloodbank.view"],
+    "admissions": ["inpatient.admission.order", "inpatient.bed.allocate", "inpatient.admission.view"],
+    "bedboard": ["inpatient.bed.view"],
+    "transfers": ["inpatient.bed.transfer"],
+    "nursing": ["clinical.vitals.record", "clinical.mar.administer", "clinical.nursing_note.create", "clinical.order.acknowledge"],
+    "comms": ["clinical.handover.manage", "clinical.consultation.manage"],
+    "handover": ["clinical.handover.manage"],
+    "discharge": ["clinical.discharge.decide"],
+    "billing": ["billing.view", "patient_portal.self.pay"],
+    "advances": ["billing.advance.manage"],
+    "insurance": ["insurance.view", "insurance.claims.manage"],
+    "housekeeping": ["support.housekeeping.manage"],
+    "dietetics": ["support.dietetics.manage"],
+    "ambulance": ["support.ambulance.manage"],
+    "biomedical": ["support.biomedical.manage"],
+    "facility": ["support.store.manage"],
+    "cssd": ["support.cssd.manage"],
+    "laundry": ["support.housekeeping.manage"],
+    "mortuary": ["support.mortuary.manage"],
+    "security-log": ["support.security.manage"],
+    "safety-checklists": ["ot.checklist.manage", "quality.audit.manage"],
+    "staff": ["people.staff.manage", "people.roster.view"],
+    "rosters": ["people.shift.manage", "people.roster.view"],
+    "leaves": ["people.leave.manage"],
+    "payroll": ["people.payroll.manage"],
+    "capa": ["quality.capa.manage", "quality.incident.manage"],
+    "audit": ["compliance.audit.view", "admin.logs.view", "quality.audit.manage"],
+    "defects": ["quality.view"],
+    "spc": ["quality.spc_fmea.view"],
+    "infection-control": ["support.infection_control.manage"],
+    "patient-feedback": ["quality.feedback.manage"],
+    "mm-reviews": ["quality.audit.manage"],
+    "approvals": ["governance.approval.manage", "compliance.break_glass.review"],
+    "reports": ["reports.operational.view", "reports.financial.view", "reports.l1_owner.view"],
+    "safety-command": ["quality.safety_net.manage", "quality.spc_fmea.view"],
+    "hospital-profile": ["admin.settings.manage"],
+    "users": ["admin.users.manage", "admin.roles.manage"],
+    "departments": ["admin.masters.manage"],
+    "rooms": ["admin.masters.manage", "inpatient.bed.allocate"],
+    "tariffs": ["billing.tariff.manage", "admin.masters.manage"],
+    "formulary": ["admin.masters.manage", "clinical.prescription.view"],
+    "backup": ["admin.backups.manage"],
+    "portal": ["patient_portal.self.view"],
+}
+
+
+def validate_role_core_tasks(logger=None) -> list:
+    """Validates every role has permissions for all its CORE_TASKS and >1 permitted sidebar tabs."""
+    errors = []
+    for role, fine_set in ROLE_FINE_PERMISSIONS.items():
+        for tab_id, req_perm in CORE_TASKS.get(role, []):
+            if req_perm not in fine_set:
+                errors.append(f"Role '{role}' missing core task permission '{req_perm}' (tab '{tab_id}')")
+            tab_reqs = TAB_REQUIRED_FINE_PERMS.get(tab_id, [])
+            if tab_reqs and not any(p in fine_set for p in tab_reqs):
+                errors.append(f"Role '{role}' cannot open core tab '{tab_id}'")
+        visible_tabs = [t for t, reqs in TAB_REQUIRED_FINE_PERMS.items() if not reqs or any(p in fine_set for p in reqs)]
+        if len(visible_tabs) <= 1:
+            errors.append(f"Role '{role}' has <= 1 visible sidebar items: {visible_tabs}")
+    if logger and errors:
+        for err in errors:
+            logger.error("CORE_TASKS CHECK FAILED: %s", err)
+    return errors
+
 
 # Mapping from legacy (module, action) pairs to fine-grained permissions
 _LEGACY_TO_FINE = {

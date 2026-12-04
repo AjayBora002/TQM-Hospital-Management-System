@@ -339,14 +339,14 @@ def update_physiotherapy_status(sess_id):
 # 9. HEALTH CHECKUP PACKAGES
 # -------------------------------------------------------------
 @hospital_services_bp.route("/health-packages", methods=["GET"])
-@require_any_permission("front_office.patient.register", "billing.tariff.manage")
+@require_any_permission("front_office.patient.register", "billing.tariff.manage", "admin.masters.manage")
 def list_health_packages():
     packages = HealthPackageService.list_packages()
     return jsonify(packages), 200
 
 
 @hospital_services_bp.route("/health-packages", methods=["POST"])
-@require_any_permission("front_office.patient.register", "billing.tariff.manage")
+@require_any_permission("front_office.patient.register", "billing.tariff.manage", "admin.masters.manage")
 def create_health_package():
     data = request.get_json() or {}
     user = session.get("username", "admin")

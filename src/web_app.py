@@ -175,6 +175,9 @@ for _rule in app.url_map.iter_rules():
         ):
             app.logger.warning("UNDECLARED API ROUTE (deny-by-default): %s [%s]", _rule.rule, _rule.endpoint)
 
+from auth.permissions import validate_role_core_tasks as _validate_core_tasks
+_validate_core_tasks(app.logger)
+
 
 @app.after_request
 def apply_security_headers(response):
