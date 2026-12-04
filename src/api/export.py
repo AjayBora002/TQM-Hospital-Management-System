@@ -93,7 +93,6 @@ def export_appointments():
 
 
 @export_bp.route("/export/formulary", methods=["GET"])
-@export_bp.route("/export/medicines", methods=["GET"])
 @require_permission("clinical", "view")
 def export_medicines():
     conn = get_connection()

@@ -68,6 +68,15 @@ def create_prescription(
         if not m:
             raise ValidationError(f"Medicine #{medicine_id} not found in formulary", field="medicine_id")
 
+        # Guarantee legacy medicines FK target exists for newly added formulary entries
+        med_fk = conn.execute("SELECT 1 FROM medicines WHERE medicine_id = ?", (medicine_id,)).fetchone()
+        if not med_fk:
+            conn.execute(
+                "INSERT OR IGNORE INTO medicines (medicine_id, name, category, stock_qty, unit_price, reorder_level) "
+                "VALUES (?, ?, ?, 0, 0.0, 0)",
+                (medicine_id, m["name"], m["form"] or m["category"] or "Tablet"),
+            )
+
         # 4. Clinical Poka-Yoke Safety Contraindication Check
         patient_allergy = p["allergies"] or "None"
         contraindication = check_drug_allergy_contraindication(patient_allergy, m["name"], m["category"])

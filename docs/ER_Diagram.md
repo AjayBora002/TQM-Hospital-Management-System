@@ -16,7 +16,8 @@ erDiagram
     BILL ||--o{ LAB_TEST : covers
     ROOM ||--o{ PATIENT : accommodates
     STAFF }o--|| ROOM : monitors
-    MEDICINE ||--o{ BILL : included_in
+    MEDICINE ||--o{ PRESCRIPTION : referenced_by
+    FORMULARY ||--o{ PRESCRIPTION : referenced_by
     AUDIT_LOG }o--|| PATIENT : tracks
     AUDIT_LOG }o--|| DOCTOR : tracks
     AUDIT_LOG }o--|| APPOINTMENT : tracks
@@ -128,9 +129,27 @@ erDiagram
         int medicine_id PK
         string name
         string category
-        int stock_qty
-        float unit_price
-        int reorder_level
+        int stock_qty "DEPRECATED - pharmacy stock out of scope"
+        float unit_price "DEPRECATED - pharmacy billing out of scope"
+        int reorder_level "DEPRECATED"
+    }
+
+    FORMULARY {
+        int formulary_id PK
+        string name
+        string form
+        string strength
+        string category
+        string allergy_class
+        datetime created_at
+    }
+
+    PURCHASE_ORDERS {
+        int po_id PK "DEPRECATED - pharmacy PO out of scope; retained without drop"
+    }
+
+    PHARMACY_RETURNS {
+        int return_id PK "DEPRECATED - pharmacy dispensing/returns out of scope; retained without drop"
     }
 
     BILL {

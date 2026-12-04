@@ -26,15 +26,15 @@ def list_prescriptions():
 @prescriptions_bp.route("/prescriptions/<int:prescription_id>/print", methods=["GET"])
 @require_permission("clinical", "view")
 def print_prescription(prescription_id):
-    """Returns printable prescription details for outside pharmacy fulfillment."""
+    """Returns printable prescription details for external fulfillment."""
     rx_list = prescription_model.list_prescriptions()
     rx = next((r for r in rx_list if r["prescription_id"] == prescription_id), None)
     if not rx:
         return jsonify({"error": f"Prescription #{prescription_id} not found"}), 404
     return jsonify({
         "prescription": rx,
-        "hospital_name": "Apex Multi-Specialty Hospital",
-        "notice": "Prescription valid for fulfillment at licensed external retail pharmacies.",
+        "hospital_name": "Apex Central Hospital",
+        "notice": "Medicines to be purchased from the pharmacy of the patient's choice",
         "printable": True
     }), 200
 
@@ -60,16 +60,5 @@ def create_prescription():
         return jsonify({"message": "Prescription created successfully", "prescription_id": rx_id}), 201
     except (TypeError, ValueError) as e:
         return jsonify({"error": f"Invalid input parameter: {e}"}), 400
-    except ValidationError as e:
-        return jsonify({"error": e.message, "field": e.field}), 400
-
-
-@prescriptions_bp.route("/prescriptions/<int:prescription_id>/dispense", methods=["POST"])
-@require_permission("clinical", "edit")
-def dispense_prescription(prescription_id):
-    user = session.get("username", "clinical_user")
-    try:
-        prescription_model.dispense_prescription(prescription_id, performed_by=user)
-        return jsonify({"message": f"Prescription #{prescription_id} marked as completed for outside fulfillment"}), 200
     except ValidationError as e:
         return jsonify({"error": e.message, "field": e.field}), 400

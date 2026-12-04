@@ -33,7 +33,7 @@ DEPARTMENTS = [
     "Laboratory", "Laboratory & Diagnostics", "Radiology", "Radiology & Imaging",
     "Blood Bank", "Pathology & Histology", "Microbiology", "Nuclear Medicine",
     # Support Departments
-    "Pharmacy", "Housekeeping & Sanitation", "Dietary & Nutrition",
+    "Housekeeping & Sanitation", "Dietary & Nutrition",
     "Biomedical Engineering", "Ambulance & EMS", "Central Sterile Services (CSSD)",
     "Laundry and Linen", "Mortuary", "Security & Safety", "Medical Gas & Fire Safety",
     # Administrative Departments

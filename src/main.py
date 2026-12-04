@@ -102,7 +102,7 @@ class HMSApp(tk.Tk):
         notebook.add(self.appointments_tab, text="Appointments")
         notebook.add(self.rooms_tab, text="Rooms / Wards")
         notebook.add(self.staff_tab, text="Staff")
-        notebook.add(self.medicines_tab, text="Pharmacy")
+        notebook.add(self.medicines_tab, text="Drug Formulary")
         notebook.add(self.billing_tab, text="Billing")
         notebook.add(self.audit_tab, text="Audit Log")
         notebook.add(self.defect_tab, text="Defect Checksheet")

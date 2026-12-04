@@ -528,67 +528,8 @@ window.hmsUpdateMrdStatus = function(recId, status, borrowedBy = null) {
 };
 
 // -------------------------------------------------------------
-// 9. PHARMACY RETURNS
+// 9. PHARMACY RETURNS REMOVED (Out of scope)
 // -------------------------------------------------------------
-window.hmsLoadPharmacyReturns = async function() {
-    try {
-        const res = await fetch('/api/pharmacy-returns');
-        if (!res.ok) return;
-        const list = await res.json();
-        const tbody = document.getElementById('pharmacyReturnsTableBody');
-        if (!tbody) return;
-        if (!list.length) {
-            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">No pharmacy returns recorded.</td></tr>';
-            return;
-        }
-        tbody.innerHTML = list.map(r => `
-            <tr>
-                <td>#RET-${r.return_id}</td>
-                <td><code>${esc(r.uhid)}</code></td>
-                <td><strong>${esc(r.medicine_name)}</strong></td>
-                <td>${esc(r.batch_no || '--')}</td>
-                <td>${r.qty_returned}</td>
-                <td><strong>₹${Number(r.refund_amount).toFixed(2)}</strong></td>
-                <td><small>${esc(r.reason)}</small></td>
-                <td><span class="badge ${r.status === 'Approved' ? 'badge-success' : 'badge-warning'}">${esc(r.status)}</span></td>
-                <td>
-                    <button class="btn btn-sm btn-secondary" onclick="window.hmsUpdateReturnStatus(${r.return_id}, 'Approved')">Approve Credit</button>
-                </td>
-            </tr>
-        `).join('');
-    } catch(e) {}
-};
-
-window.hmsSavePharmacyReturn = async function(e) {
-    e.preventDefault();
-    const payload = {
-        uhid: document.getElementById('ret-uhid').value.trim(),
-        medicine_name: document.getElementById('ret-medicine').value.trim(),
-        batch_no: document.getElementById('ret-batch').value.trim(),
-        qty_returned: parseInt(document.getElementById('ret-qty').value) || 1,
-        refund_amount: parseFloat(document.getElementById('ret-refund').value) || 0.0,
-        reason: document.getElementById('ret-reason').value
-    };
-    try {
-        const res = await fetch('/api/pharmacy-returns', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-            if (window.showToast) window.showToast('Pharmacy return processed!');
-            document.getElementById('pharmacyReturnForm').reset();
-            window.hmsLoadPharmacyReturns();
-        } else {
-            const err = await res.json();
-            if (window.showToast) window.showToast(err.error || 'Failed to process return', 'error');
-        }
-    } catch(e) {}
-};
-
-window.hmsUpdateReturnStatus = function(retId, status) {
-    updateModuleStatus(`/api/pharmacy-returns/${retId}/status`, { status }, window.hmsLoadPharmacyReturns);
-};
 
 // -------------------------------------------------------------
 // 10. CSSD STERILIZATION

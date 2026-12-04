@@ -28,7 +28,6 @@ import * as frontMod   from "./modules/front_office.js";
 import * as inpatientMod from "./modules/inpatient.js";
 import * as portalMod  from "./modules/patient_portal.js";
 import * as peopleMod  from "./modules/people.js";
-import * as pharmacyMod from "./modules/pharmacy.js";
 import * as qualityMod from "./modules/quality.js";
 import * as supportMod from "./modules/support.js";
 
@@ -48,7 +47,6 @@ window.hmsModules = {
   inpatient:   inpatientMod,
   patient_portal: portalMod,
   people:      peopleMod,
-  pharmacy:    pharmacyMod,
   quality:     qualityMod,
   support:     supportMod,
 };

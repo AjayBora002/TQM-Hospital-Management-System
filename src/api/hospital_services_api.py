@@ -546,41 +546,6 @@ def log_security_exit(log_id):
 
 
 # -------------------------------------------------------------
-# 15. PHARMACY RETURNS & MEDICINE CREDIT
-# -------------------------------------------------------------
-@hospital_services_bp.route("/pharmacy-returns", methods=["GET"])
-@require_permission("pharmacy_returns", "view")
-def list_pharmacy_returns():
-    returns = PharmacyReturnService.list_returns()
-    return jsonify(returns), 200
-
-
-@hospital_services_bp.route("/pharmacy-returns", methods=["POST"])
-@require_permission("pharmacy_returns", "create")
-def log_pharmacy_return():
-    data = request.get_json() or {}
-    user = session.get("username", "pharmacist")
-    try:
-        ret_id = PharmacyReturnService.log_return(data, user)
-        return jsonify({"message": "Pharmacy return processed and credited", "return_id": ret_id}), 201
-    except ValidationError as e:
-        return jsonify({"error": str(e.message)}), 400
-
-
-@hospital_services_bp.route("/pharmacy-returns/<int:ret_id>/status", methods=["PUT"])
-@require_permission("pharmacy_returns", "edit")
-def update_pharmacy_return_status(ret_id):
-    data = request.get_json() or {}
-    status = data.get("status", "Approved")
-    user = session.get("username", "pharmacist")
-    try:
-        PharmacyReturnService.update_status(ret_id, status, user)
-        return jsonify({"message": f"Return status updated to {status}"}), 200
-    except ValidationError as e:
-        return jsonify({"error": str(e.message)}), 400
-
-
-# -------------------------------------------------------------
 # 16. MORTALITY & MORBIDITY (M&M) REVIEW
 # -------------------------------------------------------------
 @hospital_services_bp.route("/mm-reviews", methods=["GET"])

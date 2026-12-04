@@ -39,18 +39,6 @@ class TestAPIErrorHandling(unittest.TestCase):
         data = resp.get_json()
         self.assertEqual(data["field"], "rate_per_day")
 
-    def test_negative_medicine_stock_returns_400(self):
-        resp = self.client.post("/api/medicines", json={
-            "name": "Negative Inventory Item",
-            "category": "Tablet",
-            "stock_qty": -50,
-            "unit_price": 5.0,
-            "reorder_level": 10
-        })
-        self.assertEqual(resp.status_code, 400)
-        data = resp.get_json()
-        self.assertEqual(data["field"], "stock_qty")
-
     def test_invalid_doctor_department_returns_400(self):
         resp = self.client.post("/api/doctors", json={
             "full_name": "Dr. Invalid Dept",

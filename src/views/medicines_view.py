@@ -19,7 +19,7 @@ class MedicinesTab(ttk.Frame):
         self.refresh()
 
     def _build_form(self):
-        form = ttk.LabelFrame(self, text="Medicine / Inventory Item")
+        form = ttk.LabelFrame(self, text="Drug Formulary Master")
         form.pack(fill="x", padx=10, pady=8)
 
         ttk.Label(form, text="Name*").grid(row=0, column=0, sticky="w", padx=5, pady=4)

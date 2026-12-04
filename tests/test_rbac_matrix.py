@@ -109,11 +109,6 @@ class TestRBACMatrix(unittest.TestCase):
                 ("POST", "/api/bills", {"patient_id": 1, "room_charges": 100}),
                 ("POST", "/api/auth/users", {"username": "hackuser", "password": "password123", "role": "Doctor", "full_name": "Hacker"}),
             ],
-            "Pharmacist": [
-                ("POST", "/api/encounters", {"patient_id": 1, "chief_complaint": "x", "diagnosis": "x"}),
-                ("POST", "/api/bills", {"patient_id": 1, "room_charges": 100}),
-                ("POST", "/api/auth/users", {"username": "hackuser", "password": "password123", "role": "Pharmacist", "full_name": "Hacker"}),
-            ],
             "Cashier": [
                 ("POST", "/api/encounters", {"patient_id": 1, "chief_complaint": "x", "diagnosis": "x"}),
                 ("POST", "/api/prescriptions", {"patient_id": 1, "doctor_id": 1, "medicine_id": 1, "dosage": "x"}),

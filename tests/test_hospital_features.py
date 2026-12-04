@@ -144,11 +144,15 @@ class TestHospitalFeatures(unittest.TestCase):
         )
         self.assertGreater(rx_id, 0)
 
-        # 3. Dispense/complete prescription -> marks Completed without stock lookup
-        dispense_res = prescription_model.dispense_prescription(rx_id)
-        self.assertTrue(dispense_res)
+        # 3. Verify printable prescription includes patient-choice external fulfillment footer
         rx = prescription_model.get_by_id(rx_id)
-        self.assertEqual(rx["status"], "Completed")
+        self.assertEqual(rx["status"], "Active")
+        from web_app import app
+        client = app.test_client()
+        client.post("/api/auth/login", json={"username": "doctor", "password": "doctor123"})
+        resp = client.get(f"/api/prescriptions/{rx_id}/print")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json()["notice"], "Medicines to be purchased from the pharmacy of the patient's choice")
 
     def test_04_automated_backup_service(self):
         """Test online backup engine generates snapshot and lists backups."""

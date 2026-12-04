@@ -17,6 +17,79 @@
             </div>
         </section>
 
+        <!-- ================= DRUG FORMULARY MASTER TAB ================= -->
+        <section id="tab-formulary" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title" title="Hospital Drug Formulary & Allergy Reference">Drug Formulary</h2>
+                    <p class="module-subtitle">Reference catalog of approved medications, dosage forms, and allergy classes for e-prescribing (no stock or dispensing)</p>
+                </div>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-primary" data-create-perm="formulary:create" onclick="window.hmsFocusTabForm && window.hmsFocusTabForm('formulary','form-drug-name','resetFormularyForm')">+ Add drug</button>
+                    <div class="overflow-menu-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More formulary actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
+                        <div class="overflow-dropdown" role="menu">
+                            <a href="/api/export/formulary" class="overflow-item" download role="menuitem">Export CSV</a>
+                            <button type="button" class="overflow-item" role="menuitem" onclick="loadFormulary(); window.closeAllOverflowMenus();">Refresh list</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="module-layout">
+                <div class="form-card">
+                    <h3 id="formulary-form-title">Add Formulary Drug</h3>
+                    <form id="formulary-form" onsubmit="saveFormularyItem(event)">
+                        <input type="hidden" id="form-drug-id">
+                        <div class="form-group">
+                            <label for="form-drug-name">Generic / Drug Name *</label>
+                            <input type="text" id="form-drug-name" class="form-control" required placeholder="e.g. Paracetamol">
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                            <div class="form-group">
+                                <label for="form-drug-form">Form *</label>
+                                <select id="form-drug-form" class="form-control" required>
+                                    {% for c in medicine_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="form-drug-strength">Strength</label>
+                                <input type="text" id="form-drug-strength" class="form-control" placeholder="e.g. 650mg">
+                            </div>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                            <div class="form-group">
+                                <label for="form-drug-category">Therapeutic Class</label>
+                                <input type="text" id="form-drug-category" class="form-control" value="General" placeholder="e.g. Analgesic">
+                            </div>
+                            <div class="form-group">
+                                <label for="form-drug-allergy">Allergy Class</label>
+                                <input type="text" id="form-drug-allergy" class="form-control" value="None" placeholder="e.g. Penicillin, NSAID">
+                            </div>
+                        </div>
+                        <div class="btn-group form-sticky-footer">
+                            <button type="submit" class="btn btn-primary" style="flex:1;">Save Drug</button>
+                            <button type="button" class="btn btn-secondary" onclick="resetFormularyForm()">Clear</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="table-card">
+                    <div class="table-header">
+                        <h3>Approved Drug Formulary</h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr><th>ID</th><th>Name</th><th>Form</th><th>Strength</th><th>Therapeutic Class</th><th>Allergy Class</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody id="formulary-table-body">
+                                <tr><td colspan="7"><div class="skeleton-block skeleton-line"></div><div class="skeleton-block skeleton-line short"></div></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- ================= BACKUP & RESTORE TAB ================= -->
         <section id="tab-backup" class="tab-panel">
             <div class="table-card">

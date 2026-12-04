@@ -110,12 +110,12 @@ class TestHMSModels(unittest.TestCase):
         self.assertEqual(target["role"], "Nurse")
         self.assertEqual(target["shift"], "Morning")
 
-    def test_06_medicine_inventory_and_low_stock(self):
-        """Test Pharmacy module: Add, stock update, and low stock alert."""
-        m_id = medicine.add("Paracetamol 650mg", "Tablet", 15, 2.50, 20)
-        self.assertIsNotNone(m_id)
-        low = medicine.low_stock()
-        self.assertTrue(any(m["name"] == "Paracetamol 650mg" for m in low))
+    def test_06_drug_formulary_catalog_lookup(self):
+        """Test Drug Formulary reference lookup and CRUD without pharmacy dispensing stock."""
+        f_id = medicine.add_formulary("Paracetamol 650mg", "Tablet", "650mg", "Analgesic", "None")
+        self.assertIsNotNone(f_id)
+        rows = medicine.list_formulary("Paracetamol")
+        self.assertTrue(any(f["name"] == "Paracetamol 650mg" for f in rows))
 
     def test_07_billing_calculation_and_audit(self):
         """Test Billing module: Add bill, auto-calculation, and status update."""

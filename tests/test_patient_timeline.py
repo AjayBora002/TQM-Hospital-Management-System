@@ -51,8 +51,8 @@ class TestPatientTimeline(unittest.TestCase):
         d_id = doctor_model.add("Dr. Shalini Kapoor", "Cardiology", "9876543299")
         appt_id = appointment_model.add(p_id, d_id, "2026-11-05", "10:30", "Scheduled")
 
-        # 4. Prescribe Medication
-        med_id = medicine_model.add("Atorvastatin 20mg", "Tablet", 50, 10.0, 10, batch_no="BAT-ATV-05", expiry_date="2028-10-30")
+        # 4. Prescribe Medication (from Drug Formulary)
+        med_id = medicine_model.add_formulary("Atorvastatin 20mg", "Tablet", "20mg", "Statin", "None")
         rx_id = prescription_model.create_prescription(p_id, d_id, med_id, "20mg", "Once at bedtime", 30)
 
         # 5. Generate Billing Invoice

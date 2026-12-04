@@ -40,7 +40,7 @@ class TestQualityAudits(unittest.TestCase):
         self.assertGreaterEqual(len(audits), 6)
         codes = [a["standard_code"] for a in audits]
         self.assertIn("NABH-AAC.1", codes)
-        self.assertIn("NABH-MOM.3", codes)
+        self.assertIn("NABH-COP.6", codes)
         self.assertIn("ISO-9001-8.2", codes)
 
     def test_02_add_audit_classification(self):

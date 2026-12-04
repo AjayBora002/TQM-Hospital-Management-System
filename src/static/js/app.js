@@ -231,7 +231,7 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'admissions') { loadAdmissions(); loadAvailableRoomChoicesForAdmit(); }
     if (tabId === 'prescriptions') { loadPrescriptions(); loadDoctorChoicesForRx(); loadMedicineChoicesForRx(); }
     if (tabId === 'staff') loadStaff();
-    if (tabId === 'pharmacy') loadMedicines();
+    if (tabId === 'formulary') loadFormulary();
     if (tabId === 'billing') loadBills();
     if (tabId === 'audit') loadAuditLogs();
     if (tabId === 'defects') loadDefects();
@@ -250,9 +250,6 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'handover') window.hmsLoadHandovers();
     if (tabId === 'discharge') window.hmsLoadDischarges();
     if (tabId === 'opd-desk' && typeof window.hmsInitOpdDesk === 'function') window.hmsInitOpdDesk();
-    if (tabId === 'dispensing') window.hmsLoadDispensaryQueue();
-    if (tabId === 'purchase-orders') window.hmsLoadPurchaseOrders();
-    if (tabId === 'store') window.hmsLoadStores();
     if (tabId === 'advances') window.hmsLoadAdvances();
     if (tabId === 'insurance') window.hmsLoadInsurance();
     if (tabId === 'housekeeping') window.hmsLoadHousekeeping();
@@ -275,7 +272,6 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'physiotherapy') window.hmsLoadPhysiotherapy && window.hmsLoadPhysiotherapy();
     if (tabId === 'vaccination') window.hmsLoadVaccination && window.hmsLoadVaccination();
     if (tabId === 'mrd') window.hmsLoadMrd && window.hmsLoadMrd();
-    if (tabId === 'pharmacy-returns') window.hmsLoadPharmacyReturns && window.hmsLoadPharmacyReturns();
     if (tabId === 'cssd') window.hmsLoadCssd && window.hmsLoadCssd();
     if (tabId === 'laundry') window.hmsLoadLaundry && window.hmsLoadLaundry();
     if (tabId === 'mortuary') window.hmsLoadMortuary && window.hmsLoadMortuary();
@@ -1548,85 +1544,83 @@ function confirmDeleteStaff(id) {
     });
 }
 
-// --- PHARMACY API ---
-let lowStockOnly = false;
-async function loadMedicines() {
-    const url = lowStockOnly ? '/api/medicines?low_stock=1' : '/api/medicines';
-    const res = await fetch(url);
-    const data = await res.json();
-    const tbody = document.getElementById('meds-table-body');
-    tbody.innerHTML = data.map(m => {
-        const isLow = m.stock_qty <= m.reorder_level;
-        return `
-            <tr style="${isLow ? 'background-color: #fff1f2;' : ''}">
-                <td><strong>#${m.medicine_id}</strong></td>
-                <td>${m.name}</td>
-                <td><span class="badge badge-purple">${m.category}</span></td>
-                <td><strong>${m.stock_qty}</strong></td>
-                <td>₹${parseFloat(m.unit_price).toFixed(2)}</td>
-                <td>${m.reorder_level}</td>
-                <td><span class="badge ${isLow ? 'badge-danger' : 'badge-success'}">${isLow ? 'LOW STOCK' : 'Adequate'}</span></td>
+// Drug Formulary Master (Admin editable, read-only reference for prescribing; stock/dispensing removed)
+async function loadFormulary() {
+    const tbody = document.getElementById('formulary-table-body');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/formulary');
+        if (!res.ok) return;
+        const rows = await res.json();
+        const canEdit = hasModulePermission(currentPermissions, 'formulary', 'edit');
+        const canDel = hasModulePermission(currentPermissions, 'formulary', 'delete');
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">No formulary entries yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.map(f => `
+            <tr data-record-type="formulary" data-record-id="${f.formulary_id}" data-record-name="${escapeHtml(f.name)}">
+                <td><span class="mono-num">#F-${f.formulary_id}</span></td>
+                <td><strong>${escapeHtml(f.name)}</strong></td>
+                <td>${escapeHtml(f.form || 'Tablet')}</td>
+                <td><span class="mono-num">${escapeHtml(f.strength || '-')}</span></td>
+                <td>${escapeHtml(f.category || 'General')}</td>
+                <td><span class="badge ${f.allergy_class && f.allergy_class !== 'None' ? 'badge-warning' : 'badge-info'}">${escapeHtml(f.allergy_class || 'None')}</span></td>
                 <td>
-                    <button class="btn btn-secondary btn-sm" onclick='editMed(${JSON.stringify(m)})'>Edit</button>
-                    <button class="btn btn-danger btn-sm" onclick="confirmDeleteMed(${m.medicine_id})">Del</button>
+                    ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick='editFormularyItem(${JSON.stringify(f)})'>Edit</button>` : ''}
+                    ${canDel ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteFormularyItem(${f.formulary_id}, '${escapeHtml(f.name).replace(/'/g, "\\'")}')">Del</button>` : ''}
                 </td>
             </tr>
-        `;
-    }).join('');
+        `).join('');
+    } catch (e) { console.error(e); }
 }
 
-function filterLowStock() {
-    lowStockOnly = !lowStockOnly;
-    loadMedicines();
-    showToast(lowStockOnly ? 'Showing LOW STOCK medicines only' : 'Showing all medicines');
-}
-
-async function saveMedicine(e) {
+async function saveFormularyItem(e) {
     e.preventDefault();
-    const id = document.getElementById('med-id').value;
+    const id = document.getElementById('form-drug-id').value;
     const payload = {
-        name: document.getElementById('med-name').value,
-        category: document.getElementById('med-category').value,
-        stock_qty: parseInt(document.getElementById('med-stock').value),
-        unit_price: parseFloat(document.getElementById('med-price').value),
-        reorder_level: parseInt(document.getElementById('med-reorder').value)
+        name: document.getElementById('form-drug-name').value.trim(),
+        form: document.getElementById('form-drug-form').value,
+        strength: document.getElementById('form-drug-strength').value.trim(),
+        category: document.getElementById('form-drug-category').value.trim() || 'General',
+        allergy_class: document.getElementById('form-drug-allergy').value.trim() || 'None'
     };
-    const url = id ? `/api/medicines/${id}` : '/api/medicines';
+    const url = id ? `/api/formulary/${id}` : '/api/formulary';
     const method = id ? 'PUT' : 'POST';
-    const res = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     if (res.ok) {
-        showToast('Medicine inventory updated');
-        resetMedForm();
-        loadMedicines();
-        loadDashboardData();
+        showToast(id ? 'Formulary entry updated' : 'Formulary entry added');
+        resetFormularyForm();
+        loadFormulary();
     } else {
-        showToast('Failed to save medicine', true);
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error || err.message || 'Failed to save drug formulary item', true);
     }
 }
 
-function editMed(m) {
-    document.getElementById('med-id').value = m.medicine_id;
-    document.getElementById('med-name').value = m.name;
-    document.getElementById('med-category').value = m.category;
-    document.getElementById('med-stock').value = m.stock_qty;
-    document.getElementById('med-price').value = m.unit_price;
-    document.getElementById('med-reorder').value = m.reorder_level;
-    document.getElementById('med-form-title').innerText = `Edit Medicine #${m.medicine_id}`;
+function editFormularyItem(f) {
+    document.getElementById('form-drug-id').value = f.formulary_id;
+    document.getElementById('form-drug-name').value = f.name || '';
+    document.getElementById('form-drug-form').value = f.form || 'Tablet';
+    document.getElementById('form-drug-strength').value = f.strength || '';
+    document.getElementById('form-drug-category').value = f.category || 'General';
+    document.getElementById('form-drug-allergy').value = f.allergy_class || 'None';
+    document.getElementById('formulary-form-title').innerText = `Edit Formulary Drug #${f.formulary_id}`;
 }
 
-function resetMedForm() {
-    document.getElementById('med-form').reset();
-    document.getElementById('med-id').value = '';
-    document.getElementById('med-reorder').value = '10';
-    document.getElementById('med-form-title').innerText = 'Add Medicine';
+function resetFormularyForm() {
+    document.getElementById('formulary-form')?.reset();
+    document.getElementById('form-drug-id').value = '';
+    document.getElementById('formulary-form-title').innerText = 'Add Formulary Drug';
 }
 
-function confirmDeleteMed(id) {
-    openConfirmModal('Delete Medicine', `Delete medicine #${id} from pharmacy?`, async () => {
-        await fetch(`/api/medicines/${id}`, { method: 'DELETE' });
-        showToast('Medicine deleted');
-        loadMedicines();
-        loadDashboardData();
+function confirmDeleteFormularyItem(id, name = '') {
+    openConfirmModal('Delete Formulary Drug', `Remove ${name || `#F-${id}`} from Drug Formulary?`, async () => {
+        const res = await fetch(`/api/formulary/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+            showToast(`Removed ${name || `#F-${id}`} from Drug Formulary`);
+            loadFormulary();
+        }
     });
 }
 
@@ -2213,8 +2207,7 @@ function applyRolePermissions(role, permissions) {
         'tab-physiotherapy': ['physiotherapy', 'create'],
         'tab-vaccination': ['vaccination', 'create'],
         'tab-mrd': ['mrd', 'create'],
-        'tab-pharmacy': ['pharmacy', 'create'],
-        'tab-pharmacy-returns': ['pharmacy_returns', 'create'],
+        'tab-formulary': ['formulary', 'create'],
         'tab-defects': ['quality', 'create'],
         'tab-departments': ['admin', 'create'],
         'tab-infection-control': ['infection_control', 'create'],
@@ -2528,7 +2521,7 @@ function renderPrescriptionsTable(list) {
                 </span>
             </td>
             <td>
-                ${rx.status === 'Active' ? `<button class="btn btn-primary btn-sm" onclick="dispenseRx(${rx.prescription_id})">💊 Dispense</button>` : '<span style="color:var(--success); font-size:0.8rem; font-weight:600;">✓ Dispensed</span>'}
+                <button type="button" class="btn btn-secondary btn-sm" onclick='printPrescriptionSlip(${JSON.stringify(rx)})'>Print Rx</button>
             </td>
         </tr>
     `).join('');
@@ -2571,18 +2564,16 @@ async function loadDoctorChoicesForRx() {
 let rxMedicinesList = [];
 async function loadMedicineChoicesForRx() {
     try {
-        const res = await fetch('/api/medicines');
+        const res = await fetch('/api/formulary');
         if (res.ok) {
             rxMedicinesList = await res.json();
             const sel = document.getElementById('rx-medicine-id');
             if (sel) {
-                sel.innerHTML = '<option value="">-- Select Pharmacy Item --</option>' +
+                sel.innerHTML = '<option value="">-- Select Medication (Drug Formulary) --</option>' +
                     rxMedicinesList.map(m => {
-                        const mid = (m.medicine_id !== undefined && m.medicine_id !== null) ? m.medicine_id : (m.formulary_id ?? m.id ?? '');
-                        const meta = (m.stock_qty !== undefined && m.stock_qty !== null)
-                            ? `Stock: ${m.stock_qty}`
-                            : (m.strength || m.form || m.category || 'Formulary');
-                        return `<option value="${mid}" data-name="${escapeHtml(m.name)}" data-stock="${m.stock_qty ?? ''}">${escapeHtml(m.name)} (${escapeHtml(meta)})</option>`;
+                        const mid = (m.formulary_id !== undefined && m.formulary_id !== null) ? m.formulary_id : (m.medicine_id ?? m.id ?? '');
+                        const meta = m.strength || m.form || m.category || 'Formulary';
+                        return `<option value="${mid}" data-name="${escapeHtml(m.name)}">${escapeHtml(m.name)} (${escapeHtml(meta)})</option>`;
                     }).join('');
             }
         }
@@ -2696,32 +2687,7 @@ function resetRxForm() {
     if (submitBtn) submitBtn.disabled = false;
 }
 
-async function dispenseRx(rxId) {
-    openConfirmModal(
-        'Dispense Prescription',
-        `Dispense prescription #${rxId} and deduct pharmacy stock?`,
-        async () => {
-            try {
-                const res = await fetch(`/api/prescriptions/${rxId}/dispense`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                if (res.ok) {
-                    showToast('Prescription dispensed and medicine inventory updated!');
-                    loadPrescriptions();
-                    loadMedicines();
-                    loadMedicineChoicesForRx();
-                    loadDashboardData();
-                } else {
-                    const err = await res.json();
-                    showToast(err.error || 'Dispense failed', true);
-                }
-            } catch (e) {
-                showToast('Error dispensing prescription', true);
-            }
-        }
-    );
-}
+// Prescription dispensing removed (pharmacy dispensing is out of scope; use Print Rx for external fulfillment)
 
 // ================= AUTOMATED BACKUPS =================
 async function triggerManualBackup() {
@@ -3197,7 +3163,8 @@ function printPrescriptionSlip(rx) {
         </table>
 
         <div style="margin-top:20px; font-size:11px; color:#475569;">
-            <strong>Doctor Clinical Advice:</strong> Review after completion of antibiotic course. In case of allergic rash, discontinue immediately.
+            <strong>Doctor Clinical Advice:</strong> Complete prescribed course as directed. In case of any adverse reaction, discontinue immediately and contact hospital emergency.<br>
+            <strong style="display:inline-block; margin-top:6px;">Medicines to be purchased from the pharmacy of the patient's choice</strong>
         </div>
 
         <div class="print-footer">
@@ -3770,58 +3737,7 @@ window.hmsLoadDischarges = async function() {
     } catch(e) {}
 };
 
-window.hmsLoadDispensaryQueue = async function() {
-    try {
-        const res = await fetch('/api/prescriptions');
-        const list = await res.json();
-        const tbody = document.getElementById('dispensingQueueTableBody');
-        if (!tbody) return;
-        tbody.innerHTML = list.map(rx => `
-            <tr>
-                <td>#RX-${rx.prescription_id}</td>
-                <td><strong>${escapeHtml(rx.patient_name || 'Patient')}</strong></td>
-                <td>${escapeHtml(rx.medicine_name)}</td>
-                <td>${rx.dosage}</td>
-                <td>${rx.frequency}</td>
-                <td><span class="badge badge-success">Available</span></td>
-                <td>${escapeHtml(rx.doctor_name || 'Doctor')}</td>
-                <td><span class="badge ${rx.status === 'Dispensed' ? 'badge-success' : 'badge-warning'}">${rx.status}</span></td>
-                <td>
-                    ${rx.status !== 'Dispensed' ? `<button class="btn btn-sm btn-primary" onclick="window.hmsDispenseRx(${rx.prescription_id})">Dispense</button>` : '✓ Dispensed'}
-                </td>
-            </tr>
-        `).join('');
-    } catch(e) {}
-};
-
-window.hmsDispenseRx = async function(id) {
-    try {
-        await fetch(`/api/prescriptions/${id}/dispense`, { method: 'POST' });
-        showToast('Medication dispensed and batch stock decremented.');
-        window.hmsLoadDispensaryQueue();
-    } catch(e) {}
-};
-
-window.hmsLoadPurchaseOrders = async function() {
-    try {
-        const res = await fetch('/api/purchase-orders');
-        const list = await res.json();
-        const tbody = document.getElementById('poTableBody');
-        if (!tbody) return;
-        tbody.innerHTML = list.map(p => `
-            <tr>
-                <td><strong>${p.po_number}</strong></td>
-                <td>${escapeHtml(p.supplier_name || 'Apollo Medical Supplies')}</td>
-                <td>${p.items_count || 1} Products</td>
-                <td>₹${Number(p.total_amount || 15000).toLocaleString('en-IN')}</td>
-                <td>${escapeHtml(p.created_by_name || 'Store Manager')}</td>
-                <td>${p.expected_delivery_date || 'In 3 Days'}</td>
-                <td><span class="badge badge-success">${p.status}</span></td>
-                <td><button class="btn btn-sm btn-secondary" onclick="showToast('Downloading Purchase Order PDF...')">View PO</button></td>
-            </tr>
-        `).join('');
-    } catch(e) {}
-};
+// Dispensary & pharmacy purchase orders removed (pharmacy dispensing is out of scope in this version)
 
 window.hmsLoadStores = async function() {
     try {

@@ -1564,7 +1564,6 @@ def init_db():
         ("Microbiology", "MICR", "Bacterial culture, antibiotic sensitivity, and serology", "Dr. Rajiv Bansal", "Basement - Level 1", "+91-98765-10043", "Diagnostic", 0, 0),
         ("Nuclear Medicine", "NUCL", "PET-CT and radioisotope diagnostic imaging", "Dr. Harish Rao", "Basement - Level 2", "+91-98765-10044", "Diagnostic", 0, 0),
         # Support
-        ("Pharmacy", "PHARM", "24/7 central dispensary and inpatient unit-dose supply", "Meena Iyer", "Ground Floor - Lobby", "+91-98765-10014", "Support", 0, 0),
         ("Housekeeping & Sanitation", "HK", "Hospital hygiene, biomedical waste handling, and terminal cleaning", "Mohan Lal", "Service Block - B1", "+91-98765-10045", "Support", 0, 0),
         ("Dietary & Nutrition", "DIET", "Therapeutic meal preparation and inpatient nutrition planning", "Dt. Shalini Menon", "Service Block - Ground", "+91-98765-10046", "Support", 0, 0),
         ("Biomedical Engineering", "BIOM", "Medical equipment calibration, maintenance, and safety", "Eng. Suresh Nair", "Service Block - B2", "+91-98765-10047", "Support", 0, 0),
@@ -1794,7 +1793,7 @@ def init_db():
     if audit_count == 0:
         seed_audits = [
             ("Patient Registration", "NABH-AAC.1", "Patient Identification & Keystroke Input Masking (+91 Phone)", 10, 10, "Compliant", "Dr. Ajay Bora (TQM Lead)", "2026-10-10", "Poka-Yoke input masking enforced across UI"),
-            ("Pharmacy & Dispensary", "NABH-MOM.3", "Pharmaceutical Expiry Date Verification & Batch Integrity", 9, 10, "Compliant", "Dr. Ajay Bora (TQM Lead)", "2026-10-10", "Automated system blocks expired batch dispensing"),
+            ("Laboratory & Diagnostics", "NABH-COP.6", "Sample Collection Payment Gate & Critical Value Escalation", 9, 10, "Compliant", "Dr. Ajay Bora (TQM Lead)", "2026-10-10", "Automated system enforces SR-LAB-05 billing verification before collection"),
             ("Clinical Consultations", "NABH-COP.4", "Adverse Drug Reaction (ADR) Pre-flight Allergy Contraindication", 10, 10, "Compliant", "Dr. Ajay Bora (TQM Lead)", "2026-10-11", "System blocks contra-indicated prescriptions"),
             ("Inpatient Wards", "NABH-HIC.2", "Bed Availability Tracking & Infection Control Sanitization", 8, 10, "Compliant", "Dr. Ajay Bora (TQM Lead)", "2026-10-11", "Bed status tracking integrated with discharge flow"),
             ("Billing & Accounts", "ISO-9001-8.2", "Itemized Invoicing Accuracy & Automated Arithmetic Calculation", 10, 10, "Compliant", "Dr. Ajay Bora (TQM Lead)", "2026-10-12", "Read-only calculation formula eliminates manual error"),
@@ -1953,11 +1952,11 @@ def init_db():
     if inc_count == 0:
         conn.execute(
             "INSERT INTO quality_incidents (incident_type, department, severity, description, reported_by, reported_at, status) "
-            "VALUES ('Medication Error', 'Pharmacy & Dispensary', 'Near Miss', 'Pharmacist flagged near-miss: Look-Alike Sound-Alike (LASA) Ampicillin vs Amoxicillin picked during rush hour, caught before dispensing.', 'Meena Iyer (Chief Pharmacist)', '2026-10-25 14:15:00', 'CAPA Initiated')"
+            "VALUES ('Medication Error', 'General Medicine', 'Near Miss', 'Doctor flagged near-miss: Look-Alike Sound-Alike (LASA) Ampicillin vs Amoxicillin selected during OPD rush hour, blocked by allergy alert before prescribing.', 'Dr. Neha Gupta', '2026-10-25 14:15:00', 'CAPA Initiated')"
         )
         conn.execute(
             "INSERT INTO capa_actions (incident_id, root_cause, corrective_action, preventive_action, assigned_to, due_date, status, verified_by, completed_at) "
-            "VALUES (1, 'LASA ampoules stored on adjacent shelves with similar font packaging', 'Re-arranged storage with Tall-Man lettering (AMOxicillin vs AMPicillin) and separate color-coded bins', 'Double-sign verification enforced in pharmacy dispensing workflow', 'Meena Iyer', '2026-11-05', 'Completed', 'Dr. Ananya Roy (Quality Lead)', '2026-10-28 16:00:00')"
+            "VALUES (1, 'Similar drug names selected rapidly without verifying patient allergy history', 'Updated formulary display with Tall-Man lettering (AMOxicillin vs AMPicillin) and allergy class tags', 'Automated allergy & contraindication check enforced during e-prescription', 'Dr. Neha Gupta', '2026-11-05', 'Completed', 'Dr. Ananya Roy (Quality Lead)', '2026-10-28 16:00:00')"
         )
 
 
@@ -2092,7 +2091,7 @@ def init_db():
     if conn.execute("SELECT COUNT(*) as c FROM patient_feedback").fetchone()["c"] == 0:
         fb = [
             ("UHID-2026-000001", "Rohan Sharma", "Cardiology", 5, "Dr. Rajesh Sharma explained the ECG and treatment plan thoroughly. Nursing staff was courteous.", "Care Quality", "Resolved", "Acknowledged in departmental quality review"),
-            ("UHID-2026-000002", "Priya Verma", "Pharmacy & Dispensary", 3, "Billing queue was 25 minutes long during afternoon hours.", "Wait Time", "Investigating", "Counter 4 opened during peak hours to distribute load")
+            ("UHID-2026-000002", "Priya Verma", "Billing & Front Desk", 3, "Billing queue was 25 minutes long during afternoon hours.", "Wait Time", "Investigating", "Counter 4 opened during peak hours to distribute load")
         ]
         conn.executemany(
             "INSERT INTO patient_feedback (uhid, patient_name, department, rating, comments, category, status, resolution_notes, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -2121,15 +2120,7 @@ def init_db():
             [(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], now_str) for s in sec]
         )
 
-    # 15. Pharmacy Returns
-    if conn.execute("SELECT COUNT(*) as c FROM pharmacy_returns").fetchone()["c"] == 0:
-        rets = [
-            (1, 1, "UHID-2026-000001", "Amoxicillin 500mg Capsule", 5, 45.0, "Patient discharged earlier than scheduled, sealed strip returned intact", "Meena Iyer (Chief Pharmacist)", "Approved")
-        ]
-        conn.executemany(
-            "INSERT INTO pharmacy_returns (bill_id, patient_id, uhid, medicine_name, qty_returned, refund_amount, return_reason, approved_by, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            [(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], now_str) for r in rets]
-        )
+    # 15. Pharmacy Returns removed from demo seeding (pharmacy dispensing out of scope; table retained for compatibility)
 
     # 16. Mortality & Morbidity (M&M) Review
     if conn.execute("SELECT COUNT(*) as c FROM morbid_mortality_reviews").fetchone()["c"] == 0:

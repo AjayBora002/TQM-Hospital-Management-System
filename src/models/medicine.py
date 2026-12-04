@@ -27,6 +27,71 @@ def list_formulary(query: str = None):
         conn.close()
 
 
+def add_formulary(name, form="Tablet", strength="", category="General", allergy_class="None", performed_by="admin"):
+    from utils.exception_handler import ValidationError
+    clean_name = str(name or "").strip()
+    if len(clean_name) < 2:
+        raise ValidationError("Drug name must be at least 2 characters", field="name")
+    clean_form = str(form or "Tablet").strip()
+    clean_strength = str(strength or "").strip()
+    clean_cat = str(category or "General").strip()
+    clean_allergy = str(allergy_class or "None").strip()
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO formulary (name, form, strength, category, allergy_class, created_at) "
+            "VALUES (?, ?, ?, ?, ?, datetime('now'))",
+            (clean_name, clean_form, clean_strength, clean_cat, clean_allergy),
+        )
+        new_id = cur.lastrowid
+        # Keep compatibility row in legacy medicines table so prescriptions.medicine_id FK never fails
+        conn.execute(
+            "INSERT OR IGNORE INTO medicines (medicine_id, name, category, stock_qty, unit_price, reorder_level) "
+            "VALUES (?, ?, ?, 0, 0.0, 0)",
+            (new_id, clean_name, clean_form or "Tablet"),
+        )
+        log_audit(conn, "formulary", new_id, "INSERT", f"Added formulary drug '{clean_name}' ({clean_form} {clean_strength})", performed_by)
+        conn.commit()
+        return new_id
+    finally:
+        conn.close()
+
+
+def update_formulary(formulary_id, name, form="Tablet", strength="", category="General", allergy_class="None", performed_by="admin"):
+    from utils.exception_handler import ValidationError
+    clean_name = str(name or "").strip()
+    if len(clean_name) < 2:
+        raise ValidationError("Drug name must be at least 2 characters", field="name")
+    conn = get_connection()
+    try:
+        existing = conn.execute("SELECT formulary_id FROM formulary WHERE formulary_id = ?", (formulary_id,)).fetchone()
+        if not existing:
+            raise ValidationError(f"Formulary entry #{formulary_id} not found", field="formulary_id")
+        conn.execute(
+            "UPDATE formulary SET name=?, form=?, strength=?, category=?, allergy_class=? WHERE formulary_id=?",
+            (clean_name, str(form or "Tablet").strip(), str(strength or "").strip(), str(category or "General").strip(), str(allergy_class or "None").strip(), formulary_id),
+        )
+        log_audit(conn, "formulary", formulary_id, "UPDATE", f"Updated formulary drug '{clean_name}'", performed_by)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def delete_formulary(formulary_id, performed_by="admin"):
+    from utils.exception_handler import ValidationError
+    conn = get_connection()
+    try:
+        existing = conn.execute("SELECT formulary_id, name FROM formulary WHERE formulary_id = ?", (formulary_id,)).fetchone()
+        if not existing:
+            raise ValidationError(f"Formulary entry #{formulary_id} not found", field="formulary_id")
+        conn.execute("DELETE FROM formulary WHERE formulary_id = ?", (formulary_id,))
+        log_audit(conn, "formulary", formulary_id, "DELETE", f"Deleted formulary drug '{existing['name']}'", performed_by)
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def low_stock():
     conn = get_connection()
     rows = conn.execute("SELECT * FROM medicines WHERE stock_qty <= reorder_level").fetchall()
