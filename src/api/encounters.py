@@ -8,6 +8,12 @@ from auth.permissions import require_permission
 encounters_bp = Blueprint("encounters_api", __name__)
 
 
+@encounters_bp.route("/encounters/templates", methods=["GET"])
+@require_permission("clinical", "view")
+def get_specialty_templates():
+    return jsonify(encounter_model.SPECIALTY_TEMPLATES), 200
+
+
 @encounters_bp.route("/encounters/patient/<int:patient_id>", methods=["GET"])
 @require_permission("clinical", "view")
 def get_patient_encounters(patient_id):
@@ -29,6 +35,8 @@ def post_encounter():
     plan = data.get("plan", "")
     notes = data.get("doctor_notes", "")
     follow_up = data.get("follow_up_date")
+    specialty = data.get("specialty", "General SOAP")
+    specialty_data = data.get("specialty_data", {})
     user = session.get("username", "doctor")
 
     enc_id = encounter_model.create_encounter(
@@ -42,6 +50,8 @@ def post_encounter():
         plan=plan,
         doctor_notes=notes,
         follow_up_date=follow_up,
+        specialty=specialty,
+        specialty_data=specialty_data,
         performed_by=user
     )
-    return jsonify({"message": "Consultation record saved", "encounter_id": enc_id}), 201
+    return jsonify({"message": "Consultation record saved", "encounter_id": enc_id, "specialty": specialty}), 201

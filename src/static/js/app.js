@@ -222,6 +222,7 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'approvals') window.hmsLoadApprovals && window.hmsLoadApprovals();
     if (tabId === 'hospital-profile') window.hmsLoadHospitalProfile && window.hmsLoadHospitalProfile();
     if (tabId === 'tariffs') window.hmsLoadMasters && window.hmsLoadMasters();
+    if (tabId === 'emr') { window.hmsInitEmrConsultation && window.hmsInitEmrConsultation(); }
     if (tabId === 'departments') { loadDepartments(); loadSpecializedDoctors(); }
     if (tabId === 'queue') { loadOpdQueue(); loadDoctorsForToken(); setupTokenPatientAutocomplete(); }
     if (tabId === 'nursing') { loadNursingData(); }
@@ -1160,20 +1161,45 @@ function confirmDeleteDoctor(id, name) {
 // --- APPOINTMENTS API ---
 async function loadDoctorChoices() {
     const sel = document.getElementById('appt-doctor-id');
-    if (!sel) return;
+    const encSel = document.getElementById('enc-doctor-id');
     try {
         const res = await fetch('/api/doctors/choices');
         if (!res.ok) {
-            sel.innerHTML = '<option value="">-- Select Doctor --</option>';
+            if (sel) sel.innerHTML = '<option value="">-- Select Doctor --</option>';
             return;
         }
         const choices = await res.json();
-        sel.innerHTML = '<option value="">-- Select Doctor --</option>' +
-            (Array.isArray(choices) ? choices.map(c => `<option value="${c.id}">${c.label}</option>`).join('') : '');
+        window._allDoctorChoices = Array.isArray(choices) ? choices : [];
+        if (encSel) {
+            encSel.innerHTML = '<option value="">-- Select Doctor --</option>' +
+                window._allDoctorChoices.map(c => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+        }
+        window.hmsFilterApptDoctors();
     } catch (_) {
-        sel.innerHTML = '<option value="">-- Select Doctor --</option>';
+        if (sel) sel.innerHTML = '<option value="">-- Select Doctor --</option>';
     }
 }
+
+window.hmsFilterApptDoctors = function() {
+    const sel = document.getElementById('appt-doctor-id');
+    const deptSel = document.getElementById('appt-dept-filter');
+    const alertBox = document.getElementById('appt-no-doctor-alert');
+    const formBtn = document.querySelector('#appt-form button[type="submit"]');
+    if (!sel) return;
+    const dept = deptSel ? deptSel.value.trim() : '';
+    const all = Array.isArray(window._allDoctorChoices) ? window._allDoctorChoices : [];
+    const filtered = dept ? all.filter(c => (c.department || '') === dept || (c.label || '').includes(`(${dept})`)) : all;
+    if (dept && filtered.length === 0) {
+        sel.innerHTML = '<option value="">-- No doctor available --</option>';
+        if (alertBox) alertBox.style.display = 'block';
+        if (formBtn) formBtn.disabled = true;
+    } else {
+        if (alertBox) alertBox.style.display = 'none';
+        if (formBtn) formBtn.disabled = false;
+        sel.innerHTML = '<option value="">-- Select Doctor --</option>' +
+            filtered.map(c => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+    }
+};
 
 async function loadAppointments() {
     const res = await fetch('/api/appointments');
@@ -3076,6 +3102,10 @@ function bannerAction(action) {
     if (action === 'consultation') {
         switchTab('emr');
         window.hmsLoadPatientTimeline(p.patient_id);
+        const card = document.getElementById('consultationComposerCard');
+        if (card && hasModulePermission(currentPermissions, 'clinical', 'create') && activeUserRole !== 'Demo Evaluator') {
+            card.hidden = false;
+        }
     } else if (action === 'prescribe') {
         switchTab('prescriptions');
         const sel = document.getElementById('rx-patient-select');
@@ -3482,32 +3512,45 @@ window.hmsLoadPatientTimeline = async function(patientId) {
         const container = document.getElementById('emrTimelineContainer');
         if (!container) return;
         const pat = data.patient;
+        const pidEl = document.getElementById('enc-patient-id');
+        const plblEl = document.getElementById('enc-patient-label');
+        if (pidEl) pidEl.value = pat.patient_id;
+        if (plblEl) plblEl.value = `${pat.full_name} (UHID-2026-${String(pat.patient_id).padStart(4, '0')})`;
+        window._lastLoadedEncounters = data.encounters || [];
         container.innerHTML = `
-            <div style="background:#f8fafc; padding:16px; border-radius:8px; margin-bottom:16px; border:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+            <div style="background:var(--color-bg-subtle); padding:16px; border-radius:4px; margin-bottom:16px; border:1px solid var(--color-bg-muted); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div>
-                    <h3 style="margin:0 0 4px 0; color:#0f172a;">${escapeHtml(pat.full_name)} (${pat.gender}, Age ${new Date().getFullYear() - (pat.dob ? new Date(pat.dob).getFullYear() : 1995)})</h3>
-                    <div style="font-size:12px; color:#64748b;">UHID-2026-${String(pat.patient_id).padStart(4, '0')} | Blood: <strong>${pat.blood_group}</strong> | Allergies: <strong style="color:${pat.allergies !== 'None' ? '#ef4444' : '#10b981'};">${escapeHtml(pat.allergies || 'None')}</strong></div>
+                    <h3 style="margin:0 0 4px 0;">${escapeHtml(pat.full_name)} (${escapeHtml(pat.gender || '-')}, Age ${new Date().getFullYear() - (pat.dob ? new Date(pat.dob).getFullYear() : 1995)})</h3>
+                    <div style="font-size:12px; color:var(--color-text-muted);" class="mono-num">UHID-2026-${String(pat.patient_id).padStart(4, '0')} | Blood: <strong>${escapeHtml(pat.blood_group || '-')}</strong> | Allergies: <strong style="color:${pat.allergies !== 'None' ? 'var(--color-danger)' : 'var(--color-ok)'};">${escapeHtml(pat.allergies || 'None')}</strong></div>
                 </div>
                 <button class="btn btn-primary btn-sm" onclick="bannerAction('prescribe')">+ New Prescription</button>
             </div>
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
                 <div class="card">
-                    <h4>SOAP Consultations</h4>
-                    ${(data.encounters || []).length === 0 ? '<p style="color:#94a3b8; font-size:12px;">No encounters recorded.</p>' : (data.encounters || []).map(e => `
-                        <div style="background:#f1f5f9; padding:10px; border-radius:6px; margin-bottom:8px; font-size:12px;">
-                            <div style="display:flex; justify-content:space-between; color:#64748b;"><span>${e.encounter_date}</span><span>${e.doctor_name || 'Attending'}</span></div>
-                            <div style="font-weight:600; color:#0284c7; margin-top:2px;">Diagnosis: ${escapeHtml(e.diagnosis)}</div>
+                    <h4>SOAP &amp; Specialty Consultations</h4>
+                    ${(data.encounters || []).length === 0 ? '<p style="color:var(--color-text-muted); font-size:12px;">No encounters recorded.</p>' : (data.encounters || []).map((e, idx) => {
+                        const sdata = (e.specialty_data && typeof e.specialty_data === 'object') ? e.specialty_data : {};
+                        const sEntries = Object.entries(sdata).filter(([, v]) => v !== '' && v !== null && v !== undefined);
+                        const specHtml = sEntries.length ? `<div style="margin-top:6px; padding:6px 8px; border-left:2px solid var(--color-primary); background:var(--color-bg-surface); font-size:11px;">${sEntries.map(([k, v]) => `<div><strong>${escapeHtml(k.replace(/_/g, ' '))}:</strong> ${escapeHtml(String(v))}</div>`).join('')}</div>` : '';
+                        return `
+                        <div style="background:var(--color-bg-subtle); border:1px solid var(--color-bg-muted); padding:10px; border-radius:4px; margin-bottom:8px; font-size:12px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; color:var(--color-text-muted); margin-bottom:4px;">
+                                <span class="mono-num">${escapeHtml(e.encounter_date || '')} · <span class="badge badge-info">${escapeHtml(e.specialty || 'General SOAP')}</span></span>
+                                <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 8px; font-size:11px;" onclick="window.hmsPrintEncounter(${idx})">Print Note</button>
+                            </div>
+                            <div style="font-weight:600; color:var(--color-primary); margin-top:2px;">Diagnosis: ${escapeHtml(e.diagnosis)} (${escapeHtml(e.doctor_name || 'Attending')})</div>
                             <div style="margin-top:2px;"><strong>Subjective:</strong> ${escapeHtml(e.chief_complaint)}</div>
-                            ${e.plan ? `<div style="margin-top:2px; color:#059669;"><strong>Plan:</strong> ${escapeHtml(e.plan)}</div>` : ''}
-                        </div>
-                    `).join('')}
+                            ${e.plan ? `<div style="margin-top:2px; color:var(--color-ok);"><strong>Plan:</strong> ${escapeHtml(e.plan)}</div>` : ''}
+                            ${specHtml}
+                        </div>`;
+                    }).join('')}
                 </div>
                 <div class="card">
-                    <h4>Active Medications & Labs</h4>
-                    <div style="font-weight:600; font-size:12px; margin-bottom:6px; color:#475569;">Prescriptions</div>
-                    ${(data.prescriptions || []).map(rx => `
-                        <div style="padding:6px 0; border-bottom:1px solid #e2e8f0; font-size:12px; display:flex; justify-content:space-between;">
-                            <div><strong>${escapeHtml(rx.medicine_name)}</strong> - ${rx.dosage} (${rx.frequency})</div>
+                    <h4>Active Medications &amp; Labs</h4>
+                    <div style="font-weight:600; font-size:12px; margin-bottom:6px; color:var(--color-text-muted);">Prescriptions</div>
+                    ${(data.prescriptions || []).length === 0 ? '<p style="color:var(--color-text-muted); font-size:12px;">No prescriptions.</p>' : (data.prescriptions || []).map(rx => `
+                        <div style="padding:6px 0; border-bottom:1px solid var(--color-bg-muted); font-size:12px; display:flex; justify-content:space-between; align-items:center;">
+                            <div><strong>${escapeHtml(rx.medicine_name)}</strong> - ${escapeHtml(rx.dosage)} (${escapeHtml(rx.frequency)})</div>
                             <button class="btn btn-sm btn-secondary" style="padding:2px 6px; font-size:10px;" onclick="printPrescriptionSlip(${JSON.stringify(rx).replace(/"/g, '&quot;')})">Print Rx</button>
                         </div>
                     `).join('')}
@@ -5210,6 +5253,14 @@ async function loadDepartments() {
         const list = await res.json();
         const tbody = document.getElementById('departments-table-body') || document.getElementById('departmentsTableBody');
         if (!tbody || !Array.isArray(list)) return;
+        const totEl = document.getElementById('dept-stat-total');
+        const opdEl = document.getElementById('dept-stat-opd');
+        const ipdEl = document.getElementById('dept-stat-ipd');
+        const docEl = document.getElementById('dept-stat-doctors');
+        if (totEl) totEl.textContent = list.length;
+        if (opdEl) opdEl.textContent = list.filter(d => Number(d.has_opd) === 1).length;
+        if (ipdEl) ipdEl.textContent = list.filter(d => Number(d.has_ipd) === 1).length;
+        if (docEl) docEl.textContent = list.reduce((s, d) => s + Number(d.doctor_count || 0), 0);
         const canEditDept = hasModulePermission(currentPermissions, 'admin', 'edit');
         tbody.innerHTML = list.map(d => {
             const active = d.active === undefined || Number(d.active) === 1;
@@ -5221,7 +5272,10 @@ async function loadDepartments() {
                 <td class="mono-num">${d.doctor_count ?? '--'}</td>
                 <td>${escapeHtml(d.scope || (d.has_opd ? 'OPD' : '') + (d.has_ipd ? ' / IPD' : '') || 'Clinical')}</td>
                 <td class="mono-num">${escapeHtml(d.phone || '-')}</td>
-                <td>${canEditDept ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleDepartmentActive(${d.department_id})">${active ? 'Deactivate' : 'Activate'}</button>` : '<span style="font-size:12px; color:var(--text-muted);">View</span>'}</td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsViewDepartmentDetail && window.hmsViewDepartmentDetail(${d.department_id})">Details</button>
+                    ${canEditDept ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleDepartmentActive(${d.department_id})">${active ? 'Deactivate' : 'Activate'}</button>` : ''}
+                </td>
             </tr>`;
         }).join('');
     } catch (_) {}
@@ -5681,5 +5735,194 @@ window.hmsRevokeSupportSession = async function(sid) {
         window.hmsLoadApprovals();
     } catch (e) {
         showToast('Failed to revoke session', true);
+    }
+};
+
+// ================= PHASE 4: SPECIALTY TEMPLATES & DEPARTMENT DETAIL =================
+window._specialtyTemplatesCache = null;
+
+window.hmsInitEmrConsultation = async function() {
+    if (!window._allDoctorChoices) await loadDoctorChoices();
+    const sel = document.getElementById('enc-doctor-id');
+    if (sel && Array.isArray(window._allDoctorChoices) && sel.options.length <= 1) {
+        sel.innerHTML = '<option value="">-- Select Doctor --</option>' +
+            window._allDoctorChoices.map(c => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+    }
+    if (window.currentPatientContext) {
+        const pidEl = document.getElementById('enc-patient-id');
+        const plblEl = document.getElementById('enc-patient-label');
+        if (pidEl) pidEl.value = window.currentPatientContext.patient_id;
+        if (plblEl) plblEl.value = `${window.currentPatientContext.full_name} (UHID-2026-${String(window.currentPatientContext.patient_id).padStart(4, '0')})`;
+    }
+    if (!window._specialtyTemplatesCache && hasModulePermission(currentPermissions, 'clinical', 'view')) {
+        try {
+            const res = await fetch('/api/encounters/templates');
+            if (res.ok) window._specialtyTemplatesCache = await res.json();
+        } catch (_) {}
+    }
+    const specSel = document.getElementById('enc-specialty');
+    if (specSel) window.hmsRenderSpecialtyFields(specSel.value || 'General SOAP');
+};
+
+window.hmsToggleConsultationComposer = async function() {
+    const card = document.getElementById('consultationComposerCard');
+    if (!card) return;
+    card.hidden = !card.hidden;
+    if (!card.hidden) await window.hmsInitEmrConsultation();
+};
+
+window.hmsRenderSpecialtyFields = function(specialty) {
+    const box = document.getElementById('specialtyFieldsContainer');
+    if (!box) return;
+    const tpls = window._specialtyTemplatesCache || {};
+    const fields = (tpls[specialty] && Array.isArray(tpls[specialty].fields)) ? tpls[specialty].fields : [];
+    if (!fields.length) {
+        box.innerHTML = '<div style="grid-column:1/-1; font-size:12px; color:var(--color-text-muted);">Using standard General SOAP structured charting.</div>';
+        return;
+    }
+    box.innerHTML = fields.map(f => {
+        const reqAttr = f.required ? 'required' : '';
+        const star = f.required ? ' *' : '';
+        const id = `spec-field-${f.key}`;
+        if (f.type === 'select') {
+            return `
+                <div class="form-group">
+                    <label for="${id}">${escapeHtml(f.label)}${star}</label>
+                    <select id="${id}" data-spec-key="${escapeHtml(f.key)}" class="form-control" ${reqAttr}>
+                        ${(f.options || []).map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}
+                    </select>
+                </div>`;
+        }
+        return `
+            <div class="form-group">
+                <label for="${id}">${escapeHtml(f.label)}${star}</label>
+                <input type="${escapeHtml(f.type || 'text')}" id="${id}" data-spec-key="${escapeHtml(f.key)}" class="form-control" ${reqAttr}
+                       ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.max !== undefined ? `max="${f.max}"` : ''}
+                       placeholder="${escapeHtml(f.placeholder || '')}">
+            </div>`;
+    }).join('');
+};
+
+window.hmsSaveConsultation = async function(ev) {
+    ev.preventDefault();
+    const pid = document.getElementById('enc-patient-id')?.value;
+    const did = document.getElementById('enc-doctor-id')?.value;
+    const specialty = document.getElementById('enc-specialty')?.value || 'General SOAP';
+    const chief = document.getElementById('enc-chief-complaint')?.value?.trim() || '';
+    const diag = document.getElementById('enc-diagnosis')?.value?.trim() || '';
+    const plan = document.getElementById('enc-plan')?.value?.trim() || '';
+    if (!pid) {
+        showToast('Search and select a patient in EMR before saving consultation.', true);
+        return;
+    }
+    const specialty_data = {};
+    document.querySelectorAll('#specialtyFieldsContainer [data-spec-key]').forEach(el => {
+        const val = (el.value || '').trim();
+        if (val !== '') specialty_data[el.getAttribute('data-spec-key')] = val;
+    });
+
+    try {
+        const res = await fetch('/api/encounters', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                patient_id: Number(pid),
+                doctor_id: Number(did || 1),
+                specialty,
+                specialty_data,
+                chief_complaint: chief,
+                diagnosis: diag,
+                plan,
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            showToast(data.message || data.error || 'Failed to save consultation', true);
+            return;
+        }
+        showToast(`${specialty} consultation saved (#${data.encounter_id}).`);
+        document.getElementById('consultation-composer-form')?.reset();
+        await window.hmsLoadPatientTimeline(Number(pid));
+    } catch (e) {
+        showToast('Failed to save consultation record', true);
+    }
+};
+
+window.hmsPrintEncounter = function(idx) {
+    const list = window._lastLoadedEncounters || [];
+    const e = list[idx];
+    if (!e) return;
+    const pat = window.currentPatientContext || {};
+    const hName = (window.HMS_HOSPITAL_PROFILE && window.HMS_HOSPITAL_PROFILE.hospital_name) || 'Apex Central Hospital';
+    const sdata = (e.specialty_data && typeof e.specialty_data === 'object') ? e.specialty_data : {};
+    const specRows = Object.entries(sdata).map(([k, v]) => `<tr><th style="text-align:left; padding:6px; border:1px solid #ccc;">${escapeHtml(k.replace(/_/g, ' ').toUpperCase())}</th><td style="padding:6px; border:1px solid #ccc;">${escapeHtml(String(v))}</td></tr>`).join('');
+    const html = `
+        <div class="print-header">
+            <div><div class="print-hosp-name">${escapeHtml(hName)}</div><div style="font-size:12px;">Clinical Consultation &amp; Specialty Record</div></div>
+            <div style="text-align:right; font-size:12px;"><strong>${escapeHtml(e.specialty || 'General SOAP')}</strong><br>${escapeHtml(e.encounter_date || '')}</div>
+        </div>
+        <div class="print-patient-strip">
+            <div class="print-strip-field"><span class="print-strip-label">Patient:</span><span class="print-strip-value">${escapeHtml(pat.full_name || `Patient #${e.patient_id}`)}</span></div>
+            <div class="print-strip-field"><span class="print-strip-label">Doctor:</span><span class="print-strip-value">${escapeHtml(e.doctor_name || 'Attending')} (${escapeHtml(e.department || '')})</span></div>
+            <div class="print-strip-field"><span class="print-strip-label">Diagnosis:</span><span class="print-strip-value">${escapeHtml(e.diagnosis)}</span></div>
+        </div>
+        <p><strong>Chief Complaint:</strong> ${escapeHtml(e.chief_complaint)}</p>
+        ${e.plan ? `<p><strong>Plan:</strong> ${escapeHtml(e.plan)}</p>` : ''}
+        ${specRows ? `<h4>Specialty Findings (${escapeHtml(e.specialty)})</h4><table style="width:100%; border-collapse:collapse; margin-top:8px;">${specRows}</table>` : ''}
+    `;
+    openPrintPreview(html);
+};
+
+window.hmsViewDepartmentDetail = async function(deptId) {
+    const card = document.getElementById('departmentDetailCard');
+    const titleEl = document.getElementById('deptDetailTitle');
+    const metaEl = document.getElementById('deptDetailMeta');
+    const bodyEl = document.getElementById('deptDetailBody');
+    if (!card || !bodyEl) return;
+    card.hidden = false;
+    bodyEl.innerHTML = '<p style="color:var(--color-text-muted);">Loading department profile...</p>';
+    try {
+        const res = await fetch(`/api/departments/${deptId}/detail`);
+        const d = await res.json();
+        if (!res.ok) {
+            bodyEl.innerHTML = `<p>${escapeHtml(d.error || 'Access denied')}</p>`;
+            return;
+        }
+        const dept = d.department || {};
+        if (titleEl) titleEl.textContent = `${dept.name} (${dept.code})`;
+        if (metaEl) metaEl.textContent = `Head: ${d.head_of_dept || 'Unassigned'} · Location: ${dept.location || '-'} · Desk: ${d.desk ? `${d.desk.desk_name} (${d.desk.desk_code})` : 'Central OPD Desk'}`;
+        const kpis = d.kpis || {};
+        const docs = Array.isArray(d.doctors) ? d.doctors : [];
+        const queue = Array.isArray(d.queue) ? d.queue : [];
+        bodyEl.innerHTML = `
+            <div class="grid-dashboard" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom:14px;">
+                <div class="stat-card"><span class="stat-label">Active Doctors</span><span class="stat-value">${d.active_doctor_count ?? docs.length}</span></div>
+                <div class="stat-card"><span class="stat-label">Waiting Queue</span><span class="stat-value">${kpis.waiting_count ?? 0}</span></div>
+                <div class="stat-card"><span class="stat-label">Avg Wait Time</span><span class="stat-value">${kpis.wait_avg_minutes ?? 0}m</span></div>
+                <div class="stat-card"><span class="stat-label">No-Show Rate</span><span class="stat-value">${kpis.no_show_rate_pct ?? 0}%</span></div>
+            </div>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:14px;">
+                <div>
+                    <h4 style="margin:0 0 8px 0;">Doctors &amp; Weekly Schedules</h4>
+                    ${docs.length ? docs.map(doc => `
+                        <div style="padding:8px; border:1px solid var(--color-bg-muted); border-radius:4px; margin-bottom:6px; font-size:12px;">
+                            <strong>${escapeHtml(doc.full_name)}</strong> · ${escapeHtml(doc.specialization)} (${escapeHtml(doc.room_number)})<br>
+                            <span class="mono-num" style="color:var(--color-text-muted);">${(doc.schedules || []).map(s => `${s.day_label} ${s.start_time}-${s.end_time}`).join(' | ') || 'Schedule pending'}</span>
+                        </div>
+                    `).join('') : '<p style="font-size:12px; color:var(--color-text-muted);">No active doctors assigned to this department.</p>'}
+                </div>
+                <div>
+                    <h4 style="margin:0 0 8px 0;">Today's Department Queue</h4>
+                    ${d.queue_restricted ? '<p style="font-size:12px; color:var(--color-text-muted);">Queue patient details are restricted for your role.</p>' : (queue.length ? `
+                        <table style="width:100%; font-size:12px;">
+                            <thead><tr><th>Token</th><th>Patient</th><th>Status</th></tr></thead>
+                            <tbody>${queue.map(q => `<tr><td class="mono-num">${escapeHtml(q.token_display)}</td><td>${escapeHtml(q.patient_name)}</td><td>${escapeHtml(q.status)}</td></tr>`).join('')}</tbody>
+                        </table>
+                    ` : '<p style="font-size:12px; color:var(--color-text-muted);">No patients checked into this department today.</p>')}
+                </div>
+            </div>
+        `;
+    } catch (e) {
+        bodyEl.innerHTML = '<p>Failed to load department detail.</p>';
     }
 };

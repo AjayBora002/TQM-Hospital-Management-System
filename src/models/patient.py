@@ -546,13 +546,45 @@ def get_patient_360_timeline(patient_id: int):
                 "details": f"Total Amount: ₹{float(b['total_amount']):.2f} (Room: ₹{float(b['room_charges']):.2f}, Consult: ₹{float(b['consultation_charges']):.2f}, Meds: ₹{float(b['medicine_charges']):.2f}). Paid via: {b['payment_method']}."
             })
 
+        # 7b. Encounters / Specialty SOAP Notes
+        import json as _json
+        enc_rows = conn.execute("""
+            SELECT e.*, d.full_name AS doctor_name, d.department
+            FROM encounters e
+            JOIN doctors d ON d.doctor_id = e.doctor_id
+            WHERE e.patient_id = ?
+            ORDER BY e.encounter_id DESC
+        """, (patient_id,)).fetchall()
+        enc_list = []
+        for er in enc_rows:
+            ed = dict(er)
+            ed["specialty"] = ed.get("specialty") or "General SOAP"
+            try:
+                ed["specialty_data"] = _json.loads(ed.get("specialty_data") or "{}")
+            except Exception:
+                ed["specialty_data"] = {}
+            enc_list.append(ed)
+            spec_str = ", ".join(f"{k}: {v}" for k, v in (ed["specialty_data"] or {}).items())
+            events.append({
+                "event_type": f"Consultation ({ed['specialty']})",
+                "timestamp": ed.get("created_at") or f"{ed['encounter_date']}T10:00:00",
+                "title": f"{ed['specialty']}: {ed['diagnosis']}",
+                "badge_color": "#0E4A47",
+                "icon": "S",
+                "details": f"CC: {ed['chief_complaint']}. Plan: {ed.get('plan') or '-'}" + (f". Specialty: {spec_str}" if spec_str else ""),
+            })
+
         # Sort timeline chronologically descending (most recent first)
         events.sort(key=lambda x: x["timestamp"], reverse=True)
 
         return {
             "patient": patient_info,
             "total_events": len(events),
-            "timeline": events
+            "timeline": events,
+            "encounters": enc_list,
+            "prescriptions": [dict(r) for r in rx_rows],
+            "lab_tests": [dict(r) for r in lab_rows],
+            "vitals": [dict(r) for r in v_rows],
         }
     finally:
         conn.close()

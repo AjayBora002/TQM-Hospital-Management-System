@@ -246,6 +246,14 @@
                                 <div class="form-hint">Type 1+ letters and pick from matching patients</div>
                             </div>
                             <div class="form-group">
+                                <label for="appt-dept-filter">Department (Optional Filter)</label>
+                                <select id="appt-dept-filter" class="form-control" onchange="window.hmsFilterApptDoctors && window.hmsFilterApptDoctors()">
+                                    <option value="">All Departments</option>
+                                    {% for d in departments %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+                                </select>
+                                <div id="appt-no-doctor-alert" class="clinical-danger-box" style="display:none; margin-top:6px;">No doctor available in this department. Booking is disabled.</div>
+                            </div>
+                            <div class="form-group">
                                 <label for="appt-doctor-id">Doctor *</label>
                                 <select id="appt-doctor-id" class="form-control" required>
                                     <option value="">-- Select Doctor --</option>

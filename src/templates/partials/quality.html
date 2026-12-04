@@ -200,6 +200,18 @@
                 </div>
             </div>
 
+            <!-- Department Detail Workspace Panel (Head, Schedules, Desk, Queue, KPIs) -->
+            <div class="table-card" id="departmentDetailCard" hidden style="margin-bottom: 24px;">
+                <div class="table-header">
+                    <div>
+                        <h3 id="deptDetailTitle">Department Overview</h3>
+                        <p id="deptDetailMeta" class="form-hint" style="margin:2px 0 0;"></p>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('departmentDetailCard').hidden = true">Close Panel</button>
+                </div>
+                <div id="deptDetailBody" style="padding:16px;"></div>
+            </div>
+
             <!-- Specialized Doctors Roster -->
             <div class="table-card">
                 <div class="table-header">

@@ -193,8 +193,58 @@
                     </div>
                 </div>
             </div>
-            <div style="margin-bottom:16px; display:flex; gap:12px; align-items:center;">
+            <div style="margin-bottom:16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
                 <input type="text" id="emrSearchPatientInput" aria-label="Search patient EMR" class="form-control" placeholder="Search patient name or UHID (or pick from / Recent)..." style="max-width:420px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="toggleConsultationComposerBtn" data-create-perm="clinical:create" onclick="window.hmsToggleConsultationComposer && window.hmsToggleConsultationComposer()">+ Record Specialty / SOAP Consultation</button>
+            </div>
+            <div class="form-card" id="consultationComposerCard" data-create-perm="clinical:create" hidden style="margin-bottom:18px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3 style="margin:0;">Record Consultation Note (Specialty &amp; SOAP)</h3>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('consultationComposerCard').hidden = true">Close</button>
+                </div>
+                <form id="consultation-composer-form" onsubmit="window.hmsSaveConsultation && window.hmsSaveConsultation(event)">
+                    <input type="hidden" id="enc-patient-id">
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+                        <div class="form-group">
+                            <label for="enc-patient-label">Selected Patient *</label>
+                            <input type="text" id="enc-patient-label" class="form-control" readonly placeholder="Search patient above or pick from banner" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="enc-doctor-id">Consulting Doctor *</label>
+                            <select id="enc-doctor-id" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="enc-specialty">Specialty Template *</label>
+                            <select id="enc-specialty" class="form-control" required onchange="window.hmsRenderSpecialtyFields && window.hmsRenderSpecialtyFields(this.value)">
+                                <option value="General SOAP">General SOAP</option>
+                                <option value="Ophthalmology">Ophthalmology (Visual Acuity, IOP)</option>
+                                <option value="Dental">Dental (Tooth Chart, Procedure)</option>
+                                <option value="Oncology">Oncology (Diagnosis, Stage, Cycle)</option>
+                                <option value="Psychiatry">Psychiatry (MSE, Risk Screen)</option>
+                                <option value="Pediatrics">Pediatrics (Growth, Immunisation)</option>
+                                <option value="Obstetrics">Obstetrics (LMP, EDD, ANC)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="specialtyFieldsContainer" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin:8px 0;"></div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                        <div class="form-group">
+                            <label for="enc-chief-complaint">Chief Complaint (Subjective) *</label>
+                            <input type="text" id="enc-chief-complaint" class="form-control" required placeholder="e.g. Blurred near vision for 2 weeks">
+                        </div>
+                        <div class="form-group">
+                            <label for="enc-diagnosis">Provisional / Confirmed Diagnosis (Assessment) *</label>
+                            <input type="text" id="enc-diagnosis" class="form-control" required placeholder="e.g. Myopia / Refractive error">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="enc-plan">Clinical Plan &amp; Follow-up</label>
+                        <textarea id="enc-plan" class="form-control" rows="2" placeholder="Management plan, investigations, follow-up instructions..."></textarea>
+                    </div>
+                    <div class="form-sticky-footer">
+                        <button type="submit" class="btn btn-primary">Save Consultation Record</button>
+                    </div>
+                </form>
             </div>
             <div id="emrTimelineContainer">
                 <div class="empty-state-box">
