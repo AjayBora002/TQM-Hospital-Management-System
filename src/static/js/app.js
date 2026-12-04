@@ -239,6 +239,7 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'billing') { loadBills(); window.hmsLoadBillingTariffsAndPackages && window.hmsLoadBillingTariffsAndPackages(); }
     if (tabId === 'payroll') window.hmsLoadPayroll && window.hmsLoadPayroll();
     if (tabId === 'reports') window.hmsLoadReport && window.hmsLoadReport();
+    if (tabId === 'safety-command') window.hmsLoadSafetyCommandCentre && window.hmsLoadSafetyCommandCentre();
     if (tabId === 'audit') loadAuditLogs();
     if (tabId === 'defects') loadDefects();
 
@@ -2843,6 +2844,31 @@ async function savePrescription(e) {
             loadDashboardData();
         } else {
             const err = await res.json();
+            if (res.status === 409 && err.requires_override) {
+                const warnLines = (err.alerts || []).map(a => `- [${a.type}] ${a.message}`).join('\n');
+                const reason = window.prompt(`CLINICAL SAFETY WARNING:\n${warnLines}\n\nEnter clinical override reason to proceed:`, '');
+                if (reason && reason.trim()) {
+                    const retry = await fetch('/api/prescriptions', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            patient_id: pid, doctor_id: did, medicine_id: mid,
+                            dosage, frequency: freq, duration_days: dur, instructions: instr,
+                            override_reason: reason.trim()
+                        })
+                    });
+                    if (retry.ok) {
+                        showToast('Prescription recorded with documented safety override.');
+                        resetRxForm();
+                        loadPrescriptions();
+                        loadDashboardData();
+                        return;
+                    }
+                    const retryErr = await retry.json();
+                    showToast(retryErr.error || 'Override rejected', true);
+                    return;
+                }
+            }
             showToast(err.error || 'Failed to record prescription', true);
         }
     } catch (err) {
@@ -6287,4 +6313,176 @@ window.hmsApplyPortalLang = function() {
     set('portalLabTitle', dict.labs);
     set('portalRxTitle', dict.rx);
     set('portalBillsTitle', dict.bills);
+};
+
+// =============================================================
+// PHASE 6: SAFETY NET & DATA QUALITY COMMAND CENTRE
+// =============================================================
+window.hmsLoadSafetyCommandCentre = async function() {
+    try {
+        const res = await fetch('/api/safety/command-centre');
+        if (!res.ok) return;
+        const data = await res.json();
+        const sla = data.sla_stats || {};
+        const rx = data.prescribing_kpi || {};
+        const dqi = data.dqi || {};
+
+        const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+        setText('safetyKpiActive', `${sla.active_count || 0} / ${sla.escalated_count || 0}`);
+        setText('safetyKpiBreaches', String(sla.sla_breached_count || 0));
+        setText('safetyKpiDqi', `${dqi.overall_dqi ?? '--'}%`);
+        setText('safetyKpiOverrideRate', `${rx.override_rate_pct ?? 0}%`);
+        setText('safetyKpiOverrideCounts', `${rx.overridden_rx || 0} / ${rx.total_rx || 0} Rx`);
+        setText('safetyKpiAvgAck', `${sla.avg_ack_minutes ?? 0} min`);
+
+        const alertBody = document.getElementById('safetyAlertsTableBody');
+        if (alertBody) {
+            const alerts = data.alerts || [];
+            alertBody.innerHTML = alerts.length ? alerts.map(a => `
+                <tr>
+                    <td>#${a.alert_id}</td>
+                    <td>${escapeHtml(a.alert_type || '')}</td>
+                    <td><span class="badge ${a.severity === 'Critical' ? 'badge-danger' : 'badge-warning'}">${escapeHtml(a.severity || '')}</span></td>
+                    <td>${escapeHtml(a.patient_name || '')} ${a.uhid ? `(${escapeHtml(a.uhid)})` : ''}</td>
+                    <td>${escapeHtml(a.summary || '')}</td>
+                    <td>${escapeHtml(a.target_role || '')}</td>
+                    <td><span class="badge ${a.status === 'Escalated' ? 'badge-danger' : (a.status === 'Active' ? 'badge-warning' : 'badge-success')}">${escapeHtml(a.status || '')}</span></td>
+                    <td>${escapeHtml((a.due_at || a.sla_due_at || '').slice(0, 16))}</td>
+                    <td>${a.status === 'Acknowledged'
+                        ? `<span style="color:var(--text-muted); font-size:0.8rem;">Ack by ${escapeHtml(a.acknowledged_by || '')}</span>`
+                        : `<button class="btn btn-primary btn-sm" onclick="window.hmsAckSafetyAlert(${a.alert_id})">Acknowledge</button>`}</td>
+                </tr>
+            `).join('') : '<tr><td colspan="9" class="empty-state-cell">No safety alerts recorded.</td></tr>';
+        }
+
+        const modBody = document.getElementById('dqiModuleTableBody');
+        if (modBody) {
+            const mods = dqi.modules || [];
+            modBody.innerHTML = mods.length ? mods.map(m => `
+                <tr><td>${escapeHtml(m.module)}</td><td>${m.total}</td><td>${m.complete}</td><td><strong>${m.dqi_pct}%</strong></td></tr>
+            `).join('') : '<tr><td colspan="4" class="empty-state-cell">No DQI data</td></tr>';
+        }
+
+        const usrBody = document.getElementById('dqiUserTableBody');
+        if (usrBody) {
+            const usrs = dqi.per_user || [];
+            usrBody.innerHTML = usrs.length ? usrs.map(u => `
+                <tr><td>${escapeHtml(u.user)}</td><td>${u.total}</td><td>${u.complete}</td><td><strong>${u.dqi_pct}%</strong></td></tr>
+            `).join('') : '<tr><td colspan="4" class="empty-state-cell">No user DQI data</td></tr>';
+        }
+
+        const wlBody = document.getElementById('dqiWorklistTableBody');
+        if (wlBody) {
+            const wl = dqi.worklist || [];
+            wlBody.innerHTML = wl.length ? wl.map(w => `
+                <tr><td>${escapeHtml(w.module)}</td><td>${escapeHtml(String(w.record_id))}</td><td>${escapeHtml(w.issue)}</td><td>${escapeHtml(w.detail || '')}</td></tr>
+            `).join('') : '<tr><td colspan="4" class="empty-state-cell">Zero open data quality defects!</td></tr>';
+        }
+
+        window.hmsRenderSafetySpc && window.hmsRenderSafetySpc(dqi.spc || {});
+        window.hmsRenderSafetyPareto && window.hmsRenderSafetyPareto(dqi.pareto || []);
+        window.hmsLoadMergeHistory && window.hmsLoadMergeHistory();
+    } catch (e) {
+        console.error('Safety command centre load error:', e);
+    }
+};
+
+window.hmsAckSafetyAlert = async function(alertId) {
+    const res = await fetch(`/api/safety/alerts/${alertId}/acknowledge`, { method: 'POST' });
+    if (res.ok) {
+        showToast(`Safety alert #${alertId} acknowledged`);
+        window.hmsLoadSafetyCommandCentre();
+    } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error || 'Failed to acknowledge alert', true);
+    }
+};
+
+window.hmsLoadMergeHistory = async function() {
+    const tbody = document.getElementById('dqiMergeHistoryBody');
+    if (!tbody) return;
+    const res = await fetch('/api/dqi/merges');
+    if (!res.ok) return;
+    const rows = await res.json();
+    tbody.innerHTML = rows.length ? rows.map(r => `
+        <tr>
+            <td>#${r.merge_id}</td>
+            <td>${r.primary_patient_id ?? '-'}</td>
+            <td>${r.duplicate_patient_id ?? '-'}</td>
+            <td>${escapeHtml((r.merged_at || '').slice(0, 16))}</td>
+            <td>${r.undone_at ? 'Undone' : 'Active'}</td>
+            <td>${r.undone_at ? '-' : `<button class="btn btn-secondary btn-sm" onclick="window.hmsUndoMerge(${r.merge_id})">Undo</button>`}</td>
+        </tr>
+    `).join('') : '<tr><td colspan="6" class="empty-state-cell">No patient merges recorded</td></tr>';
+};
+
+window.hmsMergePatients = async function() {
+    const primary_id = document.getElementById('mergePrimaryId')?.value;
+    const duplicate_id = document.getElementById('mergeDuplicateId')?.value;
+    if (!primary_id || !duplicate_id) { showToast('Enter both Primary ID and Duplicate ID', true); return; }
+    const res = await fetch('/api/dqi/merge-patients', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ primary_id: Number(primary_id), duplicate_id: Number(duplicate_id) })
+    });
+    const out = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast(`Merged patient #${duplicate_id} into #${primary_id}`);
+        window.hmsLoadSafetyCommandCentre();
+    } else {
+        showToast(out.error || 'Merge failed', true);
+    }
+};
+
+window.hmsUndoMerge = async function(mergeId) {
+    const res = await fetch(`/api/dqi/merge-patients/${mergeId}/undo`, { method: 'POST' });
+    const out = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast(`Merge #${mergeId} undone`);
+        window.hmsLoadSafetyCommandCentre();
+    } else {
+        showToast(out.error || 'Undo failed', true);
+    }
+};
+
+window.hmsRenderSafetySpc = function(spc) {
+    const el = document.getElementById('safetySpcChartContainer');
+    if (!el) return;
+    const pts = spc.points || [];
+    if (!pts.length) { el.innerHTML = '<p style="color:var(--text-muted);">No SPC points yet.</p>'; return; }
+    const w = 420, h = 160, pad = 24;
+    const maxV = Math.max(spc.ucl || 1, ...pts.map(p => p.count), 1);
+    const scaleY = v => h - pad - ((v / maxV) * (h - 2 * pad));
+    const stepX = pts.length > 1 ? (w - 2 * pad) / (pts.length - 1) : 0;
+    const coords = pts.map((p, i) => `${pad + i * stepX},${scaleY(p.count)}`).join(' ');
+    const uclY = scaleY(spc.ucl || 0), clY = scaleY(spc.cl || 0);
+    el.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%; max-width:460px; height:auto;">
+            <line x1="${pad}" y1="${uclY}" x2="${w - pad}" y2="${uclY}" stroke="#c0392b" stroke-dasharray="4 3" stroke-width="1"/>
+            <line x1="${pad}" y1="${clY}" x2="${w - pad}" y2="${clY}" stroke="#2f6f4e" stroke-dasharray="2 2" stroke-width="1"/>
+            <polyline fill="none" stroke="#1b4332" stroke-width="2" points="${coords}"/>
+            ${pts.map((p, i) => `<circle cx="${pad + i * stepX}" cy="${scaleY(p.count)}" r="3.5" fill="${p.rule_flag ? '#c0392b' : '#1b4332'}"><title>${p.period}: ${p.count} ${p.rule_flag || ''}</title></circle>`).join('')}
+        </svg>
+        <div style="font-size:0.78rem; color:var(--text-muted);">CL: ${spc.cl ?? 0} | UCL: ${spc.ucl ?? 0} | LCL: ${spc.lcl ?? 0}</div>
+    `;
+};
+
+window.hmsRenderSafetyPareto = function(pareto) {
+    const el = document.getElementById('safetyParetoChartContainer');
+    if (!el) return;
+    if (!pareto.length) { el.innerHTML = '<p style="color:var(--text-muted);">No Pareto categories yet.</p>'; return; }
+    const w = 420, h = 160, pad = 26;
+    const maxC = Math.max(...pareto.map(p => p.count), 1);
+    const bw = Math.max(18, Math.floor((w - 2 * pad) / pareto.length) - 8);
+    el.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%; max-width:460px; height:auto;">
+            ${pareto.map((p, i) => {
+                const bh = ((p.count / maxC) * (h - 2 * pad));
+                const x = pad + i * (bw + 8);
+                const y = h - pad - bh;
+                return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" fill="#2d6a4f" rx="2"><title>${p.category}: ${p.count} (${p.cum_pct}%)</title></rect>
+                        <text x="${x + bw / 2}" y="${h - 8}" font-size="9" text-anchor="middle" fill="currentColor">${escapeHtml((p.category || '').slice(0, 8))}</text>`;
+            }).join('')}
+        </svg>
+    `;
 };
