@@ -424,6 +424,64 @@ def _mig_011_safety_and_data_quality_net(conn):
         conn.execute("ALTER TABLE patient_feedback ADD COLUMN auto_capa_id INTEGER")
 
 
+def _mig_012_dedup_doctors_and_masters(conn):
+    def _has_table(tname):
+        return bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (tname,)).fetchone())
+
+    # 1. Deduplicate doctors (same full_name + department), keep oldest doctor_id
+    dup_groups = conn.execute(
+        """
+        SELECT MIN(doctor_id) as keep_id, LOWER(TRIM(full_name)) as kname, LOWER(TRIM(department)) as kdept
+        FROM doctors
+        GROUP BY LOWER(TRIM(full_name)), LOWER(TRIM(department))
+        HAVING COUNT(*) > 1
+        """
+    ).fetchall()
+    for g in dup_groups:
+        keep_id = g["keep_id"]
+        dups = [
+            r["doctor_id"]
+            for r in conn.execute(
+                "SELECT doctor_id FROM doctors WHERE LOWER(TRIM(full_name)) = ? AND LOWER(TRIM(department)) = ? AND doctor_id != ?",
+                (g["kname"], g["kdept"], keep_id),
+            ).fetchall()
+        ]
+        if dups:
+            ph = ",".join("?" for _ in dups)
+            for tbl, col in (
+                ("appointments", "doctor_id"), ("prescriptions", "doctor_id"),
+                ("doctor_schedule", "doctor_id"), ("doctor_profiles", "doctor_id"),
+                ("encounters", "doctor_id"), ("clinical_orders", "doctor_id"),
+                ("lab_tests", "doctor_id"), ("radiology_orders", "doctor_id"),
+                ("radiology_orders", "radiologist_id"), ("ot_schedule", "surgeon_id"),
+            ):
+                if _has_table(tbl) and col in _table_columns(conn, tbl):
+                    conn.execute(f"UPDATE OR IGNORE {tbl} SET {col} = ? WHERE {col} IN ({ph})", (keep_id, *dups))
+            conn.execute(f"DELETE FROM doctors WHERE doctor_id IN ({ph})", tuple(dups))
+
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_doctors_name_dept_unique ON doctors(LOWER(TRIM(full_name)), LOWER(TRIM(department)))")
+
+    # 2. Deduplicate departments, staff, formulary, users
+    for tbl, pk, key_expr, idx_name in (
+        ("departments", "department_id", "LOWER(TRIM(name))", "idx_departments_name_unique"),
+        ("staff", "staff_id", "LOWER(TRIM(full_name)) || '|' || LOWER(TRIM(role))", "idx_staff_name_role_unique"),
+        ("formulary", "formulary_id", "LOWER(TRIM(name)) || '|' || LOWER(TRIM(COALESCE(strength,'')))", "idx_formulary_name_str_unique"),
+        ("users", "user_id", "LOWER(TRIM(username))", "idx_users_username_unique"),
+    ):
+        if _has_table(tbl):
+            conn.execute(
+                f"DELETE FROM {tbl} WHERE {pk} NOT IN (SELECT MIN({pk}) FROM {tbl} GROUP BY {key_expr})"
+            )
+    if _has_table("departments"):
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_departments_name_unique ON departments(LOWER(TRIM(name)))")
+    if _has_table("staff"):
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_staff_name_role_unique ON staff(LOWER(TRIM(full_name)), LOWER(TRIM(role)))")
+    if _has_table("formulary"):
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_formulary_name_str_unique ON formulary(LOWER(TRIM(name)), LOWER(TRIM(COALESCE(strength,''))))")
+    if _has_table("users"):
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_unique ON users(LOWER(TRIM(username)))")
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -436,6 +494,7 @@ MIGRATIONS = [
     (9, "009_specialty_encounters", _mig_009_specialty_encounters),
     (10, "010_phase5_real_hospital_features", _mig_010_phase5_real_hospital_features),
     (11, "011_safety_and_data_quality_net", _mig_011_safety_and_data_quality_net),
+    (12, "012_dedup_doctors_and_masters", _mig_012_dedup_doctors_and_masters),
 ]
 
 

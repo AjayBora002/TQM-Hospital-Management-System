@@ -96,6 +96,9 @@ if __name__ == "__main__":
         "--demo", action="store_true", help="Enable HMS_DEMO_MODE=1 and seed synthetic sample data if empty"
     )
     parser.add_argument(
+        "--reset-demo", action="store_true", help="Rebuild a clean synthetic demo database from seeders"
+    )
+    parser.add_argument(
         "--prod", action="store_true", help="Launch under production Waitress WSGI with HMS_ENV=production"
     )
     parser.add_argument(
@@ -109,9 +112,22 @@ if __name__ == "__main__":
         os.environ["HMS_ENV"] = "production"
         os.environ["HMS_DEMO_MODE"] = "0"
         os.environ["HMS_DEMO"] = "0"
-    elif args.demo:
+    elif args.demo or args.reset_demo:
         os.environ["HMS_DEMO_MODE"] = "1"
         os.environ["HMS_DEMO"] = "1"
+
+    if args.reset_demo:
+        import config as _cfg
+        from database.db_manager import init_db, seed_demo_sample_data
+        for ext in ("", "-wal", "-shm", "-journal"):
+            p = _cfg.DB_PATH + ext
+            if os.path.exists(p):
+                os.remove(p)
+        init_db()
+        seed_demo_sample_data()
+        print(f"[+] Clean synthetic demo database rebuilt at {_cfg.DB_PATH}")
+        if not args.web and not args.desktop:
+            sys.exit(0)
 
     if args.web:
         launch_web(host=args.host, port=args.port, demo=args.demo, prod=args.prod)

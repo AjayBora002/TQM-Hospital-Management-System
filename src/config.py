@@ -18,7 +18,7 @@ DEFAULT_INSECURE_SECRET_KEYS = {
 WINDOW_SIZE = "1150x680"
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "src", "database", "hms.db")
+DB_PATH = os.environ.get("HMS_DB_PATH") or os.path.join(BASE_DIR, "src", "database", "hms.db")
 
 # ---- Institutional Identity & ABDM Alignment -----------------------------
 UHID_PREFIX = "UHID-2026-"
