@@ -172,7 +172,7 @@ def get_dqi_metrics():
 
 
 @safety_dqi_bp.route("/dqi/merges", methods=["GET"])
-@require_any_permission(("patients", "view"), ("quality", "view"), ("admin", "view"))
+@require_any_permission(("patients", "view"), ("quality", "view"), ("admin", "view"), ("reports", "view"))
 def list_patient_merges():
     is_owner = session.get("role") == "Hospital Owner"
     conn = get_connection()

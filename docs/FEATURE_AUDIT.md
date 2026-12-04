@@ -81,3 +81,14 @@ Re-ran `py -3.14 tests/audit_crawl.py` across all **31 seeded accounts** and **6
 | Global/Shortcut modal issues (`modal_issues`) | 0 | **0** |
 
 All Phase 1 defects were resolved and covered by regression and negative RBAC tests in [test_audit_phase1_fixes.py](../tests/test_audit_phase1_fixes.py).
+
+---
+
+## 4. Phase 9 Final Verification Sign-Off (Post Phases 1–8)
+
+Re-ran `py -3.14 tests/audit_crawl.py` after all Phase 2–8 additions (Governance/SoD, 13 New Departments & Specialty Templates, Real-Hospital Billing/Lab/Records/HR/Reports, Clinical Safety Net & DQI Command Centre, and Usability Polish):
+
+- **Seeded accounts crawled:** `35`
+- **Unique views verified:** `66` (`719` total tab visits)
+- **Remaining Missing / Partial modules:** **0 Missing, 0 Partial** (Pharmacy dispensing remains intentionally out-of-scope per `docs/KNOWN_LIMITS.md`)
+- **All crawl defect counters:** `0` console errors, `0` uncaught JS exceptions, `0` HTTP 4xx/5xx API errors, `0` empty/stuck panels, `0` controls without handler, `0` unlabeled controls, `0` missing validation, `0` missing empty states, `0` horizontal overflow, `0` blank RBAC columns, `0` modal issues (`issues = 0`).
