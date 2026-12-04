@@ -168,13 +168,27 @@ def update_tariff(tariff_id):
         row = conn.execute("SELECT service_code FROM service_tariffs WHERE tariff_id = ?", (tariff_id,)).fetchone()
         if not row:
             return jsonify({"error": "Tariff not found"}), 404
-        conn.execute(
-            "UPDATE service_tariffs SET service_name = ?, category = ?, department_id = ?, amount = ?, updated_at = ? WHERE tariff_id = ?",
-            (name, cat, int(dept_id) if dept_id else None, amt, _now(), tariff_id),
+        from api.governance_sod_api import queue_pending_approval
+        aid = queue_pending_approval(
+            conn,
+            "UPDATE_TARIFF",
+            "service_tariffs",
+            tariff_id,
+            {
+                "service_name": name,
+                "category": cat,
+                "department_id": int(dept_id) if dept_id else None,
+                "amount": amt,
+            },
+            user,
+            session.get("role", "System Administrator"),
         )
-        log_audit(conn, "service_tariffs", tariff_id, "UPDATE", f"Updated tariff [{row['service_code']}] -> {name} @ Rs.{amt:.2f}", user)
         conn.commit()
-        return jsonify({"message": "Tariff updated"}), 200
+        return jsonify({
+            "pending_approval": True,
+            "approval_id": aid,
+            "message": "Tariff update queued for four-eyes approval",
+        }), 202
     finally:
         conn.close()
 

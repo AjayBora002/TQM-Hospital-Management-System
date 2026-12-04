@@ -94,3 +94,37 @@ def verify_backup_file(filename):
         return jsonify({"filename": safe_name, "integrity_ok": ok, "result": res[0] if res else "unknown"}), 200 if ok else 500
     finally:
         conn.close()
+
+
+@system_bp.route("/system/restore-request", methods=["POST"])
+@require_permission("admin", "create")
+def request_backup_restore():
+    data = request.get_json() or {}
+    filename = os.path.basename((data.get("filename") or "").strip())
+    if not filename or not filename.startswith("hms_backup_") or not filename.endswith(".db"):
+        return jsonify({"error": "Valid backup filename is required"}), 400
+    fpath = os.path.join(get_backup_dir(), filename)
+    if not os.path.exists(fpath):
+        return jsonify({"error": "Backup file not found"}), 404
+
+    from database.db_manager import get_connection
+    from api.governance_sod_api import queue_pending_approval
+    conn = get_connection()
+    try:
+        aid = queue_pending_approval(
+            conn,
+            "RESTORE_BACKUP",
+            "system_backup",
+            None,
+            {"filename": filename, "reason": (data.get("reason") or "").strip()},
+            session.get("username", "admin"),
+            session.get("role", "System Administrator"),
+        )
+        conn.commit()
+        return jsonify({
+            "pending_approval": True,
+            "approval_id": aid,
+            "message": f"Backup restore for '{filename}' queued for four-eyes approval",
+        }), 202
+    finally:
+        conn.close()

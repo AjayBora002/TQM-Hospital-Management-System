@@ -43,6 +43,7 @@ from .governance_api import governance_bp
 from .patient_portal_api import patient_portal_bp
 from .hospital_services_api import hospital_services_bp
 from .masters_api import masters_bp
+from .governance_sod_api import governance_sod_bp
 
 
 
@@ -93,6 +94,7 @@ def register_api(app):
     app.register_blueprint(patient_portal_bp, url_prefix="/api")
     app.register_blueprint(hospital_services_bp, url_prefix="/api")
     app.register_blueprint(masters_bp, url_prefix="/api")
+    app.register_blueprint(governance_sod_bp, url_prefix="/api")
 
     # Global Poka-Yoke error handler: serialize domain validation errors cleanly to HTTP 400
     from utils.exception_handler import ValidationError
