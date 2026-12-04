@@ -2081,6 +2081,8 @@ async function loadCurrentUser() {
                 }
 
                 // Enforce RBAC on navigation items
+                window.currentFinePermissions = Array.isArray(data.fine_permissions) ? data.fine_permissions : [];
+                window.hasFinePerm = (p) => window.currentFinePermissions.includes(p);
                 const evalBanner = document.getElementById('demoEvaluatorBanner');
                 if (evalBanner) evalBanner.hidden = (activeUserRole !== 'Demo Evaluator');
                 applyRolePermissions(activeUserRole, currentPermissions);
@@ -2119,7 +2121,19 @@ function isNavItemAllowedForRole(item, role, permissions) {
     if (role === 'Patient' && !['dashboard', 'portal', 'appointments', 'billing'].includes(tab)) {
         isAllowed = false;
     }
-    if (role === 'Receptionist' && ['nursing', 'transfers', 'handover', 'bedboard', 'admissions'].includes(tab)) {
+    if (role === 'Receptionist' && ['nursing', 'transfers', 'handover', 'bedboard', 'admissions', 'emr', 'prescriptions', 'orders'].includes(tab)) {
+        isAllowed = false;
+    }
+    if (role === 'Nurse' && ['emr', 'prescriptions', 'orders', 'admissions', 'billing', 'transfers'].includes(tab)) {
+        isAllowed = false;
+    }
+    if (role === 'Hospital Owner' && !['dashboard', 'reports', 'safety-command'].includes(tab)) {
+        isAllowed = false;
+    }
+    if (role === 'OPD Desk Attendant' && ['emr', 'prescriptions', 'orders', 'nursing', 'bedboard', 'admissions', 'billing'].includes(tab)) {
+        isAllowed = false;
+    }
+    if (role === 'Cashier' && ['emr', 'prescriptions', 'orders', 'nursing', 'bedboard', 'admissions', 'triage'].includes(tab)) {
         isAllowed = false;
     }
     return isAllowed;
