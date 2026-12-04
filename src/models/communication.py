@@ -65,7 +65,7 @@ def list_messages(user_id: int = None, role: str = None, department: str = None,
             WHERE 1=1
         """
         params = []
-        if role and role != "Admin":
+        if role and role not in ("System Administrator", "Admin"):
             query += " AND (m.recipient_role = 'All' OR m.recipient_role = ? OR m.sender_role = ?)"
             params.extend([role, role])
 

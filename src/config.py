@@ -120,8 +120,14 @@ VITALS_RANGES = {
 
 # ---- Authentication & Role Management --------------------------------------
 USER_ROLES = [
-    "Admin",
+    "System Administrator",
     "Hospital Manager",
+    "Hospital Owner",
+    "Finance Admin",
+    "HR Admin",
+    "Compliance Officer",
+    "Demo Evaluator",
+    "Vendor Support",
     "Doctor",
     "Nurse",
     "Ward Manager",
@@ -187,8 +193,15 @@ def is_demo_mode() -> bool:
 
 
 ROLE_LANDING = {
+    "System Administrator": "dashboard",
     "Admin": "dashboard",
     "Hospital Manager": "dashboard",
+    "Hospital Owner": "dashboard",
+    "Finance Admin": "billing",
+    "HR Admin": "staff",
+    "Compliance Officer": "audit",
+    "Demo Evaluator": "dashboard",
+    "Vendor Support": "backup",
     "Doctor": "emr",
     "Nurse": "nursing",
     "Ward Manager": "bedboard",
@@ -293,13 +306,12 @@ DASHBOARD_WIDGETS = {
         "dpmo_sigma",
         "recent_audit",
     ],
-    "Admin": [
+    "System Administrator": [
         "total_patients",
         "total_doctors",
         "scheduled_appts",
         "available_rooms",
         "opd_queue_waiting",
-        "total_revenue",
         "opd_waiting_time",
         "doctor_cycle_time",
         "lab_tat",
@@ -309,6 +321,41 @@ DASHBOARD_WIDGETS = {
         "room_status_breakdown",
         "dpmo_sigma",
         "recent_audit",
+    ],
+    "Hospital Owner": [
+        "total_revenue",
+        "bed_occupancy",
+        "opd_waiting_time",
+        "dpmo_sigma",
+        "no_show_rate",
+    ],
+    "Finance Admin": [
+        "unpaid_bills",
+        "today_collections",
+        "total_revenue",
+        "pending_insurance_claims",
+    ],
+    "HR Admin": [
+        "total_doctors",
+        "pending_nursing_tasks",
+        "welcome_modules",
+    ],
+    "Compliance Officer": [
+        "recent_audit",
+        "dpmo_sigma",
+        "open_capa",
+        "defect_pareto",
+    ],
+    "Demo Evaluator": [
+        "total_patients",
+        "total_doctors",
+        "scheduled_appts",
+        "available_rooms",
+        "opd_waiting_time",
+        "dpmo_sigma",
+    ],
+    "Vendor Support": [
+        "welcome_modules",
     ],
     "Patient": [
         "my_upcoming_appointments",
@@ -327,7 +374,13 @@ DASHBOARD_TITLES = {
     "Cashier": "Billing & Collections Overview",
     "Quality Manager": "Quality & TQM Overview",
     "Hospital Manager": "Hospital Operations Overview",
-    "Admin": "Hospital Command Overview",
+    "System Administrator": "System Administration & Security Overview",
+    "Hospital Owner": "Executive Summary (Non-PII Level 1)",
+    "Finance Admin": "Financial Control & Revenue Overview",
+    "HR Admin": "Workforce & Roster Overview",
+    "Compliance Officer": "Audit, Compliance & Break-Glass Overview",
+    "Demo Evaluator": "Read-Only Demo Evaluator Tour",
+    "Vendor Support": "Technical Support Diagnostic Console",
     "Patient": "My Health Portal Overview",
 }
 
@@ -355,15 +408,17 @@ def resolve_dashboard_widget_name(widget_name: str) -> str:
 
 def get_dashboard_widgets(role: str) -> list:
     """Returns allowed dashboard widget IDs for a role (or minimal welcome for unlisted roles)."""
-    if role in DASHBOARD_WIDGETS:
-        return list(DASHBOARD_WIDGETS[role])
+    lookup = "System Administrator" if role == "Admin" else role
+    if lookup in DASHBOARD_WIDGETS:
+        return list(DASHBOARD_WIDGETS[lookup])
     return ["welcome_modules"]
 
 
 def get_dashboard_title(role: str) -> str:
     """Returns role-tailored Dashboard page title."""
-    if role in DASHBOARD_TITLES:
-        return DASHBOARD_TITLES[role]
+    lookup = "System Administrator" if role == "Admin" else role
+    if lookup in DASHBOARD_TITLES:
+        return DASHBOARD_TITLES[lookup]
     return f"{role} Workspace Overview" if role else "Workspace Overview"
 
 
@@ -375,7 +430,8 @@ DEMO_ROLE_GROUPS = [
     "Finance",
     "Support",
     "Quality",
-    "Admin",
+    "Administration",
+    "Patient Portal",
 ]
 
 ROLE_UI_METADATA = {
@@ -390,7 +446,7 @@ ROLE_UI_METADATA = {
         "description": "Manage department check-in, issue sequential tokens, and call waiting patients.",
     },
     "Patient": {
-        "group": "Front Office",
+        "group": "Patient Portal",
         "icon": "user",
         "description": "View personal appointments, verified lab reports, prescriptions, and bills.",
     },
@@ -499,23 +555,53 @@ ROLE_UI_METADATA = {
         "icon": "award",
         "description": "Audit NABH checklists, investigate CAPA incidents, inspect logs, and track SPC.",
     },
-    "Admin": {
-        "group": "Admin",
+    "System Administrator": {
+        "group": "Administration",
         "icon": "shield",
-        "description": "Full hospital operational KPI oversight, RBAC user setup, backups, and security.",
+        "description": "Manage users, roles, technical configuration, backups, and security logs (clinical PII masked).",
     },
     "Hospital Manager": {
-        "group": "Admin",
+        "group": "Administration",
         "icon": "building",
-        "description": "Executive KPI dashboard monitoring, departmental approvals, and throughput oversight.",
+        "description": "Executive KPI dashboard monitoring, departmental approvals, and operational oversight.",
+    },
+    "Hospital Owner": {
+        "group": "Administration",
+        "icon": "trending-up",
+        "description": "Read-only Level 1 aggregated KPIs and department trends with zero patient-identifiable data.",
+    },
+    "Finance Admin": {
+        "group": "Administration",
+        "icon": "credit-card",
+        "description": "Approve service tariffs, billing discounts, refunds, and day-end cash reconciliation.",
+    },
+    "HR Admin": {
+        "group": "Administration",
+        "icon": "users",
+        "description": "Administer staff directory, shift rosters, leaves, and payroll compliance.",
+    },
+    "Compliance Officer": {
+        "group": "Administration",
+        "icon": "file-check",
+        "description": "Inspect immutable hash-chained audit trails, SoD approvals, and break-glass access reviews.",
+    },
+    "Demo Evaluator": {
+        "group": "Administration",
+        "icon": "eye",
+        "description": "Guided read-only system tour across all clinical and operational modules (Demo Mode only).",
+    },
+    "Vendor Support": {
+        "group": "Administration",
+        "icon": "wrench",
+        "description": "Time-limited, audited technical diagnostics session granted by System Administrator.",
     },
     "HR Manager": {
-        "group": "Admin",
+        "group": "Administration",
         "icon": "users",
         "description": "Administer staff directory, shift duty rosters, and leave approvals.",
     },
     "Security Officer": {
-        "group": "Admin",
+        "group": "Administration",
         "icon": "lock",
         "description": "Monitor campus gate entry logs, emergency incidents, and safety rounds.",
     },

@@ -112,7 +112,7 @@ class LoginDialog(tk.Toplevel):
 
     def _bypass_demo(self):
         admin = user_model.get_by_username("admin")
-        self.authenticated_user = admin or {"username": "admin", "role": "Admin", "full_name": "Dr. Ajay Bora (System Admin)"}
+        self.authenticated_user = admin or {"username": "admin", "role": "System Administrator", "full_name": "Dr. Ajay Bora (System Admin)"}
         self.destroy()
 
 
@@ -123,4 +123,4 @@ def show_login_dialog(parent):
         return dlg.authenticated_user
     # Default fallback to Admin demo
     admin = user_model.get_by_username("admin")
-    return admin or {"username": "admin", "role": "Admin", "full_name": "Dr. Ajay Bora (System Admin)"}
+    return admin or {"username": "admin", "role": "System Administrator", "full_name": "Dr. Ajay Bora (System Admin)"}

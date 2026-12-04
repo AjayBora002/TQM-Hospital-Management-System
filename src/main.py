@@ -51,7 +51,7 @@ class HMSApp(tk.Tk):
         if prompt_login:
             self.current_user = show_login_dialog(self)
         else:
-            self.current_user = {"username": "admin", "role": "Admin", "full_name": "Dr. Ajay Bora (System Admin)"}
+            self.current_user = {"username": "admin", "role": "System Administrator", "full_name": "Dr. Ajay Bora (System Admin)"}
 
         self._update_title_and_header()
 

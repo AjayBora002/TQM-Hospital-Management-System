@@ -47,7 +47,7 @@ def _build_demo_personas():
             "role": role,
             "name": full_name,
             "password": raw_pw,
-            "domain": meta.get("group", "Admin"),
+            "domain": meta.get("group", "Administration"),
             "icon": meta.get("icon", "user"),
             "description": _describe_role_capabilities(role),
             "landing_tab": get_role_landing_tab(role),
@@ -104,7 +104,7 @@ def get_demo_cards_from_db():
                 "username": r["username"],
                 "role": role,
                 "full_name": r["full_name"],
-                "group": meta.get("group", "Admin"),
+                "group": meta.get("group", "Administration"),
                 "icon": meta.get("icon", "user"),
                 "description": _describe_role_capabilities(role, dept_names=dept_names),
                 "departments": depts,
@@ -176,6 +176,9 @@ def login():
 
     if not user:
         return jsonify({"error": "Invalid username or password"}), 401
+
+    if user.get("role") == "Demo Evaluator" and not is_demo_mode():
+        return jsonify({"error": "Demo Evaluator is disabled when Demo Mode is off"}), 403
 
     payload = _establish_user_session(
         user,
@@ -433,10 +436,46 @@ def create_new_user():
     data = request.get_json() or {}
     username = data.get("username", "").strip()
     password = data.get("password", "")
-    role = data.get("role", "")
+    role = (data.get("role") or "").strip()
     full_name = data.get("full_name", "").strip()
     email = data.get("email", "").strip()
     performed_by = session.get("username", "admin")
+
+    if role in ("System Administrator", "Admin"):
+        if len(username) < 3:
+            return jsonify({"error": "Username must be at least 3 characters", "field": "username"}), 400
+        if len(password) < 6:
+            return jsonify({"error": "Password must be at least 6 characters", "field": "password"}), 400
+        if not full_name:
+            return jsonify({"error": "Full name is required", "field": "full_name"}), 400
+        from database.db_manager import get_connection, _hash_pw
+        from api.governance_sod_api import queue_pending_approval
+        conn = get_connection()
+        try:
+            if conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
+                return jsonify({"error": f"Username '{username}' already exists", "field": "username"}), 400
+            aid = queue_pending_approval(
+                conn,
+                "CREATE_SYSADMIN",
+                "users",
+                None,
+                {
+                    "username": username,
+                    "password_hash": _hash_pw(password),
+                    "full_name": full_name,
+                    "email": email,
+                },
+                performed_by,
+                session.get("role", "System Administrator"),
+            )
+            conn.commit()
+            return jsonify({
+                "pending_approval": True,
+                "approval_id": aid,
+                "message": "System Administrator creation queued for four-eyes approval",
+            }), 202
+        finally:
+            conn.close()
 
     try:
         user_id = user_model.create_user(username, password, role, full_name, email, performed_by)

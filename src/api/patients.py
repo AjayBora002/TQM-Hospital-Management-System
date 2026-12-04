@@ -11,12 +11,39 @@ from .helpers import rows_to_list
 patients_bp = Blueprint("patients", __name__)
 
 
+def _has_active_break_glass(conn, username: str, patient_id=None) -> bool:
+    from datetime import datetime
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    row = conn.execute(
+        "SELECT 1 FROM break_glass_logs WHERE username = ? AND (patient_id IS NULL OR patient_id = ?) AND expires_at > ? LIMIT 1",
+        (username, patient_id, now_iso),
+    ).fetchone()
+    return bool(row)
+
+
+def _mask_patient_pii(p: dict) -> dict:
+    name = str(p.get("full_name") or "Patient")
+    masked_name = " ".join(w[0] + "*" * max(2, len(w) - 1) for w in name.split() if w)
+    phone = str(p.get("phone") or "")
+    abha = str(p.get("abha_number") or "")
+    out = dict(p)
+    out["full_name"] = masked_name or "Masked Patient"
+    out["phone"] = f"******{phone[-4:]}" if len(phone) >= 4 else "******"
+    out["address"] = "[Masked — Break-Glass Required]"
+    if abha:
+        out["abha_number"] = f"XXXX-XXXX-{abha[-4:]}"
+    out["allergies"] = "[Masked — Break-Glass Required]"
+    out["pii_masked"] = True
+    return out
+
+
 @patients_bp.route("/patients", methods=["GET"])
 @require_permission("front_office", "view")
 def get_patients():
     q = request.args.get("q", "").strip()
     patients_list = rows_to_list(patient_model.list_all(q))
     user_role = session.get("role", "")
+    username = session.get("username", "")
     # Field-level privacy: Non-clinical roles receive demographic data only (no clinical SOAP notes)
     if user_role in ("Receptionist", "Cashier"):
         for p in patients_list:
@@ -25,6 +52,18 @@ def get_patients():
             p.pop("soap_objective", None)
             p.pop("soap_assessment", None)
             p.pop("soap_plan", None)
+    elif user_role in ("System Administrator", "Admin"):
+        conn = get_connection()
+        try:
+            masked_rows = []
+            for p in patients_list:
+                if _has_active_break_glass(conn, username, p.get("patient_id")):
+                    masked_rows.append(p)
+                else:
+                    masked_rows.append(_mask_patient_pii(p))
+            patients_list = masked_rows
+        finally:
+            conn.close()
     return jsonify(patients_list)
 
 
@@ -230,29 +269,60 @@ def get_patient_timeline(patient_id):
     data = patient_model.get_patient_360_timeline(patient_id)
     if not data:
         return jsonify({"error": f"Patient #{patient_id} not found"}), 404
+    role = session.get("role", "")
+    username = session.get("username", "")
+    if role in ("System Administrator", "Admin"):
+        conn = get_connection()
+        try:
+            if not _has_active_break_glass(conn, username, patient_id):
+                if isinstance(data.get("patient"), dict):
+                    data["patient"] = _mask_patient_pii(data["patient"])
+                data["encounters"] = [{"masked": True, "note": "[Masked — Break-Glass Required]"}] if data.get("encounters") else []
+                data["prescriptions"] = [{"masked": True, "note": "[Masked — Break-Glass Required]"}] if data.get("prescriptions") else []
+                data["pii_masked"] = True
+        finally:
+            conn.close()
     return jsonify(data), 200
 
 
 @patients_bp.route("/patients/<int:patient_id>/break-glass", methods=["POST"])
 @require_permission("clinical", "view")
 def break_glass_access(patient_id):
-    """Emergency break-glass access with mandatory logged justification."""
+    """Emergency break-glass access with mandatory justification and Compliance review queue logging."""
+    from datetime import datetime, timedelta
     data = request.json or {}
     reason = data.get("reason", "").strip()
-    if not reason:
-        raise ValidationError("Emergency Break-Glass justification reason is required", field="reason")
+    if not reason or len(reason) < 5:
+        raise ValidationError("Emergency Break-Glass justification reason (>= 5 chars) is required", field="reason")
+
+    try:
+        duration_min = int(data.get("duration_minutes", 30))
+    except (TypeError, ValueError):
+        raise ValidationError("Duration must be an integer (5-240 minutes)", field="duration_minutes")
+    if duration_min < 5 or duration_min > 240:
+        raise ValidationError("Break-glass duration must be between 5 and 240 minutes", field="duration_minutes")
 
     user = session.get("username", "doctor")
+    role = session.get("role", "Doctor")
     user_id = session.get("user_id")
+    now_dt = datetime.now()
+    now_iso = now_dt.isoformat(timespec="seconds")
+    exp_iso = (now_dt + timedelta(minutes=duration_min)).isoformat(timespec="seconds")
 
     conn = get_connection()
     try:
+        cur = conn.execute(
+            "INSERT INTO break_glass_logs (user_id, username, role, patient_id, reason, duration_minutes, expires_at, review_status, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending Review', ?)",
+            (user_id, user, role, patient_id, reason, duration_min, exp_iso, now_iso),
+        )
+        bg_id = cur.lastrowid
         log_audit(
             conn=conn,
-            table_name="patients",
-            record_id=patient_id,
-            action="UPDATE",
-            details=f"Doctor '{user}' invoked EMERGENCY BREAK-GLASS for patient #{patient_id}. Reason: {reason}",
+            table_name="break_glass_logs",
+            record_id=bg_id,
+            action="INSERT",
+            details=f"{role} '{user}' invoked EMERGENCY BREAK-GLASS for patient #{patient_id} ({duration_min}m). Reason: {reason}",
             user=user
         )
         conn.commit()
@@ -260,7 +330,9 @@ def break_glass_access(patient_id):
         conn.close()
 
     return jsonify({
-        "message": "Break-glass access granted and logged into forensic audit trail",
+        "message": "Break-glass access granted and logged for Compliance Officer review",
+        "bg_id": bg_id,
         "patient_id": patient_id,
+        "expires_at": exp_iso,
         "break_glass_active": True
     }), 200

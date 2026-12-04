@@ -17,7 +17,7 @@ def get_desk_departments():
     user_id = session.get("user_id")
     role = session.get("role")
 
-    if role in ("Admin", "Hospital Manager"):
+    if role in ("System Administrator", "Admin", "Hospital Manager", "Demo Evaluator"):
         from database.db_manager import get_connection
         conn = get_connection()
         try:

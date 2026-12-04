@@ -189,7 +189,7 @@ def complete_setup(payload: dict) -> dict:
         pw_hash = _hash_pw(admin_password)
         cur = conn.cursor()
         cur.execute(
-            "INSERT INTO users (username, password_hash, role, full_name, email, created_at, is_active) VALUES (?, ?, 'Admin', ?, ?, ?, 1)",
+            "INSERT INTO users (username, password_hash, role, full_name, email, created_at, is_active) VALUES (?, ?, 'System Administrator', ?, ?, ?, 1)",
             (admin_username, pw_hash, admin_full_name, admin_email or None, now_ts),
         )
         admin_user_id = cur.lastrowid

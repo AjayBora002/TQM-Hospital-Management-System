@@ -44,7 +44,7 @@ def _resolve_actor():
             or not is_test_runner
         )
         if not strict_auth and is_test_runner:
-            role = "Admin"
+            role = "System Administrator"
     return role, user_id, username, full_name
 
 
@@ -232,6 +232,51 @@ def get_operational_kpis():
             return jsonify({canonical: filtered[canonical]}), 200
 
     return jsonify(filtered), 200
+
+
+@dashboard_bp.route("/owner/summary", methods=["GET"])
+@require_permission("reports", "view")
+def get_owner_executive_summary():
+    """
+    Level 1 (L1) non-PII executive summary for Hospital Owner & senior executives.
+    Strictly returns aggregated counts & financial totals with zero patient identifiers.
+    """
+    conn = get_connection()
+    try:
+        tot_rev = conn.execute("SELECT COALESCE(SUM(total_amount), 0) AS r FROM bills WHERE payment_status = 'Paid'").fetchone()["r"]
+        pend_rev = conn.execute("SELECT COALESCE(SUM(total_amount), 0) AS r FROM bills WHERE payment_status != 'Paid'").fetchone()["r"]
+        dept_rows = conn.execute("""
+            SELECT COALESCE(d.department, 'General') AS department,
+                   COUNT(a.appointment_id) AS total_appointments,
+                   SUM(CASE WHEN a.status = 'Completed' THEN 1 ELSE 0 END) AS completed_appointments,
+                   SUM(CASE WHEN a.status = 'No-show' THEN 1 ELSE 0 END) AS no_shows
+            FROM doctors d
+            LEFT JOIN appointments a ON a.doctor_id = d.doctor_id
+            GROUP BY d.department
+            ORDER BY total_appointments DESC
+        """).fetchall()
+        total_beds = conn.execute("SELECT COUNT(*) FROM rooms").fetchone()[0]
+        occ_beds = conn.execute("SELECT COUNT(*) FROM rooms WHERE status = 'Occupied'").fetchone()[0]
+        active_docs = conn.execute("SELECT COUNT(*) FROM doctors WHERE COALESCE(is_active, 1) = 1").fetchone()[0]
+        active_staff = conn.execute("SELECT COUNT(*) FROM staff").fetchone()[0]
+        sigma_data = kpi_model.get_single_widget_data("Hospital Owner", "dpmo_sigma")
+        return jsonify({
+            "information_level": "L1_AGGREGATED_ONLY",
+            "pii_included": False,
+            "totals": {
+                "collected_revenue": round(float(tot_rev), 2),
+                "pending_revenue": round(float(pend_rev), 2),
+                "total_beds": int(total_beds),
+                "occupied_beds": int(occ_beds),
+                "bed_occupancy_pct": round((occ_beds / total_beds * 100), 1) if total_beds else 0.0,
+                "active_doctors": int(active_docs),
+                "active_staff": int(active_staff),
+                "sigma_level": sigma_data.get("current_sigma_level", 0),
+            },
+            "department_breakdown": [dict(r) for r in dept_rows],
+        }), 200
+    finally:
+        conn.close()
 
 
 @dashboard_bp.route("/tqm/six-sigma", methods=["GET"])

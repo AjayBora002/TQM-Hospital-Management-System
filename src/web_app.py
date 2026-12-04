@@ -101,6 +101,16 @@ def csrf_protect_and_session():
             return jsonify({"error": "Hospital first-run setup is required at /setup", "setup_required": True}), 503
         return redirect(url_for("setup_wizard_page"))
 
+    if flask_request.path.startswith("/api/"):
+        uid = session.get("user_id")
+        role = session.get("role")
+        uname = session.get("username", "anonymous")
+        if uid and role and flask_request.path not in ("/api/auth/logout", "/api/auth/login", "/api/auth/demo-login"):
+            from auth.permissions import check_role_runtime_guard
+            g_resp = check_role_runtime_guard(uid, uname, role, "api", "view" if flask_request.method == "GET" else "edit")
+            if g_resp is not None:
+                return g_resp
+
     if flask_request.path.startswith("/api/") and flask_request.method in ("POST", "PUT", "DELETE", "PATCH"):
         # Login & initial setup establish session before app login
         if flask_request.path in ("/api/auth/login", "/api/auth/logout", "/api/setup"):
