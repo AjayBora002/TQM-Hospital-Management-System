@@ -26,6 +26,12 @@ BASE_URL = f"http://127.0.0.1:{TEST_PORT}"
 class TestPlaywrightRoles(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        import tempfile, config
+        cls._tmpdir = tempfile.TemporaryDirectory(prefix="hms_roles_pw_")
+        cls._orig_db = config.DB_PATH
+        tmp_db = os.path.join(cls._tmpdir.name, "roles_test.db")
+        os.environ["HMS_DB_PATH"] = tmp_db
+        config.DB_PATH = tmp_db
         init_db()
         os.environ["HMS_DEMO"] = "1"
         cls.server_thread = threading.Thread(
@@ -35,6 +41,16 @@ class TestPlaywrightRoles(unittest.TestCase):
         cls.server_thread.start()
         time.sleep(1.5)  # Allow Flask server to initialize
         os.makedirs("screenshots", exist_ok=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        import config
+        config.DB_PATH = cls._orig_db
+        os.environ.pop("HMS_DB_PATH", None)
+        try:
+            cls._tmpdir.cleanup()
+        except Exception:
+            pass
 
     def test_browser_roles_verification(self):
         """Verify at least 5 different roles in a real browser with Playwright."""

@@ -46,6 +46,13 @@ def _contrast_ratio(hex1, hex2):
 class TestPlaywrightUxTasks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        import tempfile, config
+        cls._tmpdir = tempfile.TemporaryDirectory(prefix="hms_ux_pw_")
+        cls._orig_db = config.DB_PATH
+        cls._orig_env_db = os.environ.get("HMS_DB_PATH")
+        tmp_db = os.path.join(cls._tmpdir.name, "ux_test.db")
+        os.environ["HMS_DB_PATH"] = tmp_db
+        config.DB_PATH = tmp_db
         init_db()
         seed_demo_sample_data()
         os.environ["HMS_DEMO_MODE"] = "1"
@@ -84,6 +91,19 @@ class TestPlaywrightUxTasks(unittest.TestCase):
         )
         cls.server_thread.start()
         time.sleep(1.5)
+
+    @classmethod
+    def tearDownClass(cls):
+        import config
+        config.DB_PATH = cls._orig_db
+        if cls._orig_env_db is None:
+            os.environ.pop("HMS_DB_PATH", None)
+        else:
+            os.environ["HMS_DB_PATH"] = cls._orig_env_db
+        try:
+            cls._tmpdir.cleanup()
+        except Exception:
+            pass
 
     def _login_demo_role(self, page, username, from_switch_btn=False):
         if from_switch_btn:
@@ -257,8 +277,7 @@ class TestPlaywrightUxTasks(unittest.TestCase):
             ac_item = page.locator("#rx-patient-autocomplete .autocomplete-item").first
             if ac_item.count() > 0 and ac_item.is_visible():
                 ac_item.click(); rx_clicks += 1
-            page.select_option("#rx-doctor-id", index=1); rx_clicks += 1
-            page.select_option("#rx-medicine-id", index=1)
+            page.select_option("#rx-medicine-id", index=1); rx_clicks += 1
             page.fill("#rx-dosage", "500mg")
             page.click("#rx-submit-btn"); rx_clicks += 1
             time.sleep(0.35)
