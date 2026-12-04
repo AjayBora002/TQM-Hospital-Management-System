@@ -329,6 +329,10 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 2v4M8 2v4M3 10h18"></path><rect x="3" y="4" width="18" height="18" rx="2"></rect></svg>
                         <span class="nav-label">Leave</span>
                     </button>
+                    <button class="nav-item" data-tab="payroll" data-module="people" title="Staff Payroll, Attendance &amp; Payslips" data-tooltip="Payroll" onclick="switchTab('payroll')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                        <span class="nav-label">Payroll</span>
+                    </button>
                 </div>
 
                 <!-- Quality & Governance (7 items) -->
@@ -376,6 +380,10 @@
                     <button class="nav-item" data-tab="approvals" data-module="governance" data-any-modules="admin,compliance,finance,quality" title="Four-Eyes Pending Approvals, Break-Glass Review & Support Sessions" data-tooltip="Approvals & SoD" onclick="switchTab('approvals')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
                         <span class="nav-label">Approvals &amp; SoD</span>
+                    </button>
+                    <button class="nav-item" data-tab="reports" data-module="governance" data-any-modules="reports,quality,admin,finance" title="Reports Centre (Date Filters, CSV, Excel XLSX & Printable)" data-tooltip="Reports Centre" onclick="switchTab('reports')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line></svg>
+                        <span class="nav-label">Reports</span>
                     </button>
                 </div>
 
@@ -482,7 +490,7 @@
                         <span class="kbd-shortcut">/</span>
                     </button>
 
-                    <button type="button" class="icon-btn" onclick="showToast('All clinical systems nominal. No unread critical alerts.', 'info')" title="Notifications" aria-label="Notifications">
+                    <button type="button" class="icon-btn" id="notificationsBellBtn" onclick="window.hmsOpenNotificationsModal && window.hmsOpenNotificationsModal()" title="In-App Reminders & Gateway Alerts" aria-label="Notifications">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                         <span class="notification-badge" id="notifBadge">0</span>
                     </button>

@@ -55,7 +55,7 @@ class TestReportGenerator(unittest.TestCase):
         html = generate_bill_receipt_html(b_id)
         self.assertIn(expected_title, html)
         self.assertIn("Sunita Rao", html)
-        self.assertIn(f"INV-{b_id:05d}", html)
+        self.assertRegex(html, rf"INV-(?:\d{{4}}-)?{b_id:05d}")
         self.assertIn("4,250.00", html)
         self.assertIn("UPI", html)
         self.assertIn("Paid", html)

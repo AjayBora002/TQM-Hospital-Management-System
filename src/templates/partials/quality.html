@@ -581,3 +581,40 @@
                 </div>
             </div>
         </section>
+
+        <!-- ================= REPORTS CENTRE TAB ================= -->
+        <section id="tab-reports" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Hospital Reports Centre</h2>
+                    <p class="module-subtitle">Filter module registers by date range and export CSV, Excel (.xlsx), or printable PDF layouts</p>
+                </div>
+                <div class="page-header-actions" style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="window.hmsLoadReport && window.hmsLoadReport()">Generate Report</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsExportReport && window.hmsExportReport('csv')">Export CSV</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsExportReport && window.hmsExportReport('xlsx')">Export Excel (.xlsx)</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintReport && window.hmsPrintReport()">Print / PDF</button>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="filter-bar" style="padding:12px 16px; border-bottom:1px solid var(--color-bg-muted); display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <select id="reportModuleSelect" class="form-control" style="max-width:220px;" aria-label="Report module">
+                        <option value="patients">Patients &amp; UHID</option>
+                        <option value="appointments">OPD Appointments</option>
+                        <option value="bills">Billing &amp; Revenue</option>
+                        <option value="lab_tests">Laboratory &amp; Abnormal Results</option>
+                        <option value="admissions">IPD Admissions &amp; MLC</option>
+                    </select>
+                    <input type="date" id="reportStartDate" class="form-control" style="max-width:165px;" aria-label="Start date">
+                    <input type="date" id="reportEndDate" class="form-control" style="max-width:165px;" aria-label="End date">
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead id="reportsTableHead"><tr><th>Report Preview</th></tr></thead>
+                        <tbody id="reportsTableBody">
+                            <tr><td class="empty-state-cell">Select a module &amp; date range and click Generate Report.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>

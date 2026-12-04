@@ -2,27 +2,30 @@
             <div class="role-workspace-banner">
                 <div class="role-workspace-header" style="border-bottom:none; padding-bottom:0; margin-bottom:0;">
                     <div>
-                        <h2 style="margin:0 0 4px 0;">Patient Self-Service Health Portal</h2>
-                        <p style="margin:0; font-size:13px;">View your confirmed appointments, verified laboratory diagnostic results, active e-prescriptions, and billing receipts.</p>
+                        <h2 id="portalHeadingText" style="margin:0 0 4px 0;">Patient Self-Service Health Portal</h2>
+                        <p id="portalSubtitleText" style="margin:0; font-size:13px;">View your confirmed appointments, verified laboratory diagnostic results, active e-prescriptions, and billing receipts.</p>
                     </div>
-                    <button type="button" class="btn btn-primary btn-sm" onclick="window.hmsRefreshPatientPortal()">Refresh My Records</button>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="portalLangToggleBtn" onclick="window.hmsTogglePortalLang && window.hmsTogglePortalLang()">Language: EN / हिंदी</button>
+                        <button type="button" class="btn btn-primary btn-sm" id="portalRefreshBtn" onclick="window.hmsRefreshPatientPortal()">Refresh My Records</button>
+                    </div>
                 </div>
             </div>
             <div class="grid-2col">
                 <div class="card">
-                    <h4 style="margin:0 0 8px 0;">My Appointments</h4>
+                    <h4 id="portalApptTitle" style="margin:0 0 8px 0;">My Appointments</h4>
                     <div id="portalAppointmentsList" style="font-size:13px; color:var(--color-text-muted); padding:8px 0;">Loading your appointments...</div>
                 </div>
                 <div class="card">
-                    <h4 style="margin:0 0 8px 0;">My Verified Lab Reports</h4>
+                    <h4 id="portalLabTitle" style="margin:0 0 8px 0;">My Verified Lab Reports</h4>
                     <div id="portalLabReportsList" style="font-size:13px; color:var(--color-text-muted); padding:8px 0;">Loading your lab reports...</div>
                 </div>
                 <div class="card">
-                    <h4 style="margin:0 0 8px 0;">My e-Prescriptions</h4>
+                    <h4 id="portalRxTitle" style="margin:0 0 8px 0;">My e-Prescriptions</h4>
                     <div id="portalPrescriptionsList" style="font-size:13px; color:var(--color-text-muted); padding:8px 0;">Loading your prescriptions...</div>
                 </div>
                 <div class="card">
-                    <h4 style="margin:0 0 8px 0;">My Invoices &amp; Receipts</h4>
+                    <h4 id="portalBillsTitle" style="margin:0 0 8px 0;">My Invoices &amp; Receipts</h4>
                     <div id="portalBillsList" style="font-size:13px; color:var(--color-text-muted); padding:8px 0;">Loading your billing invoices...</div>
                 </div>
             </div>

@@ -96,4 +96,34 @@
             </div>
         </section>
 
+        <!-- ================= HR PAYROLL & PAYSLIPS TAB ================= -->
+        <section id="tab-payroll" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Staff Payroll &amp; Payslips</h2>
+                    <p class="module-subtitle">Calculate period pay from scheduled duty shifts and approved leaves</p>
+                </div>
+                <div class="page-header-actions" style="display:flex; gap:8px; align-items:center;">
+                    <input type="month" id="payrollMonthInput" class="form-control" style="max-width:165px;" aria-label="Payroll month">
+                    <button type="button" class="btn btn-primary" data-create-perm="people:create" onclick="window.hmsRunPayroll && window.hmsRunPayroll()">Run Payroll</button>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="table-header">
+                    <h3>Generated Staff Payslips</h3>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsLoadPayroll && window.hmsLoadPayroll()">Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr><th>Slip ID</th><th>Staff Member</th><th>Role</th><th>Period</th><th>Shifts</th><th>Leaves</th><th>Base Pay (₹)</th><th>Deductions (₹)</th><th>Net Pay (₹)</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody id="payrollTableBody">
+                            <tr><td colspan="10" class="empty-state-cell">Loading payroll records...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
         <!-- ================= INCIDENTS & CAPA TAB ================= -->

@@ -6,6 +6,8 @@
                 </div>
                 <div class="page-header-actions">
                     <button type="button" class="btn btn-primary" data-create-perm="finance:create" onclick="window.hmsFocusTabForm('billing','bill-patient-name','resetBillForm')">+ New bill</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-create-perm="finance:create" onclick="window.hmsAccrueIpdBeds && window.hmsAccrueIpdBeds()">Accrue IPD Beds</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-create-perm="finance:create" onclick="window.hmsOpenDayEndClosing && window.hmsOpenDayEndClosing()">Day-End Close</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More billing actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">
@@ -38,7 +40,21 @@
                             </div>
                         </div>
                         <details class="form-more-details" id="billMoreDetails">
-                            <summary>More details (room &amp; procedure / lab charges)</summary>
+                            <summary>More details (tariffs, package, room &amp; procedure charges)</summary>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                                <div class="form-group">
+                                    <label for="bill-tariff-select">Service Tariff (Master)</label>
+                                    <select id="bill-tariff-select" class="form-control">
+                                        <option value="">-- Optional Tariff --</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="bill-package-select">Health Package</label>
+                                    <select id="bill-package-select" class="form-control">
+                                        <option value="">-- Optional Package --</option>
+                                    </select>
+                                </div>
+                            </div>
                             <div class="form-group">
                                 <label for="bill-room">Room Charges (₹)</label>
                                 <input type="number" step="0.01" min="0" id="bill-room" class="form-control calc-total" value="0" placeholder="0.00">

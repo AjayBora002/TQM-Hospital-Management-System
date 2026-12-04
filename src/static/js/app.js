@@ -236,7 +236,9 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'prescriptions') { loadPrescriptions(); loadDoctorChoicesForRx(); loadMedicineChoicesForRx(); }
     if (tabId === 'staff') loadStaff();
     if (tabId === 'formulary') loadFormulary();
-    if (tabId === 'billing') loadBills();
+    if (tabId === 'billing') { loadBills(); window.hmsLoadBillingTariffsAndPackages && window.hmsLoadBillingTariffsAndPackages(); }
+    if (tabId === 'payroll') window.hmsLoadPayroll && window.hmsLoadPayroll();
+    if (tabId === 'reports') window.hmsLoadReport && window.hmsLoadReport();
     if (tabId === 'audit') loadAuditLogs();
     if (tabId === 'defects') loadDefects();
 
@@ -905,6 +907,9 @@ async function loadPatients(query = '') {
                 <td>
                     <div style="display:inline-flex; gap:4px; align-items:center;">
                         ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick='editPatient(${JSON.stringify(p)})'>Edit</button>` : ''}
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintUhidCard && window.hmsPrintUhidCard(${p.patient_id})" title="UHID Identity Card with QR">Card</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintWristband && window.hmsPrintWristband(${p.patient_id})" title="Inpatient Wristband Print">Band</button>
+                        ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenConsentCertModal && window.hmsOpenConsentCertModal(${p.patient_id})" title="Consents &amp; Medical/Fitness Certificates">Docs</button>` : ''}
                         ${canEdit && p.room_id ? `<button type="button" class="btn btn-warning btn-sm" onclick="openDischargeModal(${p.patient_id})" title="Discharge patient and clear room">Discharge</button>` : ''}
                         ${hasModulePermission(currentPermissions, 'front_office', 'delete') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeletePatient(${p.patient_id}, '${escapeHtml(p.full_name).replace(/'/g, "\\'")}')">Del</button>` : ''}
                     </div>
@@ -1715,8 +1720,8 @@ async function loadBills() {
     }
     const canEdit = hasModulePermission(currentPermissions, 'finance', 'edit') || hasModulePermission(currentPermissions, 'finance', 'create');
     tbody.innerHTML = data.map(b => `
-        <tr data-record-type="bill" data-record-id="${b.bill_id}" data-record-name="Bill #${b.bill_id} · ${escapeHtml(b.patient_name)}" data-status="${escapeHtml(b.payment_status)}">
-            <td><span class="mono-num" style="font-weight:600;">#${b.bill_id}</span></td>
+        <tr data-record-type="bill" data-record-id="${b.bill_id}" data-record-name="${escapeHtml(b.invoice_no || `Bill #${b.bill_id}`)} · ${escapeHtml(b.patient_name)}" data-status="${escapeHtml(b.payment_status)}">
+            <td><span class="mono-num" style="font-weight:600;">${escapeHtml(b.invoice_no || `#${b.bill_id}`)}</span></td>
             <td><strong>${escapeHtml(b.patient_name)}</strong></td>
             <td><span class="mono-num" style="font-weight:600;">₹${parseFloat(b.total_amount).toFixed(2)}</span></td>
             <td><span class="badge badge-info">${escapeHtml(b.payment_method)}</span></td>
@@ -1725,9 +1730,12 @@ async function loadBills() {
             <td><span class="mono-num">₹${parseFloat(b.consultation_charges).toFixed(2)}</span></td>
             <td><span class="mono-num">₹${parseFloat(b.medicine_charges).toFixed(2)}</span></td>
             <td>
-                <div style="display:inline-flex; gap:4px; align-items:center;">
+                <div style="display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap;">
                     ${canEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePaymentStatus(${b.bill_id}, '${b.payment_status}')">${b.payment_status === 'Paid' ? 'Mark Pending' : 'Mark Paid'}</button>` : ''}
                     <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenBillReceipt(${b.bill_id})">Receipt</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsShowUpiQr && window.hmsShowUpiQr(${b.bill_id})">UPI QR</button>
+                    ${canEdit && b.payment_status !== 'Paid' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsRequestBillDiscount && window.hmsRequestBillDiscount(${b.bill_id})">Disc Req</button>` : ''}
+                    ${canEdit && b.payment_status === 'Paid' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsRequestBillRefund && window.hmsRequestBillRefund(${b.bill_id})">Refund Req</button>` : ''}
                     ${hasModulePermission(currentPermissions, 'finance', 'delete') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteBill(${b.bill_id}, '${escapeHtml(b.patient_name).replace(/'/g, "\\'")}')">Del</button>` : ''}
                 </div>
             </td>
@@ -1771,11 +1779,15 @@ async function saveBill(e) {
         showToast('Please select a valid patient using auto-complete', true);
         return;
     }
+    const selTariff = document.getElementById('bill-tariff-select')?.value;
+    const selPackage = document.getElementById('bill-package-select')?.value;
     const payload = {
         patient_id: patientId,
         room_charges: parseFloat(document.getElementById('bill-room').value) || 0,
         consultation_charges: parseFloat(document.getElementById('bill-consult').value) || 0,
         medicine_charges: parseFloat(document.getElementById('bill-med').value) || 0,
+        tariff_ids: selTariff ? [Number(selTariff)] : [],
+        package_id: selPackage ? Number(selPackage) : null,
         payment_method: document.getElementById('bill-method').value,
         payment_status: document.getElementById('bill-status').value
     };
@@ -2078,6 +2090,8 @@ async function loadCurrentUser() {
 
                 // Setup 15-minute idle session tracking
                 setupIdleSession(data.idle_timeout_seconds || 900);
+                window.hmsRefreshNotificationBadge && window.hmsRefreshNotificationBadge();
+                window.hmsApplyPortalLang && window.hmsApplyPortalLang();
             }
         }
     } catch (e) {
@@ -2570,7 +2584,9 @@ async function loadAdmissions() {
                     </span>
                 </td>
                 <td>
+                    ${a.is_mlc ? `<span class="badge badge-danger" title="Medico-Legal Case">${escapeHtml(a.mlc_number || 'MLC')}</span>` : ''}
                     ${a.status === 'Admitted' ? `<button class="btn btn-warning btn-sm" onclick="openDischargeModal(${a.patient_id})" title="Discharge and clear bed"><svg class="inline-svg-ic" width="13" height="13"><use href="#ic-bed"/></svg> Discharge</button>` : '<span style="color:var(--text-muted); font-size:0.8rem;">Discharged</span>'}
+                    ${!a.is_mlc && hasModulePermission(currentPermissions, 'inpatient', 'create') ? `<button class="btn btn-secondary btn-sm" onclick="window.hmsFlagMlc && window.hmsFlagMlc(${a.admission_id})">MLC</button>` : ''}
                 </td>
             </tr>
         `).join('');
@@ -3812,7 +3828,12 @@ window.hmsLoadLab = async function() {
                 <td>${escapeHtml(l.category || 'Laboratory')}</td>
                 <td class="mono-num" style="font-size:12px; color:var(--color-text-muted);">${escapeHtml(refText)}</td>
                 <td>${escapeHtml(l.verified_by || 'Pending verification')}</td>
-                <td>${actionBtn}</td>
+                <td>
+                    <div style="display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap;">
+                        ${actionBtn}
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintLabBarcode && window.hmsPrintLabBarcode(${l.test_id})" title="Print Specimen Barcode Label">Barcode</button>
+                    </div>
+                </td>
             </tr>`;
         }).join('');
     } catch(e) {}
@@ -5295,7 +5316,7 @@ async function loadSpecializedDoctors() {
         const res = await fetch('/api/doctors');
         if (!res.ok) return;
         const list = await res.json();
-        const tbody = document.getElementById('specializedDoctorsTableBody');
+        const tbody = document.getElementById('specialized-doctors-table-body') || document.getElementById('specializedDoctorsTableBody');
         if (!tbody || !Array.isArray(list)) return;
         tbody.innerHTML = list.map(d => `
             <tr>
@@ -5925,4 +5946,345 @@ window.hmsViewDepartmentDetail = async function(deptId) {
     } catch (e) {
         bodyEl.innerHTML = '<p>Failed to load department detail.</p>';
     }
+};
+
+// ================= PHASE 5: BILLING, BARCODES, CARDS, HR PAYROLL, REPORTS & EN/HI =================
+window.hmsLoadBillingTariffsAndPackages = async function() {
+    try {
+        const tSel = document.getElementById('bill-tariff-select');
+        const pSel = document.getElementById('bill-package-select');
+        if (tSel && tSel.options.length <= 1) {
+            const res = await fetch('/api/tariffs');
+            if (res.ok) {
+                const tariffs = await res.json();
+                tSel.innerHTML = '<option value="">-- Optional Tariff --</option>' +
+                    (Array.isArray(tariffs) ? tariffs.filter(t => t.is_active).map(t => `<option value="${t.tariff_id}" data-amt="${t.amount}">${escapeHtml(t.service_name)} (₹${Number(t.amount).toFixed(2)})</option>`).join('') : '');
+            }
+        }
+        if (pSel && pSel.options.length <= 1 && hasModulePermission(currentPermissions, 'health_packages', 'view')) {
+            const res2 = await fetch('/api/health-packages');
+            if (res2.ok) {
+                const pkgs = await res2.json();
+                pSel.innerHTML = '<option value="">-- Optional Package --</option>' +
+                    (Array.isArray(pkgs) ? pkgs.map(pk => `<option value="${pk.package_id}" data-amt="${pk.price}">${escapeHtml(pk.package_name)} (₹${Number(pk.price).toFixed(2)})</option>`).join('') : '');
+            }
+        }
+    } catch (_) {}
+};
+
+window.hmsAccrueIpdBeds = async function() {
+    const res = await fetch('/api/bills/accrue-ipd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json();
+    showToast(data.message || data.error || 'IPD bed charges accrued', !res.ok);
+    if (res.ok) loadBills();
+};
+
+window.hmsShowUpiQr = async function(billId) {
+    const res = await fetch(`/api/bills/${billId}/upi-qr`);
+    const d = await res.json();
+    if (!res.ok) { showToast(d.error || 'Failed to generate QR', true); return; }
+    openPrintPreview(`
+        <div style="text-align:center; max-width:380px; margin:0 auto; font-family:sans-serif;">
+            <div style="background:#FFF8E7; border:1px solid #9A5B13; color:#9A5B13; padding:8px; font-size:12px; font-weight:600; margin-bottom:12px;">${escapeHtml(d.disclaimer)}</div>
+            <h3>UPI Payment — ${escapeHtml(d.invoice_no)}</h3>
+            <p><strong>${escapeHtml(d.patient_name)}</strong> · Amount: <span class="mono-num">₹${Number(d.amount).toFixed(2)}</span></p>
+            <div style="margin:14px auto;">${d.qr_svg}</div>
+            <div style="font-family:monospace; font-size:11px; color:var(--color-text-muted); word-break:break-all;">${escapeHtml(d.upi_uri)}</div>
+        </div>
+    `);
+};
+
+window.hmsRequestBillDiscount = async function(billId) {
+    const amtStr = window.prompt('Enter discount amount (₹) to queue for Four-Eyes approval:');
+    if (!amtStr) return;
+    const reason = window.prompt('Enter clinical/administrative reason for discount:');
+    if (!reason) return;
+    const res = await fetch(`/api/bills/${billId}/discount-request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ discount_amount: Number(amtStr), reason }),
+    });
+    const d = await res.json();
+    showToast(d.message || d.error || 'Submitted', !res.ok);
+};
+
+window.hmsRequestBillRefund = async function(billId) {
+    const reason = window.prompt('Enter reason for bill refund request (requires second-role approval):');
+    if (!reason) return;
+    const res = await fetch(`/api/bills/${billId}/refund-request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+    });
+    const d = await res.json();
+    showToast(d.message || d.error || 'Submitted', !res.ok);
+};
+
+window.hmsOpenDayEndClosing = async function() {
+    const res = await fetch('/api/bills/day-end');
+    const d = await res.json();
+    if (!res.ok) { showToast(d.error || 'Unable to load day-end summary', true); return; }
+    const t = d.today || {};
+    const html = `
+        <div style="font-family:sans-serif; max-width:520px; margin:0 auto;">
+            <h3>Cashier Day-End Closing Summary (Today)</h3>
+            <table style="width:100%; border-collapse:collapse; margin:12px 0; font-size:13px;">
+                <tr><th style="text-align:left; padding:6px; border:1px solid #ccc;">Cash</th><td style="padding:6px; border:1px solid #ccc;">₹${Number(t.Cash || 0).toFixed(2)}</td></tr>
+                <tr><th style="text-align:left; padding:6px; border:1px solid #ccc;">Card</th><td style="padding:6px; border:1px solid #ccc;">₹${Number(t.Card || 0).toFixed(2)}</td></tr>
+                <tr><th style="text-align:left; padding:6px; border:1px solid #ccc;">UPI</th><td style="padding:6px; border:1px solid #ccc;">₹${Number(t.UPI || 0).toFixed(2)}</td></tr>
+                <tr><th style="text-align:left; padding:6px; border:1px solid #ccc;">Insurance</th><td style="padding:6px; border:1px solid #ccc;">₹${Number(t.Insurance || 0).toFixed(2)}</td></tr>
+                <tr><th style="text-align:left; padding:6px; border:1px solid #ccc;">Total Collected (${t.bill_count || 0} bills)</th><td style="padding:6px; border:1px solid #ccc; font-weight:700;">₹${Number(t.total_collected || 0).toFixed(2)}</td></tr>
+            </table>
+            <button type="button" class="btn btn-primary" onclick="window.hmsConfirmDayEndClose()">Confirm &amp; Close Register</button>
+        </div>
+    `;
+    openPrintPreview(html);
+};
+
+window.hmsConfirmDayEndClose = async function() {
+    const res = await fetch('/api/bills/day-end', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ notes: 'Balanced cashier shift register' }) });
+    const d = await res.json();
+    showToast(d.message || d.error || 'Closed', !res.ok);
+};
+
+window.hmsPrintLabBarcode = async function(testId) {
+    const res = await fetch(`/api/lab-tests/${testId}/barcode`);
+    const d = await res.json();
+    if (!res.ok) { showToast(d.error || 'Failed to load barcode', true); return; }
+    openPrintPreview(`
+        <div style="border:1.5px solid #16201F; padding:14px; max-width:320px; margin:0 auto; text-align:center; background:#fff; color:#16201F;">
+            <div style="font-size:11px; color:#5B6663;">LABORATORY SPECIMEN LABEL</div>
+            <div style="font-weight:700; margin:4px 0;">${escapeHtml(d.patient_name || '')} (${escapeHtml(d.uhid || '')})</div>
+            <div style="font-size:12px; margin-bottom:8px;">${escapeHtml(d.test_name || '')}</div>
+            <div>${d.barcode_svg}</div>
+        </div>
+    `);
+};
+
+window.hmsPrintUhidCard = async function(patientId) {
+    const res = await fetch(`/api/patients/${patientId}/card`);
+    const d = await res.json();
+    if (!res.ok) { showToast(d.error || 'Cannot load UHID card', true); return; }
+    openPrintPreview(d.html);
+};
+
+window.hmsPrintWristband = async function(patientId) {
+    const res = await fetch(`/api/patients/${patientId}/wristband`);
+    const d = await res.json();
+    if (!res.ok) { showToast(d.error || 'Cannot load wristband', true); return; }
+    openPrintPreview(d.html);
+};
+
+window.hmsOpenConsentCertModal = async function(patientId) {
+    const tplName = window.prompt('Enter Consent / Certificate type (e.g. Surgical Consent v2.0, Medical, Fitness, Sick Leave, Referral Letter):', 'General Treatment Consent');
+    if (!tplName) return;
+    const tLow = tplName.toLowerCase();
+    if (['medical', 'fitness', 'sick leave', 'referral letter'].includes(tLow)) {
+        const mapped = tLow === 'medical' ? 'Medical' : tLow === 'fitness' ? 'Fitness' : tLow === 'sick leave' ? 'Sick Leave' : 'Referral Letter';
+        const diag = window.prompt('Enter Clinical Diagnosis / Summary:', 'Cleared for routine duties / Clinical follow-up') || 'Clinical review';
+        const today = new Date().toISOString().slice(0, 10);
+        const res = await fetch('/api/certificates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ patient_id: patientId, cert_type: mapped, start_date: today, end_date: today, diagnosis_summary: diag }),
+        });
+        const d = await res.json();
+        showToast(d.message || d.error || 'Issued', !res.ok);
+        if (res.ok && d.cert_id) window.open(`/api/certificates/${d.cert_id}/print`, '_blank');
+    } else {
+        const signer = window.prompt('Signed By (Patient / Guardian):', 'Self') || 'Self';
+        const res = await fetch('/api/consents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ patient_id: patientId, template_name: tplName, version: 'v2.0', signed_by: signer }),
+        });
+        const d = await res.json();
+        showToast(d.message || d.error || 'Consent saved', !res.ok);
+    }
+};
+
+window.hmsFlagMlc = async function(admId) {
+    const mlcNum = window.prompt('Enter Medico-Legal Case (MLC) Number:', `MLC-2026-${String(admId).padStart(4, '0')}`);
+    if (!mlcNum) return;
+    const ps = window.prompt('Enter Reporting Police Station:', 'Central Police Station');
+    if (!ps) return;
+    const res = await fetch('/api/mlc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ admission_id: admId, mlc_number: mlcNum, police_station: ps }),
+    });
+    const d = await res.json();
+    showToast(d.message || d.error || 'Updated', !res.ok);
+    if (res.ok) loadAdmissions();
+};
+
+window.hmsLoadPayroll = async function() {
+    const mInp = document.getElementById('payrollMonthInput');
+    if (mInp && !mInp.value) mInp.value = new Date().toISOString().slice(0, 7);
+    const res = await fetch('/api/people/payroll');
+    const tbody = document.getElementById('payrollTableBody');
+    if (!tbody || !res.ok) return;
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) {
+        renderTableEmptyRow(tbody, 10, 'No payroll runs generated yet', 'Select a month and click Run Payroll to generate staff payslips.');
+        return;
+    }
+    tbody.innerHTML = rows.map(r => `
+        <tr>
+            <td class="mono-num">#PAY-${r.payroll_id}</td>
+            <td><strong>${escapeHtml(r.staff_name)}</strong></td>
+            <td>${escapeHtml(r.staff_role)}</td>
+            <td class="mono-num">${escapeHtml(r.pay_period)}</td>
+            <td class="mono-num">${r.shifts_worked}</td>
+            <td class="mono-num">${r.leave_days}</td>
+            <td class="mono-num">₹${Number(r.base_pay).toFixed(2)}</td>
+            <td class="mono-num">₹${Number(r.deductions).toFixed(2)}</td>
+            <td class="mono-num"><strong>₹${Number(r.net_pay).toFixed(2)}</strong></td>
+            <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsViewPayslip(${r.payroll_id})">Payslip</button></td>
+        </tr>
+    `).join('');
+};
+
+window.hmsRunPayroll = async function() {
+    const period = document.getElementById('payrollMonthInput')?.value || new Date().toISOString().slice(0, 7);
+    const res = await fetch('/api/people/payroll/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pay_period: period }),
+    });
+    const d = await res.json();
+    showToast(d.message || d.error || 'Payroll generated', !res.ok);
+    if (res.ok) window.hmsLoadPayroll();
+};
+
+window.hmsViewPayslip = async function(pid) {
+    const res = await fetch(`/api/people/payroll/${pid}/payslip`);
+    const d = await res.json();
+    if (!res.ok) { showToast(d.error || 'Payslip not found', true); return; }
+    openPrintPreview(d.html);
+};
+
+window.hmsLoadReport = async function() {
+    const mod = document.getElementById('reportModuleSelect')?.value || 'patients';
+    const sd = document.getElementById('reportStartDate')?.value || '';
+    const ed = document.getElementById('reportEndDate')?.value || '';
+    const qs = new URLSearchParams({ format: 'json' });
+    if (sd) qs.set('start_date', sd);
+    if (ed) qs.set('end_date', ed);
+    const res = await fetch(`/api/reports/${mod}?${qs.toString()}`);
+    const thead = document.getElementById('reportsTableHead');
+    const tbody = document.getElementById('reportsTableBody');
+    if (!res.ok || !thead || !tbody) return;
+    const d = await res.json();
+    window._lastReportData = d;
+    const cols = d.columns || [];
+    const rows = d.rows || [];
+    thead.innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c.replace(/_/g, ' ').toUpperCase())}</th>`).join('')}</tr>`;
+    if (!rows.length) {
+        renderTableEmptyRow(tbody, cols.length || 1, 'No records match this date range');
+        return;
+    }
+    tbody.innerHTML = rows.map(r => `<tr>${cols.map(c => `<td class="mono-num">${escapeHtml(String(r[c] ?? ''))}</td>`).join('')}</tr>`).join('');
+};
+
+window.hmsExportReport = function(fmt) {
+    const mod = document.getElementById('reportModuleSelect')?.value || 'patients';
+    const sd = document.getElementById('reportStartDate')?.value || '';
+    const ed = document.getElementById('reportEndDate')?.value || '';
+    const qs = new URLSearchParams({ format: fmt });
+    if (sd) qs.set('start_date', sd);
+    if (ed) qs.set('end_date', ed);
+    window.location.href = `/api/reports/${mod}?${qs.toString()}`;
+};
+
+window.hmsPrintReport = function() {
+    const d = window._lastReportData;
+    if (!d) { showToast('Generate a report first', true); return; }
+    const cols = d.columns || [];
+    const rows = d.rows || [];
+    openPrintPreview(`
+        <div style="font-family:sans-serif;">
+            <h3>${escapeHtml(d.hospital_name || '')} — ${escapeHtml(d.title || '')}</h3>
+            <p style="font-size:12px;">Rows: ${rows.length} · Filter: ${escapeHtml(d.start_date || 'Start')} to ${escapeHtml(d.end_date || 'Today')}</p>
+            <table style="width:100%; border-collapse:collapse; font-size:11px;">
+                <thead><tr>${cols.map(c => `<th style="border:1px solid #ccc; padding:4px; text-align:left;">${escapeHtml(c)}</th>`).join('')}</tr></thead>
+                <tbody>${rows.map(r => `<tr>${cols.map(c => `<td style="border:1px solid #ccc; padding:4px;">${escapeHtml(String(r[c] ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody>
+            </table>
+        </div>
+    `);
+};
+
+window.hmsRefreshNotificationBadge = async function() {
+    try {
+        const res = await fetch('/api/notifications');
+        if (!res.ok) return;
+        const d = await res.json();
+        const badge = document.getElementById('notifBadge');
+        if (badge) badge.textContent = d.unread_count ?? 0;
+    } catch (_) {}
+};
+
+window.hmsOpenNotificationsModal = async function() {
+    const res = await fetch('/api/notifications');
+    if (!res.ok) { showToast('Unable to load notifications', true); return; }
+    const d = await res.json();
+    const items = d.items || [];
+    const listHtml = items.length ? items.map(n => `
+        <div style="padding:8px; border-bottom:1px solid var(--color-bg-muted); font-size:12px;">
+            <span class="badge ${n.severity === 'warning' ? 'badge-warning' : 'badge-info'}">${escapeHtml(n.category)}</span>
+            <strong style="margin-left:6px;">${escapeHtml(n.title)}</strong>
+            <div style="color:var(--color-text-muted); margin-top:2px;">${escapeHtml(n.message)}</div>
+        </div>
+    `).join('') : '<p style="font-size:13px;">No unread notifications.</p>';
+    openPrintPreview(`
+        <div style="max-width:560px; margin:0 auto;">
+            <h3>In-App Reminders &amp; Notifications</h3>
+            <div style="padding:8px; background:var(--color-bg-subtle); border:1px solid var(--color-bg-muted); font-size:12px; margin-bottom:10px;">
+                ${escapeHtml(d.gateway_label || 'SMS/WhatsApp Gateway: Not Connected (Offline Stub)')}
+            </div>
+            <div>${listHtml}</div>
+        </div>
+    `);
+};
+
+window.hmsPortalLang = localStorage.getItem('hms-portal-lang') || 'en';
+window.hmsTogglePortalLang = function() {
+    window.hmsPortalLang = (window.hmsPortalLang === 'en') ? 'hi' : 'en';
+    localStorage.setItem('hms-portal-lang', window.hmsPortalLang);
+    window.hmsApplyPortalLang();
+};
+
+window.hmsApplyPortalLang = function() {
+    const lang = window.hmsPortalLang || 'en';
+    const dict = {
+        en: {
+            heading: 'Patient Self-Service Health Portal',
+            sub: 'View your confirmed appointments, verified laboratory diagnostic results, active e-prescriptions, and billing receipts.',
+            refresh: 'Refresh My Records',
+            toggle: 'Language: EN / हिंदी',
+            appts: 'My Appointments',
+            labs: 'My Verified Lab Reports',
+            rx: 'My e-Prescriptions',
+            bills: 'My Invoices & Receipts',
+        },
+        hi: {
+            heading: 'रोगी स्वयं-सेवा स्वास्थ्य पोर्टल',
+            sub: 'अपनी निर्धारित नियुक्तियाँ, सत्यापित लैब रिपोर्ट, सक्रिय नुस्खे और बिल रसीदें देखें।',
+            refresh: 'रिकॉर्ड रिफ्रेश करें',
+            toggle: 'भाषा: हिंदी / EN',
+            appts: 'मेरी नियुक्तियाँ',
+            labs: 'मेरी सत्यापित लैब रिपोर्ट',
+            rx: 'मेरे ई-नुस्खे (दवाइयाँ)',
+            bills: 'मेरे बिल और रसीदें',
+        },
+    }[lang] || {};
+    const set = (id, v) => { const el = document.getElementById(id); if (el && v) el.textContent = v; };
+    set('portalHeadingText', dict.heading);
+    set('portalSubtitleText', dict.sub);
+    set('portalRefreshBtn', dict.refresh);
+    set('portalLangToggleBtn', dict.toggle);
+    set('portalApptTitle', dict.appts);
+    set('portalLabTitle', dict.labs);
+    set('portalRxTitle', dict.rx);
+    set('portalBillsTitle', dict.bills);
 };
