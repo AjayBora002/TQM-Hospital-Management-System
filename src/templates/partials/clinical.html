@@ -82,7 +82,7 @@
                     <div class="table-header">
                         <h3>Prescription History & Medical Orders</h3>
                         <div style="display: flex; gap: 8px; align-items: center;">
-                            <input type="text" class="search-input" id="search-prescriptions" placeholder="Search patient or medicine..." oninput="filterPrescriptionsTable(this.value)">
+                            <input type="text" class="search-input" id="search-prescriptions" aria-label="Search prescriptions" placeholder="Search patient or medicine..." oninput="filterPrescriptionsTable(this.value)">
                         </div>
                     </div>
                     <div class="table-responsive">
@@ -194,7 +194,7 @@
                 </div>
             </div>
             <div style="margin-bottom:16px; display:flex; gap:12px; align-items:center;">
-                <input type="text" id="emrSearchPatientInput" class="form-control" placeholder="Search patient name or UHID (or pick from / Recent)..." style="max-width:420px;">
+                <input type="text" id="emrSearchPatientInput" aria-label="Search patient EMR" class="form-control" placeholder="Search patient name or UHID (or pick from / Recent)..." style="max-width:420px;">
             </div>
             <div id="emrTimelineContainer">
                 <div class="empty-state-box">

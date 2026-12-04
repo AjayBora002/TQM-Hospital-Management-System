@@ -189,8 +189,8 @@
                         <p style="color:var(--text-muted); font-size:0.8rem;">Clinical specialties, qualifications, consultation fees & OPD rooms</p>
                     </div>
                     <div style="display:flex; gap:10px; align-items:center;">
-                        <label style="font-size:0.82rem; font-weight:600;">Filter Dept:</label>
-                        <select id="doc-dept-filter" class="form-control" style="width:auto; font-size:0.84rem;" onchange="loadSpecializedDoctors(this.value)">
+                        <label for="doc-dept-filter" style="font-size:0.82rem; font-weight:600;">Filter Dept:</label>
+                        <select id="doc-dept-filter" aria-label="Filter doctors by department" class="form-control" style="width:auto; font-size:0.84rem;" onchange="loadSpecializedDoctors(this.value)">
                             <option value="">All Departments</option>
                             {% for dept in departments %}
                             <option value="{{ dept }}">{{ dept }}</option>
@@ -465,8 +465,8 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label>Patient Comments &amp; Observations</label>
-                            <textarea id="fb-comments" class="form-control" rows="2" placeholder="Feedback, compliment, or grievance details..."></textarea>
+                            <label for="fb-comments">Patient Comments &amp; Observations *</label>
+                            <textarea id="fb-comments" class="form-control" rows="2" required placeholder="Feedback, compliment, or grievance details..."></textarea>
                         </div>
                         <div class="form-actions">
                             <button type="submit" class="btn btn-primary">Submit Feedback</button>

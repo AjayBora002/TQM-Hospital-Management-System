@@ -1482,22 +1482,31 @@ function confirmDeleteRoom(id) {
 
 // --- STAFF API ---
 async function loadStaff() {
-    const res = await fetch('/api/staff');
-    const data = await res.json();
-    const tbody = document.getElementById('staff-table-body');
-    tbody.innerHTML = data.map(s => `
+    if (!hasModulePermission(currentPermissions, 'people', 'view')) return;
+    try {
+        const res = await fetch('/api/staff');
+        if (!res.ok) return;
+        const data = await res.json();
+        const tbody = document.getElementById('staff-table-body');
+        if (!tbody) return;
+        if (!Array.isArray(data) || !data.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="empty-state-cell">No staff directory records found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(s => `
         <tr>
             <td><strong>#${s.staff_id}</strong></td>
-            <td>${s.full_name}</td>
-            <td><span class="badge badge-info">${s.role}</span></td>
-            <td>${s.shift}</td>
-            <td>${s.phone}</td>
+            <td>${escapeHtml(s.full_name)}</td>
+            <td><span class="badge badge-info">${escapeHtml(s.role)}</span></td>
+            <td>${escapeHtml(s.shift || '-')}</td>
+            <td>${escapeHtml(s.phone || '-')}</td>
             <td>
                 <button class="btn btn-secondary btn-sm" onclick='editStaff(${JSON.stringify(s)})'>Edit</button>
                 <button class="btn btn-danger btn-sm" onclick="confirmDeleteStaff(${s.staff_id})">Del</button>
             </td>
         </tr>
     `).join('');
+    } catch (_) {}
 }
 
 async function saveStaff(e) {
@@ -1786,37 +1795,57 @@ function confirmDeleteBill(id, patientName = '') {
 
 // --- AUDIT LOG API ---
 async function loadAuditLogs() {
-    const res = await fetch('/api/audit');
-    const data = await res.json();
-    const tbody = document.getElementById('audit-table-body');
-    tbody.innerHTML = data.map(a => `
+    if (!hasModulePermission(currentPermissions, 'admin', 'view') && !hasModulePermission(currentPermissions, 'quality', 'view')) return;
+    try {
+        const res = await fetch('/api/audit');
+        const tbody = document.getElementById('audit-table-body');
+        if (!tbody) return;
+        if (!res.ok) {
+            tbody.innerHTML = '<tr><td colspan="7" class="empty-state-cell">Audit log access restricted for this role.</td></tr>';
+            return;
+        }
+        const data = await res.json();
+        if (!Array.isArray(data) || !data.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="empty-state-cell">No audit trail entries recorded yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(a => `
         <tr>
             <td><strong>#${a.log_id}</strong></td>
-            <td>${a.timestamp}</td>
-            <td><code>${a.table_name}</code></td>
+            <td>${escapeHtml(a.timestamp)}</td>
+            <td><code>${escapeHtml(a.table_name)}</code></td>
             <td>${a.record_id || '-'}</td>
-            <td><span class="badge ${a.action === 'INSERT' ? 'badge-success' : a.action === 'UPDATE' ? 'badge-warning' : 'badge-danger'}">${a.action}</span></td>
-            <td>${a.details || '-'}</td>
-            <td>${a.performed_by}</td>
+            <td><span class="badge ${a.action === 'INSERT' ? 'badge-success' : a.action === 'UPDATE' ? 'badge-warning' : 'badge-danger'}">${escapeHtml(a.action)}</span></td>
+            <td>${escapeHtml(a.details || '-')}</td>
+            <td>${escapeHtml(a.performed_by)}</td>
         </tr>
     `).join('');
+    } catch (_) {}
 }
 
 // --- DEFECT CHECKSHEET API ---
 async function loadDefects() {
-    const res = await fetch('/api/defects');
-    const data = await res.json();
-    const tbody = document.getElementById('defects-table-body');
-    tbody.innerHTML = data.map(d => `
+    try {
+        const res = await fetch('/api/defects');
+        const tbody = document.getElementById('defects-table-body');
+        if (!tbody) return;
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data) || !data.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="empty-state-cell">No quality defects logged on checksheet yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.map(d => `
         <tr>
             <td><strong>#${d.defect_id}</strong></td>
-            <td>${d.logged_at}</td>
-            <td><span class="badge badge-purple">${d.category}</span></td>
-            <td><span class="badge ${d.severity === 'Critical' ? 'badge-danger' : d.severity === 'High' ? 'badge-warning' : 'badge-info'}">${d.severity}</span></td>
-            <td><span class="badge badge-warning">${d.status}</span></td>
-            <td>${d.description}</td>
+            <td>${escapeHtml(d.logged_at)}</td>
+            <td><span class="badge badge-purple">${escapeHtml(d.category)}</span></td>
+            <td><span class="badge ${d.severity === 'Critical' ? 'badge-danger' : d.severity === 'High' ? 'badge-warning' : 'badge-info'}">${escapeHtml(d.severity)}</span></td>
+            <td><span class="badge badge-warning">${escapeHtml(d.status)}</span></td>
+            <td>${escapeHtml(d.description)}</td>
         </tr>
     `).join('');
+    } catch (_) {}
 }
 
 async function saveDefect(e) {
@@ -2315,8 +2344,15 @@ async function executeSwitchRole() {
 window.executeSwitchRole = executeSwitchRole;
 
 function toggleSidebar() {
-    const sb = document.getElementById('appSidebar');
-    if (sb) sb.classList.toggle('collapsed');
+    const sidebar = document.getElementById('appSidebar');
+    const overlay = document.getElementById('sidebarOverlay');
+    if (!sidebar) return;
+    if (window.innerWidth <= 820) {
+        sidebar.classList.toggle('mobile-open');
+        if (overlay) overlay.classList.toggle('active');
+    } else {
+        sidebar.classList.toggle('collapsed');
+    }
 }
 window.toggleSidebar = toggleSidebar;
 
@@ -2542,6 +2578,12 @@ function filterPrescriptionsTable(query) {
 }
 
 async function loadDoctorChoicesForRx() {
+    if (!hasModulePermission(currentPermissions, 'front_office', 'view') &&
+        !hasModulePermission(currentPermissions, 'clinical', 'view') &&
+        !hasModulePermission(currentPermissions, 'opd_desk', 'view') &&
+        !hasModulePermission(currentPermissions, 'admin', 'view')) {
+        return;
+    }
     try {
         const res = await fetch('/api/doctors/choices');
         if (res.ok) {
@@ -3183,20 +3225,32 @@ function printPrescriptionSlip(rx) {
 window.printPrescriptionSlip = printPrescriptionSlip;
 
 // ================= NEW MODULES INTEGRATION DISPATCHERS =================
+function renderTableEmptyRow(tbody, colspan, title, hint = '') {
+    if (!tbody) return;
+    const html = (window.hmsUiPolish && typeof window.hmsUiPolish.renderEmptyStateHtml === 'function')
+        ? window.hmsUiPolish.renderEmptyStateHtml(title, hint)
+        : escapeHtml(title);
+    tbody.innerHTML = `<tr><td colspan="${colspan}" class="empty-state-cell">${html}</td></tr>`;
+}
+
 window.hmsLoadVisitors = async function() {
     try {
         const res = await fetch('/api/visitors');
-        const list = await res.json();
         const tbody = document.getElementById('visitorsTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 7, 'No active visitor passes issued', 'Issue a visitor pass from the form on the left.');
+            return;
+        }
         tbody.innerHTML = list.map(v => `
             <tr>
                 <td><strong>#VIS-${String(v.visitor_id).padStart(4, '0')}</strong></td>
                 <td>${escapeHtml(v.visitor_name)}</td>
                 <td>${escapeHtml(v.patient_name || 'Inpatient')}</td>
-                <td><span class="badge badge-info">${escapeHtml(v.room_number || 'Room 101')}</span></td>
-                <td>${v.check_in_time}</td>
-                <td><span class="badge ${v.status === 'Checked In' ? 'badge-success' : 'badge-neutral'}">${v.status}</span></td>
+                <td><span class="badge badge-info">${escapeHtml(v.room_number || 'Reception')}</span></td>
+                <td>${escapeHtml(v.check_in_time || '-')}</td>
+                <td><span class="badge ${v.status === 'Checked In' ? 'badge-success' : 'badge-neutral'}">${escapeHtml(v.status)}</span></td>
                 <td>
                     ${v.status === 'Checked In' ? `<button class="btn btn-sm btn-secondary" onclick="window.hmsCheckOutVisitor(${v.visitor_id})">Check Out</button>` : 'Checked Out'}
                 </td>
@@ -3209,9 +3263,10 @@ window.hmsSaveVisitor = async function(e) {
     e.preventDefault();
     const payload = {
         patient_id: window.currentPatientContext ? window.currentPatientContext.patient_id : 1,
-        visitor_name: document.getElementById('vis-name').value,
-        phone: document.getElementById('vis-phone').value,
-        relation: document.getElementById('vis-relation').value
+        patient_uhid: (document.getElementById('vis-patient-input')?.value || '').trim(),
+        visitor_name: (document.getElementById('vis-name')?.value || '').trim(),
+        phone: (document.getElementById('vis-phone')?.value || '').trim(),
+        relation: (document.getElementById('vis-relation')?.value || 'Visitor').trim()
     };
     try {
         const res = await fetch('/api/visitors', {
@@ -3224,7 +3279,8 @@ window.hmsSaveVisitor = async function(e) {
             document.getElementById('visitor-form').reset();
             window.hmsLoadVisitors();
         } else {
-            showToast('Failed to issue visitor pass', true);
+            const err = await res.json().catch(() => ({}));
+            showToast(err.error || 'Failed to issue visitor pass', true);
         }
     } catch(err) { showToast('Error issuing pass', true); }
 };
@@ -3245,6 +3301,10 @@ window.hmsLoadTriage = async function() {
         const list = Array.isArray(data) ? data : (data.queue || []);
         const tbody = document.getElementById('triageTableBody');
         if (!tbody) return;
+        if (!list.length) {
+            renderTableEmptyRow(tbody, 6, 'Triage queue is currently empty', 'New arrival assessments appear here immediately.');
+            return;
+        }
         tbody.innerHTML = list.map(t => `
             <tr>
                 <td>${escapeHtml(t.created_at || t.arrival_time || 'Just now')}</td>
@@ -3439,20 +3499,24 @@ window.hmsLoadEmergency = async function() {
 window.hmsLoadIcu = async function() {
     try {
         const res = await fetch('/api/icu');
-        const list = await res.json();
         const tbody = document.getElementById('icuTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 9, 'No ICU flowsheet logs recorded yet', 'Admitted ICU beds will display ventilator and vitals logs here.');
+            return;
+        }
         tbody.innerHTML = list.map(l => `
             <tr>
-                <td>${l.logged_at}</td>
-                <td><strong>${escapeHtml(l.patient_name || 'Patient')}</strong> (${escapeHtml(l.room_number || 'ICU-1')})</td>
-                <td>${l.heart_rate} bpm</td>
-                <td>${l.bp_systolic}/${l.bp_diastolic} (${l.map_bp || '-'})</td>
-                <td>${l.spo2}%</td>
-                <td>${escapeHtml(l.vent_mode || 'Room Air')} / ${l.fio2 || 21}%</td>
+                <td>${escapeHtml(l.logged_at)}</td>
+                <td><strong>${escapeHtml(l.patient_name || 'Patient')}</strong> (${escapeHtml(l.room_number || 'ICU')})</td>
+                <td>${escapeHtml(String(l.heart_rate ?? '-'))}</td>
+                <td>${escapeHtml(String(l.bp_systolic ?? '-'))}/${escapeHtml(String(l.bp_diastolic ?? '-'))} (${escapeHtml(String(l.map_bp || '-'))})</td>
+                <td>${escapeHtml(String(l.spo2 ?? '-'))}</td>
+                <td>${escapeHtml(l.vent_mode || 'Room Air')} / ${l.fio2 ?? 21}%</td>
                 <td>${escapeHtml(l.inotropes || 'None')}</td>
-                <td>${l.gcs_score}/15</td>
-                <td>${l.urine_output_ml || 0} mL</td>
+                <td>${l.gcs_score ? `${l.gcs_score}/15` : '-'}</td>
+                <td>${l.urine_output_ml ?? 0} mL</td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -3461,19 +3525,23 @@ window.hmsLoadIcu = async function() {
 window.hmsLoadOt = async function() {
     try {
         const res = await fetch('/api/ot');
-        const list = await res.json();
         const tbody = document.getElementById('otTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 9, 'No surgical procedures scheduled today', 'Scheduled OT theatre cases and WHO safety checklists appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(o => `
             <tr>
-                <td><strong style="color:#0f766e;">${escapeHtml(o.theatre_name || 'OT-1')}</strong></td>
-                <td>${o.scheduled_time}</td>
+                <td><strong style="color:#0f766e;">${escapeHtml(o.theatre_name || o.ot_room || 'OT-1')}</strong></td>
+                <td>${escapeHtml(o.scheduled_time || o.scheduled_start || '-')}</td>
                 <td>${escapeHtml(o.patient_name || 'Inpatient')}</td>
                 <td><strong>${escapeHtml(o.procedure_name)}</strong></td>
                 <td>${escapeHtml(o.surgeon_name || 'Lead Surgeon')}</td>
-                <td>${escapeHtml(o.anaesthetist_name || 'Anaesthetist')}</td>
+                <td>${escapeHtml(o.anaesthetist_name || o.anesthetist_name || 'Anaesthetist')}</td>
                 <td><span class="badge badge-success">✓ Sign In Verified</span></td>
-                <td><span class="badge badge-info">${o.status}</span></td>
+                <td><span class="badge badge-info">${escapeHtml(o.status)}</span></td>
                 <td>
                     <button class="btn btn-sm btn-secondary" onclick="showToast('WHO Safety Checklist: Pre-op Time Out confirmed.')">Checklist</button>
                 </td>
@@ -3484,20 +3552,24 @@ window.hmsLoadOt = async function() {
 
 window.hmsLoadRadiology = async function() {
     try {
-        const res = await fetch('/api/radiology');
-        const list = await res.json();
+        const res = await fetch('/api/radiology/orders');
         const tbody = document.getElementById('radiologyTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 9, 'No radiology imaging orders pending', 'Diagnostic imaging requests appear here once ordered.');
+            return;
+        }
         tbody.innerHTML = list.map(r => `
             <tr>
                 <td><strong>#RAD-${String(r.order_id).padStart(4, '0')}</strong></td>
                 <td>${escapeHtml(r.patient_name || 'Patient')}</td>
-                <td><span class="badge badge-info" style="font-weight:bold;">${r.modality}</span></td>
+                <td><span class="badge badge-info" style="font-weight:bold;">${escapeHtml(r.modality)}</span></td>
                 <td>${escapeHtml(r.body_part)}</td>
-                <td>${escapeHtml(r.ordered_by || 'Doctor')}</td>
-                <td>${escapeHtml(r.radiologist_name || 'Dr. Vivek Radiologist')}</td>
-                <td><span class="badge ${r.status === 'Reported' ? 'badge-success' : 'badge-warning'}">${r.status}</span></td>
-                <td style="font-size:12px; max-width:250px;">${escapeHtml(r.findings || 'Scan interpretation pending')}</td>
+                <td>${escapeHtml(r.ordering_doctor_name || r.ordered_by || 'Doctor')}</td>
+                <td>${escapeHtml(r.radiologist_name || 'Pending Assignment')}</td>
+                <td><span class="badge ${r.status === 'Reported' ? 'badge-success' : 'badge-warning'}">${escapeHtml(r.status)}</span></td>
+                <td style="font-size:12px; max-width:250px;">${escapeHtml(r.findings || r.clinical_indication || 'Scan interpretation pending')}</td>
                 <td>
                     ${r.status === 'Reported' ? `<button class="btn btn-sm btn-secondary" onclick="showToast('Viewing DICOM scan series...')">View DICOM</button>` : `<button class="btn btn-sm btn-primary" onclick="showToast('Entering radiologist findings...')">Report</button>`}
                 </td>
@@ -3657,20 +3729,24 @@ window.hmsLoadBloodBank = async function() {
         }
 
         const reqRes = await fetch('/api/blood-bank/requests');
-        const reqs = await reqRes.json();
         const reqTbody = document.getElementById('bloodRequestsTableBody');
-        if (reqTbody) {
-            reqTbody.innerHTML = reqs.map(r => `
+        if (reqTbody && reqRes.ok) {
+            const reqs = await reqRes.json();
+            if (!Array.isArray(reqs) || !reqs.length) {
+                renderTableEmptyRow(reqTbody, 7, 'No pending blood cross-match requests', 'New ward or OT blood component requests appear here.');
+            } else {
+                reqTbody.innerHTML = reqs.map(r => `
                 <tr>
                     <td>#BB-${r.request_id}</td>
                     <td>${escapeHtml(r.patient_name || 'Patient')}</td>
-                    <td><strong style="color:#b91c1c;">${r.blood_group}</strong></td>
+                    <td><strong style="color:#b91c1c;">${escapeHtml(r.blood_group)}</strong></td>
                     <td>${r.units_requested}</td>
-                    <td><span class="badge ${r.urgency.includes('STAT') ? 'badge-danger' : 'badge-warning'}">${r.urgency}</span></td>
-                    <td><span class="badge badge-success">${r.status}</span></td>
+                    <td><span class="badge ${String(r.urgency || '').includes('STAT') ? 'badge-danger' : 'badge-warning'}">${escapeHtml(r.urgency || 'Routine')}</span></td>
+                    <td><span class="badge badge-success">${escapeHtml(r.status)}</span></td>
                     <td><button class="btn btn-sm btn-primary" onclick="showToast('Issuing compatible cross-matched unit...')">Issue Unit</button></td>
                 </tr>
             `).join('');
+            }
         }
     } catch(e) {}
 };
@@ -3678,19 +3754,23 @@ window.hmsLoadBloodBank = async function() {
 window.hmsLoadTransfers = async function() {
     try {
         const res = await fetch('/api/transfers');
-        const list = await res.json();
         const tbody = document.getElementById('transfersTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 8, 'No bed or ward transfers recorded yet', 'Inpatient room transfers appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(t => `
             <tr>
                 <td>#TR-${t.transfer_id}</td>
                 <td>${escapeHtml(t.patient_name || 'Patient')}</td>
-                <td>${t.from_room}</td>
-                <td><strong style="color:#0f766e;">${t.to_room}</strong></td>
+                <td>${escapeHtml(t.from_room)}</td>
+                <td><strong style="color:#0f766e;">${escapeHtml(t.to_room)}</strong></td>
                 <td>${escapeHtml(t.reason)}</td>
                 <td>${escapeHtml(t.authorized_by || 'Ward Sister')}</td>
-                <td>${t.transferred_at}</td>
-                <td><span class="badge badge-success">Completed</span></td>
+                <td>${escapeHtml(t.transferred_at)}</td>
+                <td><span class="badge badge-success">${escapeHtml(t.status || 'Completed')}</span></td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -3719,10 +3799,15 @@ window.hmsLoadHandovers = async function() {
 window.hmsLoadDischarges = async function() {
     try {
         const res = await fetch('/api/admissions');
-        const list = await res.json();
         const tbody = document.getElementById('dischargeSummariesTableBody');
-        if (!tbody) return;
-        tbody.innerHTML = list.filter(a => a.status === 'Discharged').map(a => `
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        const discharged = Array.isArray(list) ? list.filter(a => a.status === 'Discharged') : [];
+        if (!discharged.length) {
+            renderTableEmptyRow(tbody, 8, 'No finalized discharge summaries yet', 'Completed inpatient discharges will appear here for printing.');
+            return;
+        }
+        tbody.innerHTML = discharged.map(a => `
             <tr>
                 <td>#ADM-${a.admission_id}</td>
                 <td><strong>${escapeHtml(a.patient_name)}</strong></td>
@@ -3762,19 +3847,23 @@ window.hmsLoadStores = async function() {
 
 window.hmsLoadAdvances = async function() {
     try {
-        const res = await fetch('/api/advances');
-        const list = await res.json();
+        const res = await fetch('/api/finance/advance-deposits');
         const tbody = document.getElementById('advancesTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 8, 'No advance deposits recorded yet', 'Inpatient security deposits and receipts appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(a => `
             <tr>
-                <td><strong>#ADV-${String(a.receipt_id).padStart(4, '0')}</strong></td>
+                <td><strong>#ADV-${String(a.deposit_id ?? a.receipt_id ?? 0).padStart(4, '0')}</strong></td>
                 <td>${escapeHtml(a.patient_name || 'Inpatient')}</td>
-                <td>#ADM-${a.admission_id}</td>
-                <td><strong>₹${Number(a.amount).toLocaleString('en-IN')}</strong></td>
-                <td><span class="badge badge-info">${a.payment_mode}</span></td>
-                <td>${escapeHtml(a.collected_by || 'Cashier Desk')}</td>
-                <td>${a.created_at}</td>
+                <td>${a.admission_id ? `#ADM-${a.admission_id}` : 'OPD'}</td>
+                <td><strong>₹${Number(a.amount || 0).toLocaleString('en-IN')}</strong></td>
+                <td><span class="badge badge-info">${escapeHtml(a.payment_method || a.payment_mode || 'Cash')}</span></td>
+                <td>${escapeHtml(a.received_by || a.collected_by || 'Cashier Desk')}</td>
+                <td>${escapeHtml(a.receipt_date || a.created_at || '-')}</td>
                 <td><button class="btn btn-sm btn-secondary" onclick="showToast('Printing Advance Receipt...')">Print Receipt</button></td>
             </tr>
         `).join('');
@@ -3783,20 +3872,24 @@ window.hmsLoadAdvances = async function() {
 
 window.hmsLoadInsurance = async function() {
     try {
-        const res = await fetch('/api/insurance');
-        const list = await res.json();
+        const res = await fetch('/api/finance/insurance-claims');
         const tbody = document.getElementById('insuranceClaimsTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 9, 'No TPA / insurance claims filed yet', 'Cashless pre-authorizations and claims appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(c => `
             <tr>
-                <td><strong>${c.claim_number}</strong></td>
+                <td><strong>${escapeHtml(c.claim_number || `#CLM-${c.claim_id}`)}</strong></td>
                 <td>${escapeHtml(c.patient_name || 'Patient')}</td>
-                <td>${escapeHtml(c.tpa_company)}</td>
-                <td>${c.policy_number}</td>
-                <td>₹${Number(c.estimated_amount).toLocaleString('en-IN')}</td>
+                <td>${escapeHtml(c.tpa_name || c.tpa_company || '-')}</td>
+                <td>${escapeHtml(c.policy_number || '-')}</td>
+                <td>₹${Number(c.claim_amount ?? c.estimated_amount ?? 0).toLocaleString('en-IN')}</td>
                 <td>₹${Number(c.approved_amount || 0).toLocaleString('en-IN')}</td>
-                <td><span class="badge badge-success">${c.pre_auth_status}</span></td>
-                <td><span class="badge badge-info">${c.claim_status}</span></td>
+                <td><span class="badge badge-success">${escapeHtml(c.pre_auth_status || 'Pending')}</span></td>
+                <td><span class="badge badge-info">${escapeHtml(c.claim_status || 'Submitted')}</span></td>
                 <td><button class="btn btn-sm btn-secondary" onclick="showToast('Opening claim document package...')">Manage</button></td>
             </tr>
         `).join('');
@@ -3805,20 +3898,24 @@ window.hmsLoadInsurance = async function() {
 
 window.hmsLoadHousekeeping = async function() {
     try {
-        const res = await fetch('/api/housekeeping');
-        const list = await res.json();
+        const res = await fetch('/api/support/housekeeping');
         const tbody = document.getElementById('housekeepingTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 9, 'No housekeeping tasks queued', 'Room sanitization and bed turnaround requests appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(h => `
             <tr>
                 <td>#HK-${h.task_id}</td>
-                <td><strong style="color:#0f766e;">${h.room_number || 'Room 101'}</strong></td>
-                <td>${h.task_type}</td>
-                <td>${escapeHtml(h.assigned_cleaner || 'Staff Suresh')}</td>
-                <td><span class="badge ${h.priority === 'High' ? 'badge-danger' : 'badge-info'}">${h.priority}</span></td>
-                <td>${h.requested_at}</td>
-                <td>${h.completed_at || '-'}</td>
-                <td><span class="badge ${h.status === 'Completed' ? 'badge-success' : 'badge-warning'}">${h.status}</span></td>
+                <td><strong style="color:#0f766e;">${escapeHtml(h.room_number || h.area_name || 'Ward Area')}</strong></td>
+                <td>${escapeHtml(h.task_type)}</td>
+                <td>${escapeHtml(h.assigned_to || h.assigned_cleaner || 'Sanitation Team')}</td>
+                <td><span class="badge ${h.priority === 'Immediate' || h.priority === 'Urgent' || h.priority === 'High' ? 'badge-danger' : 'badge-info'}">${escapeHtml(h.priority)}</span></td>
+                <td>${escapeHtml(h.requested_at || '-')}</td>
+                <td>${escapeHtml(h.completed_at || '-')}</td>
+                <td><span class="badge ${h.status === 'Completed' ? 'badge-success' : 'badge-warning'}">${escapeHtml(h.status)}</span></td>
                 <td><button class="btn btn-sm btn-primary" onclick="showToast('Bed marked ready for new admission!')">Mark Ready</button></td>
             </tr>
         `).join('');
@@ -3827,19 +3924,23 @@ window.hmsLoadHousekeeping = async function() {
 
 window.hmsLoadDietetics = async function() {
     try {
-        const res = await fetch('/api/dietetics');
-        const list = await res.json();
+        const res = await fetch('/api/support/diet-orders');
         const tbody = document.getElementById('dieteticsTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 8, 'No therapeutic diet orders active', 'Inpatient nutrition prescriptions appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(d => `
             <tr>
                 <td>#DIET-${d.order_id}</td>
-                <td><strong>${escapeHtml(d.patient_name || 'Inpatient')}</strong> (${d.room_number || 'Bed 101'})</td>
-                <td><span class="badge badge-info">${d.diet_type}</span></td>
-                <td>${d.calorie_target || 1800} kcal</td>
-                <td style="font-size:12px; color:#b91c1c;">${escapeHtml(d.special_instructions || 'Diabetic low-salt')}</td>
-                <td><span class="badge badge-success">${d.kitchen_status}</span></td>
-                <td>${d.delivered_at || 'Scheduled 1:00 PM'}</td>
+                <td><strong>${escapeHtml(d.patient_name || 'Inpatient')}</strong> (${escapeHtml(d.room_number || 'Ward')})</td>
+                <td><span class="badge badge-info">${escapeHtml(d.diet_type)}</span></td>
+                <td>${d.calories_kcal ?? d.calorie_target ?? 1800} kcal</td>
+                <td style="font-size:12px; color:#b91c1c;">${escapeHtml(d.dietitian_notes || d.allergies || d.special_instructions || 'Standard Clinical Plan')}</td>
+                <td><span class="badge badge-success">${escapeHtml(d.status || d.kitchen_status || 'Ordered')}</span></td>
+                <td>${escapeHtml(d.delivery_date || d.delivered_at || '-')}</td>
                 <td><button class="btn btn-sm btn-secondary" onclick="showToast('Diet meal delivery acknowledged.')">Acknowledge</button></td>
             </tr>
         `).join('');
@@ -3848,20 +3949,24 @@ window.hmsLoadDietetics = async function() {
 
 window.hmsLoadAmbulance = async function() {
     try {
-        const res = await fetch('/api/ambulance');
-        const list = await res.json();
+        const res = await fetch('/api/support/ambulance-trips');
         const tbody = document.getElementById('ambulanceTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 9, 'No active ambulance dispatch trips', 'Emergency ambulance runs and transfers appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(a => `
             <tr>
                 <td>#AMB-${a.trip_id}</td>
-                <td><strong>${a.vehicle_reg}</strong></td>
-                <td><span class="badge badge-danger">${a.vehicle_type}</span></td>
+                <td><strong>${escapeHtml(a.vehicle_number || a.vehicle_reg || '-')}</strong></td>
+                <td><span class="badge badge-danger">${escapeHtml(a.trip_type || a.vehicle_type || '-')}</span></td>
                 <td>${escapeHtml(a.driver_name)}</td>
-                <td>${escapeHtml(a.destination)}</td>
-                <td>${a.dispatched_time}</td>
+                <td>${escapeHtml(a.drop_location || a.destination || '-')}</td>
+                <td>${escapeHtml(a.dispatch_time || a.dispatched_time || '-')}</td>
                 <td>${escapeHtml(a.paramedic_name || 'Paramedic')}</td>
-                <td><span class="badge badge-warning">${a.status}</span></td>
+                <td><span class="badge badge-warning">${escapeHtml(a.status)}</span></td>
                 <td><button class="btn btn-sm btn-secondary" onclick="showToast('Opening live vehicle telemetry GPS...')">GPS Track</button></td>
             </tr>
         `).join('');
@@ -3870,19 +3975,23 @@ window.hmsLoadAmbulance = async function() {
 
 window.hmsLoadBiomedical = async function() {
     try {
-        const res = await fetch('/api/biomedical');
-        const list = await res.json();
+        const res = await fetch('/api/support/biomedical');
         const tbody = document.getElementById('biomedicalTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 8, 'No biomedical equipment assets registered', 'Calibration schedules and asset inventory appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(b => `
             <tr>
-                <td><strong>${b.asset_tag}</strong></td>
+                <td><strong>${escapeHtml(b.asset_tag || `#BM-${b.equip_id}`)}</strong></td>
                 <td><strong>${escapeHtml(b.equipment_name)}</strong></td>
-                <td>${b.department}</td>
-                <td style="font-family:monospace; font-size:12px;">${b.serial_number}</td>
-                <td>${b.calibration_due_date || 'In 45 Days'}</td>
-                <td>${b.last_maintenance_date || 'Last Month'}</td>
-                <td><span class="badge badge-success">${b.status}</span></td>
+                <td>${escapeHtml(b.department_name || b.department || b.location || '-')}</td>
+                <td style="font-family:monospace; font-size:12px;">${escapeHtml(b.serial_number)}</td>
+                <td>${escapeHtml(b.calibration_due || b.calibration_due_date || '-')}</td>
+                <td>${escapeHtml(b.last_service_date || b.last_maintenance_date || '-')}</td>
+                <td><span class="badge badge-success">${escapeHtml(b.status)}</span></td>
                 <td><button class="btn btn-sm btn-secondary" onclick="showToast('Equipment calibration cert verified.')">Cert</button></td>
             </tr>
         `).join('');
@@ -3891,19 +4000,23 @@ window.hmsLoadBiomedical = async function() {
 
 window.hmsLoadFacility = async function() {
     try {
-        const res = await fetch('/api/facility');
-        const list = await res.json();
+        const res = await fetch('/api/support/facility-tickets');
         const tbody = document.getElementById('facilityTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 8, 'No open facility maintenance tickets', 'Infrastructure and biomedical tickets appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(f => `
             <tr>
                 <td>#TKT-${f.ticket_id}</td>
                 <td>${escapeHtml(f.location)}</td>
-                <td><span class="badge badge-info">${f.category}</span></td>
-                <td>${escapeHtml(f.issue_summary)}</td>
+                <td><span class="badge badge-info">${escapeHtml(f.issue_category || f.category || '-')}</span></td>
+                <td>${escapeHtml(f.description || f.issue_summary || '-')}</td>
                 <td>${escapeHtml(f.reported_by || 'Staff')}</td>
-                <td><span class="badge ${f.priority === 'High' ? 'badge-danger' : 'badge-warning'}">${f.priority}</span></td>
-                <td><span class="badge badge-success">${f.status}</span></td>
+                <td><span class="badge ${f.urgency === 'High' || f.urgency === 'Critical Emergency' || f.priority === 'High' ? 'badge-danger' : 'badge-warning'}">${escapeHtml(f.urgency || f.priority || 'Medium')}</span></td>
+                <td><span class="badge badge-success">${escapeHtml(f.status)}</span></td>
                 <td><button class="btn btn-sm btn-primary" onclick="showToast('Facility maintenance work order closed.')">Resolve</button></td>
             </tr>
         `).join('');
@@ -3912,19 +4025,23 @@ window.hmsLoadFacility = async function() {
 
 window.hmsLoadRosters = async function() {
     try {
-        const res = await fetch('/api/rosters');
-        const list = await res.json();
+        const res = await fetch('/api/people/shifts');
         const tbody = document.getElementById('rostersTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 8, 'No duty shifts scheduled yet', 'Staff shift assignments appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(r => `
             <tr>
-                <td>#ROS-${r.roster_id}</td>
+                <td>#ROS-${r.shift_id ?? r.roster_id}</td>
                 <td><strong>${escapeHtml(r.staff_name)}</strong></td>
-                <td><span class="badge badge-info">${r.role}</span></td>
-                <td>${r.department}</td>
-                <td>${r.shift_date}</td>
-                <td><strong>${r.shift_type}</strong></td>
-                <td>${escapeHtml(r.supervisor || 'Sister In-charge')}</td>
+                <td><span class="badge badge-info">${escapeHtml(r.staff_role || r.role || '-')}</span></td>
+                <td>${escapeHtml(r.department)}</td>
+                <td>${escapeHtml(r.shift_date)}</td>
+                <td><strong>${escapeHtml(r.shift_type)}</strong></td>
+                <td>${escapeHtml(r.supervisor || 'Duty Supervisor')}</td>
                 <td><span class="badge badge-success">Assigned</span></td>
             </tr>
         `).join('');
@@ -3933,20 +4050,24 @@ window.hmsLoadRosters = async function() {
 
 window.hmsLoadLeaves = async function() {
     try {
-        const res = await fetch('/api/leaves');
-        const list = await res.json();
+        const res = await fetch('/api/people/leaves');
         const tbody = document.getElementById('leavesTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 9, 'No staff leave applications submitted', 'Pending and approved staff leave requests appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(l => `
             <tr>
                 <td>#LV-${l.leave_id}</td>
                 <td><strong>${escapeHtml(l.staff_name)}</strong></td>
-                <td>${l.role}</td>
-                <td><span class="badge badge-info">${l.leave_type}</span></td>
-                <td>${l.start_date}</td>
-                <td>${l.end_date}</td>
+                <td>${escapeHtml(l.staff_role || l.role || '-')}</td>
+                <td><span class="badge badge-info">${escapeHtml(l.leave_type)}</span></td>
+                <td>${escapeHtml(l.start_date)}</td>
+                <td>${escapeHtml(l.end_date)}</td>
                 <td>${escapeHtml(l.reason)}</td>
-                <td><span class="badge ${l.status === 'Approved' ? 'badge-success' : 'badge-warning'}">${l.status}</span></td>
+                <td><span class="badge ${l.status === 'Approved' ? 'badge-success' : 'badge-warning'}">${escapeHtml(l.status)}</span></td>
                 <td>
                     ${l.status === 'Pending' ? `<button class="btn btn-sm btn-primary" onclick="showToast('Leave approved.')">Approve</button>` : '✓ Done'}
                 </td>
@@ -3957,19 +4078,23 @@ window.hmsLoadLeaves = async function() {
 
 window.hmsLoadCapa = async function() {
     try {
-        const res = await fetch('/api/capa');
-        const list = await res.json();
+        const res = await fetch('/api/governance/incidents');
         const tbody = document.getElementById('incidentsTableBody');
-        if (!tbody) return;
+        if (!tbody || !res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 8, 'No quality incidents or CAPA actions logged', 'Reported incidents and corrective action plans appear here.');
+            return;
+        }
         tbody.innerHTML = list.map(i => `
             <tr>
                 <td><strong>#INC-${String(i.incident_id).padStart(4, '0')}</strong></td>
-                <td><span class="badge badge-danger">${i.category}</span></td>
-                <td><strong>${i.severity}</strong></td>
-                <td>${escapeHtml(i.location)}</td>
+                <td><span class="badge badge-danger">${escapeHtml(i.incident_type || i.category || '-')}</span></td>
+                <td><strong>${escapeHtml(i.severity)}</strong></td>
+                <td>${escapeHtml(i.department || i.location || '-')}</td>
                 <td>${escapeHtml(i.description)}</td>
-                <td>${i.reported_date}</td>
-                <td><span class="badge badge-success">${i.capa_status}</span></td>
+                <td>${escapeHtml(i.reported_at || i.reported_date || '-')}</td>
+                <td><span class="badge badge-success">${escapeHtml(i.capa_status || i.status || 'Reported')}</span></td>
                 <td><button class="btn btn-sm btn-secondary" onclick="showToast('Reviewing Root Cause Analysis (RCA)...')">RCA Details</button></td>
             </tr>
         `).join('');
@@ -4018,42 +4143,54 @@ window.hmsLoadBackups = async function() {
 };
 
 window.hmsRefreshPatientPortal = async function() {
+    if (window.hmsModules?.patient_portal?.loadPatientPortalDashboard) {
+        return window.hmsModules.patient_portal.loadPatientPortalDashboard();
+    }
+    if (!hasModulePermission(currentPermissions, 'patient_portal', 'view')) {
+        const el = document.getElementById('portalAppointmentsList');
+        if (el) el.innerText = 'Please sign in with a patient account to view personal records.';
+        return;
+    }
     try {
-        const res = await fetch('/api/patient-portal/my-records');
-        if (!res.ok) {
-            document.getElementById('portalAppointmentsList').innerText = 'Please sign in with a patient account to view personal records.';
-            return;
-        }
-        const data = await res.json();
+        const [apptRes, rxRes, labRes, billRes] = await Promise.all([
+            fetch('/api/patient-portal/appointments'),
+            fetch('/api/patient-portal/prescriptions'),
+            fetch('/api/patient-portal/lab-reports'),
+            fetch('/api/patient-portal/bills')
+        ]);
+        const appointments = apptRes.ok ? await apptRes.json() : [];
+        const prescriptions = rxRes.ok ? await rxRes.json() : [];
+        const lab_reports = labRes.ok ? await labRes.json() : [];
+        const bills = billRes.ok ? await billRes.json() : [];
         const apptsEl = document.getElementById('portalAppointmentsList');
         if (apptsEl) {
-            apptsEl.innerHTML = (data.appointments || []).length === 0 ? 'No upcoming appointments.' : (data.appointments || []).map(a => `
+            apptsEl.innerHTML = (!Array.isArray(appointments) || !appointments.length) ? 'No upcoming appointments.' : appointments.map(a => `
                 <div style="padding:6px 0; border-bottom:1px solid #e2e8f0;">
-                    <strong>${a.appointment_date} at ${a.appointment_time}</strong> - ${escapeHtml(a.doctor_name || 'Dr. Rajesh Sharma')} (${a.status})
+                    <strong>${escapeHtml(a.appointment_date)} at ${escapeHtml(a.appointment_time)}</strong> - ${escapeHtml(a.doctor_name || 'Consulting Doctor')} (${escapeHtml(a.status)})
                 </div>
             `).join('');
         }
         const rxEl = document.getElementById('portalPrescriptionsList');
         if (rxEl) {
-            rxEl.innerHTML = (data.prescriptions || []).length === 0 ? 'No active prescriptions.' : (data.prescriptions || []).map(rx => `
+            rxEl.innerHTML = (!Array.isArray(prescriptions) || !prescriptions.length) ? 'No active prescriptions.' : prescriptions.map(rx => `
                 <div style="padding:6px 0; border-bottom:1px solid #e2e8f0;">
-                    <strong>${escapeHtml(rx.medicine_name)}</strong> - ${rx.dosage} (${rx.frequency})
+                    <strong>${escapeHtml(rx.medicine_name)}</strong> - ${escapeHtml(rx.dosage)} (${escapeHtml(rx.frequency)})
                 </div>
             `).join('');
         }
         const labsEl = document.getElementById('portalLabReportsList');
         if (labsEl) {
-            labsEl.innerHTML = (data.lab_reports || []).length === 0 ? 'No released lab reports.' : (data.lab_reports || []).map(l => `
+            labsEl.innerHTML = (!Array.isArray(lab_reports) || !lab_reports.length) ? 'No released lab reports.' : lab_reports.map(l => `
                 <div style="padding:6px 0; border-bottom:1px solid #e2e8f0;">
-                    <strong>${escapeHtml(l.test_name)}</strong>: ${l.result_value} ${l.unit} (${l.status})
+                    <strong>${escapeHtml(l.test_name)}</strong>: ${escapeHtml(l.result_value)} ${escapeHtml(l.unit || '')} (${escapeHtml(l.status)})
                 </div>
             `).join('');
         }
         const billsEl = document.getElementById('portalBillsList');
         if (billsEl) {
-            billsEl.innerHTML = (data.bills || []).length === 0 ? 'No billing records.' : (data.bills || []).map(b => `
+            billsEl.innerHTML = (!Array.isArray(bills) || !bills.length) ? 'No billing records.' : bills.map(b => `
                 <div style="padding:6px 0; border-bottom:1px solid #e2e8f0;">
-                    <strong>#BILL-${b.bill_id}</strong> - ₹${b.total_amount} (${b.status})
+                    <strong>#BILL-${b.bill_id}</strong> - ₹${b.total_amount} (${escapeHtml(b.status)})
                 </div>
             `).join('');
         }
@@ -4317,10 +4454,12 @@ window.hmsClosePageHelp = function() {
 
 // Real implementations for Nursing, Bed Board, Comms, Departments tabs
 async function loadNursingData() {
+    if (!hasModulePermission(currentPermissions, 'inpatient', 'view')) return;
     try {
+        const canViewOrders = hasModulePermission(currentPermissions, 'clinical', 'view') || hasModulePermission(currentPermissions, 'inpatient', 'view');
         const [inpRes, ordRes] = await Promise.all([
             fetch('/api/nursing/inpatients'),
-            fetch('/api/clinical-orders')
+            canViewOrders ? fetch('/api/clinical-orders') : Promise.resolve({ ok: true, json: async () => [] })
         ]);
         const inpatients = inpRes.ok ? await inpRes.json() : [];
         const orders = ordRes.ok ? await ordRes.json() : [];
@@ -4477,6 +4616,7 @@ async function loadBedBoard(wardId = '') {
 window.loadBedBoard = loadBedBoard;
 
 async function loadCommsData() {
+    if (!hasModulePermission(currentPermissions, 'clinical', 'view') && !hasModulePermission(currentPermissions, 'inpatient', 'view')) return;
     try {
         const res = await fetch('/api/communication/messages');
         if (!res.ok) return;
@@ -4502,6 +4642,11 @@ async function loadCommsData() {
 window.loadCommsData = loadCommsData;
 
 async function loadDepartments() {
+    if (!hasModulePermission(currentPermissions, 'front_office', 'view') &&
+        !hasModulePermission(currentPermissions, 'admin', 'view') &&
+        !hasModulePermission(currentPermissions, 'people', 'view') &&
+        !hasModulePermission(currentPermissions, 'opd_desk', 'view') &&
+        !hasModulePermission(currentPermissions, 'quality', 'view')) return;
     try {
         const res = await fetch('/api/departments');
         if (!res.ok) return;
@@ -4523,6 +4668,10 @@ async function loadDepartments() {
 window.loadDepartments = loadDepartments;
 
 async function loadSpecializedDoctors() {
+    if (!hasModulePermission(currentPermissions, 'front_office', 'view') &&
+        !hasModulePermission(currentPermissions, 'clinical', 'view') &&
+        !hasModulePermission(currentPermissions, 'people', 'view') &&
+        !hasModulePermission(currentPermissions, 'admin', 'view')) return;
     try {
         const res = await fetch('/api/doctors');
         if (!res.ok) return;
@@ -4660,17 +4809,6 @@ function toggleTheme() {
     const next = cur === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('hms-theme', next);
-}
-
-function toggleSidebar() {
-    const sidebar = document.getElementById('appSidebar');
-    const overlay = document.getElementById('sidebarOverlay');
-    if (window.innerWidth <= 820) {
-        sidebar.classList.toggle('mobile-open');
-        if (overlay) overlay.classList.toggle('active');
-    } else {
-        sidebar.classList.toggle('collapsed');
-    }
 }
 
 function closeMobileSidebar() {

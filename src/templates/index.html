@@ -54,9 +54,6 @@
                     </div>
                     <span class="sidebar-brand-text">Apex HMS</span>
                 </a>
-                <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" onclick="toggleSidebar()" title="Toggle Sidebar">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-                </button>
             </div>
 
             <nav class="sidebar-nav" id="sidebarNav">
@@ -148,7 +145,7 @@
                     <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
                 </div>
                 <div class="sidebar-group" data-module="specialty">
-                    <button class="nav-item" data-tab="icu" data-module="clinical" title="Intensive Care Unit (ICU) Flowsheet" data-tooltip="ICU Vital Chart" onclick="switchTab('icu')">
+                    <button class="nav-item" data-tab="icu" data-module="inpatient" title="Intensive Care Unit (ICU) Flowsheet" data-tooltip="ICU Vital Chart" onclick="switchTab('icu')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
                         <span class="nav-label">ICU flowsheet</span>
                     </button>
@@ -188,7 +185,7 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M10 2v7.31L4.1 19.33A2 2 0 0 0 5.8 22h12.4a2 2 0 0 0 1.7-2.67L14 9.31V2"></path></svg>
                         <span class="nav-label">Lab tests</span>
                     </button>
-                    <button class="nav-item" data-tab="radiology" data-module="clinical" title="Radiology & PACS Medical Imaging" data-tooltip="Radiology & PACS" onclick="switchTab('radiology')">
+                    <button class="nav-item" data-tab="radiology" data-module="diagnostics" title="Radiology & PACS Medical Imaging" data-tooltip="Radiology & PACS" onclick="switchTab('radiology')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>
                         <span class="nav-label">Imaging</span>
                     </button>
@@ -425,7 +422,7 @@
             <!-- Modern Top Bar -->
             <header class="app-topbar">
                 <div class="topbar-left">
-                    <button type="button" class="sidebar-toggle-btn" onclick="toggleSidebar()" title="Toggle Sidebar" aria-label="Toggle navigation sidebar">
+                    <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" onclick="toggleSidebar()" title="Toggle Sidebar" aria-label="Toggle navigation sidebar">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                     </button>
                     <div class="breadcrumbs" id="breadcrumbsContainer">

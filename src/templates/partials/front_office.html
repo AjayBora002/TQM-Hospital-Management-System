@@ -95,7 +95,7 @@
                     <div class="table-header">
                         <h3>Registered Patients</h3>
                         <div style="display: flex; gap: 8px; align-items: center;">
-                            <input type="text" class="search-input" id="search-patients" placeholder="Search name or phone..." oninput="loadPatients(this.value)">
+                            <input type="text" class="search-input" id="search-patients" aria-label="Search patients" placeholder="Search name or phone..." oninput="loadPatients(this.value)">
                         </div>
                     </div>
                     <div class="table-responsive">
@@ -270,7 +270,7 @@
                     <div class="table-header">
                         <h3>Appointments Schedule</h3>
                         <div style="display: flex; gap: 8px; align-items: center;">
-                            <input type="text" class="search-input" id="search-appointments" placeholder="Search doctor or patient..." oninput="filterAppointmentsTable(this.value)">
+                            <input type="text" class="search-input" id="search-appointments" aria-label="Search appointments" placeholder="Search doctor or patient..." oninput="filterAppointmentsTable(this.value)">
                         </div>
                     </div>
                     <div class="table-responsive">
