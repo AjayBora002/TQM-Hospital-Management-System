@@ -192,17 +192,17 @@
             </div>
 
             <!-- Doctor Weekly Schedule Modal -->
-            <div class="modal-overlay" id="doctorScheduleModal" style="display:none;">
-                <div class="modal" style="max-width:640px;">
-                    <div class="modal-header">
-                        <h3 id="docSchedModalTitle">Doctor Weekly Schedule</h3>
+            <div class="modal-overlay" id="doctorScheduleModal" style="display:none; background:rgba(0,0,0,0.62); backdrop-filter:blur(2px); z-index:1050;">
+                <div class="modal" style="max-width:640px; width:92%; background:var(--color-bg-surface, var(--bg-card, #141c18)); border:1px solid var(--color-border-subtle, var(--border-color, #2a3832)); border-radius:12px; box-shadow:0 20px 50px rgba(0,0,0,0.45); overflow:hidden;">
+                    <div class="modal-header" style="padding:14px 18px; border-bottom:1px solid var(--color-border-subtle, var(--border-color, #2a3832));">
+                        <h3 id="docSchedModalTitle" style="margin:0;">Doctor Weekly Schedule</h3>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('doctorScheduleModal').style.display='none'">Close</button>
                     </div>
-                    <form id="doctor-schedule-form" onsubmit="window.hmsSaveDoctorSchedule(event)" style="padding:16px;">
+                    <form id="doctor-schedule-form" onsubmit="window.hmsSaveDoctorSchedule(event)" style="padding:16px 18px;">
                         <input type="hidden" id="docSchedDoctorId">
                         <div id="docSchedRowsContainer" style="display:grid; gap:8px; max-height:360px; overflow-y:auto;"></div>
-                        <div class="form-sticky-footer" style="margin-top:14px;">
-                            <button type="submit" class="btn btn-primary" style="width:100%;">Save Weekly Schedule</button>
+                        <div class="form-sticky-footer" id="docSchedSaveFooter" style="margin-top:14px;">
+                            <button type="submit" id="docSchedSaveBtn" class="btn btn-primary" style="width:100%;">Save Weekly Schedule</button>
                         </div>
                     </form>
                 </div>

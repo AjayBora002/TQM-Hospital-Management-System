@@ -42,7 +42,7 @@ def get_doctor_schedule(doctor_id):
 
 
 @masters_bp.route("/doctors/<int:doctor_id>/schedule", methods=["PUT"])
-@require_any_permission(("people", "edit"), ("admin", "edit"))
+@require_any_permission("people.shift.manage", "admin.masters.manage")
 def update_doctor_schedule(doctor_id):
     data = request.get_json() or {}
     schedules = data.get("schedules")

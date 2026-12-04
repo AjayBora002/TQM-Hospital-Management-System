@@ -4824,19 +4824,31 @@ window.hmsOpenDoctorScheduleModal = async function(doctorId) {
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     const byDay = {};
     (data.schedules || []).forEach(s => { byDay[s.weekday] = s; });
+    const canEditSched = Boolean(window.hasFinePerm && (window.hasFinePerm('people.shift.manage') || window.hasFinePerm('admin.masters.manage')));
+    const disAttr = canEditSched ? '' : 'disabled';
     cont.innerHTML = days.map((lbl, idx) => {
         const s = byDay[idx];
         return `
-            <div style="display:grid; grid-template-columns:110px 95px 95px 80px; gap:8px; align-items:center;">
+            <div style="display:grid; grid-template-columns:120px 1fr 1fr 80px; gap:8px; align-items:center;">
                 <label style="display:flex; align-items:center; gap:6px; font-size:13px;">
-                    <input type="checkbox" class="ds-day-chk" data-day="${idx}" ${s ? 'checked' : ''}> ${lbl}
+                    <input type="checkbox" class="ds-day-chk" data-day="${idx}" ${s ? 'checked' : ''} ${disAttr}> ${lbl}
                 </label>
-                <input type="text" class="form-control ds-start" data-day="${idx}" value="${s ? s.start_time : '09:00'}" placeholder="09:00" aria-label="${lbl} start time">
-                <input type="text" class="form-control ds-end" data-day="${idx}" value="${s ? s.end_time : '17:00'}" placeholder="17:00" aria-label="${lbl} end time">
-                <input type="number" class="form-control ds-slot" data-day="${idx}" value="${s ? s.slot_minutes : 15}" min="5" max="60" aria-label="${lbl} slot minutes">
+                <input type="text" class="form-control ds-start" data-day="${idx}" value="${s ? s.start_time : '09:00'}" placeholder="09:00" aria-label="${lbl} start time" ${disAttr}>
+                <input type="text" class="form-control ds-end" data-day="${idx}" value="${s ? s.end_time : '17:00'}" placeholder="17:00" aria-label="${lbl} end time" ${disAttr}>
+                <input type="number" class="form-control ds-slot" data-day="${idx}" value="${s ? s.slot_minutes : 15}" min="5" max="60" aria-label="${lbl} slot minutes" ${disAttr}>
             </div>
         `;
     }).join('');
+    const footer = document.getElementById('docSchedSaveFooter');
+    if (footer) {
+        if (canEditSched) {
+            footer.innerHTML = '<button type="submit" id="docSchedSaveBtn" class="btn btn-primary" style="width:100%;">Save Weekly Schedule</button>';
+        } else if (window.hasFinePerm && window.hasFinePerm('front_office.appointment.book')) {
+            footer.innerHTML = `<button type="button" class="btn btn-primary" style="width:100%;" onclick="document.getElementById('doctorScheduleModal').style.display='none'; switchTab('appointments');">Book Appointment →</button>`;
+        } else {
+            footer.remove();
+        }
+    }
     modal.style.display = 'flex';
 };
 
