@@ -143,7 +143,7 @@ def authenticate(username: str, password: str):
     conn = get_connection()
     try:
         user_row = conn.execute(
-            "SELECT user_id, username, password_hash, role, full_name, email, created_at FROM users "
+            "SELECT user_id, username, password_hash, role, full_name, email, COALESCE(is_active, 1) AS is_active, created_at FROM users "
             "WHERE username = ?",
             (u,)
         ).fetchone()
@@ -153,6 +153,8 @@ def authenticate(username: str, password: str):
             return None
 
         user = dict(user_row)
+        if int(user.get("is_active", 1)) == 0:
+            raise ValidationError("Account is deactivated. Contact your System Administrator.", field="account_inactive")
         stored_hash = user.pop("password_hash")
 
         if verify_password(password, stored_hash):
@@ -179,7 +181,7 @@ def get_by_id(user_id: int):
     conn = get_connection()
     try:
         row = conn.execute(
-            "SELECT user_id, username, role, full_name, email, created_at FROM users WHERE user_id = ?",
+            "SELECT user_id, username, role, full_name, email, COALESCE(is_active, 1) AS is_active, created_at FROM users WHERE user_id = ?",
             (user_id,)
         ).fetchone()
         return dict(row) if row else None
@@ -191,7 +193,7 @@ def get_by_username(username: str):
     conn = get_connection()
     try:
         row = conn.execute(
-            "SELECT user_id, username, role, full_name, email, created_at FROM users WHERE username = ?",
+            "SELECT user_id, username, role, full_name, email, COALESCE(is_active, 1) AS is_active, created_at FROM users WHERE username = ?",
             (username.strip(),)
         ).fetchone()
         return dict(row) if row else None
@@ -203,7 +205,7 @@ def list_users():
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT user_id, username, role, full_name, email, created_at FROM users ORDER BY user_id"
+            "SELECT user_id, username, role, full_name, email, COALESCE(is_active, 1) AS is_active, created_at FROM users ORDER BY user_id"
         ).fetchall()
         return [dict(r) for r in rows]
     finally:

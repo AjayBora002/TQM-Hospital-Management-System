@@ -219,6 +219,8 @@ function switchTab(tabId, pushHash = true) {
             loadBackupStatus();
         }
     }
+    if (tabId === 'hospital-profile') window.hmsLoadHospitalProfile && window.hmsLoadHospitalProfile();
+    if (tabId === 'tariffs') window.hmsLoadMasters && window.hmsLoadMasters();
     if (tabId === 'departments') { loadDepartments(); loadSpecializedDoctors(); }
     if (tabId === 'queue') { loadOpdQueue(); loadDoctorsForToken(); setupTokenPatientAutocomplete(); }
     if (tabId === 'nursing') { loadNursingData(); }
@@ -227,7 +229,7 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'patients') { loadPatients(); loadRoomChoices(); }
     if (tabId === 'doctors') loadDoctors();
     if (tabId === 'appointments') { loadAppointments(); loadDoctorChoices(); }
-    if (tabId === 'rooms') loadRooms();
+    if (tabId === 'rooms') { loadRooms(); window.hmsLoadRoomTypes && window.hmsLoadRoomTypes(); }
     if (tabId === 'admissions') { loadAdmissions(); loadAvailableRoomChoicesForAdmit(); }
     if (tabId === 'prescriptions') { loadPrescriptions(); loadDoctorChoicesForRx(); loadMedicineChoicesForRx(); }
     if (tabId === 'staff') loadStaff();
@@ -430,7 +432,8 @@ async function loadDashboardData() {
         if (subEl) subEl.textContent = `Server-verified dashboard view scoped strictly for ${role}`;
         if (badgeEl) badgeEl.textContent = role;
         if (currentTab === 'dashboard') {
-            document.title = `${pageTitle} | Apex HMS`;
+            const hName = (window.HMS_HOSPITAL_PROFILE && window.HMS_HOSPITAL_PROFILE.hospital_name) || 'HMS';
+            document.title = `${pageTitle} | ${hName}`;
             const bc = document.getElementById('currentBreadcrumb');
             if (bc) bc.textContent = pageTitle;
         }
@@ -1053,23 +1056,27 @@ async function loadDoctors() {
     const data = await res.json();
     const tbody = document.getElementById('doctors-table-body');
     const canManageDoctors = hasModulePermission(currentPermissions, 'people', 'create');
-    tbody.innerHTML = data.map(d => `
+    tbody.innerHTML = data.map(d => {
+        const active = d.is_active === undefined || d.is_active === null || Number(d.is_active) === 1;
+        return `
         <tr>
             <td><strong>#${d.doctor_id}</strong></td>
-            <td>${d.full_name}</td>
-            <td><span class="badge badge-purple">${d.department}</span></td>
-            <td>${d.phone}</td>
-            <td>${d.created_at}</td>
+            <td>${escapeHtml(d.full_name)} ${active ? '' : '<span class="badge badge-neutral">Inactive</span>'}</td>
+            <td><span class="badge badge-purple">${escapeHtml(d.department)}</span></td>
+            <td>${escapeHtml(d.phone)}</td>
+            <td>${escapeHtml(d.created_at)}</td>
             <td>
                 ${canManageDoctors ? `
                     <button class="btn btn-secondary btn-sm" onclick='editDoctor(${JSON.stringify(d)})'>Edit</button>
-                    <button class="btn btn-danger btn-sm" onclick="confirmDeleteDoctor(${d.doctor_id}, '${d.full_name}')">Del</button>
+                    <button class="btn btn-secondary btn-sm" onclick="window.hmsOpenDoctorScheduleModal(${d.doctor_id})">Schedule</button>
+                    <button class="btn btn-secondary btn-sm" onclick="window.hmsToggleDoctorActive(${d.doctor_id})">${active ? 'Deactivate' : 'Activate'}</button>
+                    <button class="btn btn-danger btn-sm" onclick="confirmDeleteDoctor(${d.doctor_id}, '${escapeHtml(d.full_name)}')">Del</button>
                 ` : `
-                    <span style="font-size:12px; color:var(--text-muted);">Read Only</span>
+                    <button class="btn btn-secondary btn-sm" onclick="window.hmsOpenDoctorScheduleModal(${d.doctor_id})">Schedule</button>
                 `}
             </td>
-        </tr>
-    `).join('');
+        </tr>`;
+    }).join('');
 }
 
 async function saveDoctor(e) {
@@ -2008,6 +2015,7 @@ async function loadCurrentUser() {
 
                 // Enforce RBAC on navigation items
                 applyRolePermissions(activeUserRole, currentPermissions);
+                document.body.dataset.rbacReady = '1';
                 if (typeof renderRoleWorkspace === 'function') {
                     renderRoleWorkspace(data.user);
                 }
@@ -3163,12 +3171,15 @@ window.closePrintPreview = closePrintPreview;
 
 function printPrescriptionSlip(rx) {
     const p = rx.patient || window.currentPatientContext || { full_name: 'Patient Name', patient_id: 1, allergies: 'None' };
+    const prof = window.HMS_HOSPITAL_PROFILE || {};
+    const hospName = escapeHtml((prof.hospital_name || 'Hospital Management System').toUpperCase());
+    const hospMeta = escapeHtml([prof.address, prof.phone ? `Tel: ${prof.phone}` : '', prof.registration_no ? `Reg: ${prof.registration_no}` : ''].filter(Boolean).join(' • ') || 'Outpatient Clinical Consultation');
     const html = `
         <div class="print-header">
             <div>
-                <h1 class="print-hospital-name">APEX CENTRAL HOSPITAL</h1>
-                <div class="print-hospital-sub">Department of Clinical Medicine • NABH Accredited Tertiary Center<br>Medical Enclave, New Delhi - 110001 • Tel: +91-11-2659-0000</div>
-                <span class="print-nabh-tag">NABH / ABDM Digital Health Compliant</span>
+                <h1 class="print-hospital-name">${hospName}</h1>
+                <div class="print-hospital-sub">${hospMeta}</div>
+                <span class="print-nabh-tag">Clinical Documentation &amp; Q07 Verified</span>
             </div>
             <div class="print-doc-title">
                 <h2>e-Prescription Slip</h2>
@@ -4108,39 +4119,464 @@ window.hmsRefreshSpcCharts = function() {
 window.hmsLoadUsers = async function() {
     try {
         const res = await fetch('/api/auth/users');
+        if (!res.ok) return;
         const list = await res.json();
         const tbody = document.getElementById('usersTableBody');
         if (!tbody) return;
-        tbody.innerHTML = list.map(u => `
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 6, 'No user accounts found');
+            return;
+        }
+        tbody.innerHTML = list.map(u => {
+            const active = u.is_active === undefined || u.is_active === null || Number(u.is_active) === 1;
+            return `
             <tr>
                 <td>#USR-${String(u.user_id).padStart(4, '0')}</td>
                 <td><strong>${escapeHtml(u.username)}</strong></td>
-                <td><span class="badge badge-primary" style="font-weight:bold;">${u.role}</span></td>
+                <td><span class="badge badge-primary" style="font-weight:bold;">${escapeHtml(u.role)}</span></td>
                 <td>${escapeHtml(u.full_name)}</td>
-                <td>${escapeHtml(u.email || '-')}</td>
-                <td>${u.created_at}</td>
-                <td><button class="btn btn-sm btn-secondary" onclick="showToast('Admin password reset instructions sent.')">Reset</button></td>
-            </tr>
-        `).join('');
+                <td><span class="badge ${active ? 'badge-success' : 'badge-neutral'}">${active ? 'Active' : 'Inactive'}</span></td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleUserActive(${u.user_id})">${active ? 'Deactivate' : 'Activate'}</button>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="showToast('Admin password reset instructions sent.')">Reset</button>
+                </td>
+            </tr>`;
+        }).join('');
     } catch(e) {}
 };
 
 window.hmsLoadBackups = async function() {
     try {
-        const res = await fetch('/api/system/backups');
+        const [res, polRes] = await Promise.all([
+            fetch('/api/system/backups'),
+            fetch('/api/system/backup-settings')
+        ]);
+        if (polRes.ok) {
+            const pol = await polRes.json();
+            const chk = document.getElementById('bk-auto-enabled');
+            const iv = document.getElementById('bk-interval');
+            const ret = document.getElementById('bk-retention');
+            const lr = document.getElementById('bk-last-run');
+            if (chk) chk.checked = Number(pol.auto_enabled) === 1;
+            if (iv && pol.interval_minutes) iv.value = pol.interval_minutes;
+            if (ret && pol.retention_count) ret.value = pol.retention_count;
+            if (lr) lr.textContent = `Last scheduled backup: ${pol.last_auto_backup_at || 'Not run yet'}`;
+        }
+        if (!res.ok) return;
         const list = await res.json();
         const tbody = document.getElementById('backupsTableBody');
         if (!tbody) return;
+        if (!Array.isArray(list) || !list.length) {
+            renderTableEmptyRow(tbody, 4, 'No database backups created yet', 'Click + Create Instant Snapshot to generate one.');
+            return;
+        }
         tbody.innerHTML = list.map(b => `
             <tr>
-                <td><strong>${b.filename}</strong></td>
-                <td>${(b.size_bytes / 1024).toFixed(1)} KB</td>
-                <td>${b.created_at}</td>
-                <td><span class="badge badge-success">✓ SHA-256 Verified</span></td>
+                <td><strong>${escapeHtml(b.filename)}</strong></td>
+                <td>${Number(b.size_kb || ((b.size_bytes || 0) / 1024)).toFixed(1)} KB</td>
+                <td>${escapeHtml(b.created_at || b.modified_at || '-')}</td>
+                <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsVerifyBackup('${escapeHtml(b.filename)}')">Verify Integrity</button></td>
             </tr>
         `).join('');
     } catch(e) {}
 };
+
+// ---------------- PHASE 2 INSTITUTIONAL MASTERS & PROFILE ----------------
+window.hmsLoadHospitalProfile = async function() {
+    try {
+        const res = await fetch('/api/hospital-profile');
+        if (!res.ok) return;
+        const prof = await res.json();
+        window.HMS_HOSPITAL_PROFILE = prof;
+        const map = {
+            'prof-hospital-name': prof.hospital_name || '',
+            'prof-phone': prof.phone || '',
+            'prof-reg-no': prof.registration_no || '',
+            'prof-address': prof.address || '',
+            'prof-tagline': prof.tagline || '',
+            'prof-logo': prof.logo_data || ''
+        };
+        Object.entries(map).forEach(([id, val]) => {
+            const el = document.getElementById(id);
+            if (el) el.value = val;
+        });
+        const hdr = document.querySelector('#facilityHeaderLabel span');
+        if (hdr && prof.hospital_name) hdr.textContent = prof.hospital_name;
+        const brand = document.querySelector('.sidebar-brand-text');
+        if (brand && prof.hospital_name) brand.textContent = prof.hospital_name;
+    } catch (_) {}
+};
+
+window.hmsSaveHospitalProfile = async function(e) {
+    e.preventDefault();
+    const payload = {
+        hospital_name: document.getElementById('prof-hospital-name')?.value || '',
+        phone: document.getElementById('prof-phone')?.value || '',
+        registration_no: document.getElementById('prof-reg-no')?.value || '',
+        address: document.getElementById('prof-address')?.value || '',
+        tagline: document.getElementById('prof-tagline')?.value || '',
+        logo_data: document.getElementById('prof-logo')?.value || ''
+    };
+    const res = await fetch('/api/hospital-profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Hospital profile saved.');
+        window.hmsLoadHospitalProfile();
+    } else {
+        showToast(data.error || 'Failed to save profile', true);
+    }
+};
+
+window.hmsCreateUserAccount = async function(e) {
+    e.preventDefault();
+    const payload = {
+        username: document.getElementById('usr-username')?.value || '',
+        full_name: document.getElementById('usr-fullname')?.value || '',
+        role: document.getElementById('usr-role')?.value || '',
+        email: document.getElementById('usr-email')?.value || '',
+        password: document.getElementById('usr-password')?.value || ''
+    };
+    const res = await fetch('/api/auth/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('User account created.');
+        document.getElementById('create-user-form')?.reset();
+        window.hmsLoadUsers();
+    } else {
+        showToast(data.error || 'Failed to create user', true);
+    }
+};
+
+window.hmsToggleUserActive = async function(userId) {
+    const res = await fetch(`/api/auth/users/${userId}/toggle-active`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast(data.is_active ? 'User activated' : 'User deactivated');
+        window.hmsLoadUsers();
+    } else {
+        showToast(data.error || 'Failed to update user status', true);
+    }
+};
+
+window.hmsSwitchMastersSubtab = function(paneId, btn) {
+    document.querySelectorAll('#tab-tariffs .masters-subpane').forEach(p => p.style.display = 'none');
+    const target = document.getElementById(`masters-subtab-${paneId}`);
+    if (target) target.style.display = 'block';
+    document.querySelectorAll('#tab-tariffs .subtab-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+};
+
+window.hmsLoadMasters = async function() {
+    await Promise.all([window.hmsLoadTariffs(), window.hmsLoadLabCatalog(), window.hmsLoadOpdDesks()]);
+};
+
+window.hmsLoadTariffs = async function() {
+    try {
+        const res = await fetch('/api/tariffs');
+        const tbody = document.getElementById('tariffsTableBody');
+        if (!tbody || !res.ok) return;
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length) {
+            renderTableEmptyRow(tbody, 6, 'No tariffs configured');
+            return;
+        }
+        tbody.innerHTML = rows.map(t => `
+            <tr>
+                <td class="mono-num"><strong>${escapeHtml(t.service_code)}</strong></td>
+                <td>${escapeHtml(t.service_name)}</td>
+                <td><span class="badge badge-info">${escapeHtml(t.category)}</span></td>
+                <td class="mono-num">₹${Number(t.amount).toFixed(2)}</td>
+                <td><span class="badge ${t.is_active ? 'badge-success' : 'badge-neutral'}">${t.is_active ? 'Active' : 'Inactive'}</span></td>
+                <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleTariff(${t.tariff_id})">${t.is_active ? 'Deactivate' : 'Activate'}</button></td>
+            </tr>
+        `).join('');
+    } catch (_) {}
+};
+
+window.hmsSaveTariff = async function(e) {
+    e.preventDefault();
+    const res = await fetch('/api/tariffs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            service_code: document.getElementById('trf-code')?.value || '',
+            service_name: document.getElementById('trf-name')?.value || '',
+            category: document.getElementById('trf-category')?.value || 'Consultation',
+            amount: document.getElementById('trf-amount')?.value || 0
+        })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Service tariff saved.');
+        document.getElementById('tariff-form')?.reset();
+        window.hmsLoadTariffs();
+    } else {
+        showToast(data.error || 'Failed to save tariff', true);
+    }
+};
+
+window.hmsToggleTariff = async function(id) {
+    const res = await fetch(`/api/tariffs/${id}/toggle-active`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (res.ok) { showToast('Tariff status updated'); window.hmsLoadTariffs(); }
+};
+
+window.hmsLoadLabCatalog = async function() {
+    try {
+        const res = await fetch('/api/lab-tests/catalog');
+        const tbody = document.getElementById('labCatalogTableBody');
+        if (!tbody || !res.ok) return;
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length) {
+            renderTableEmptyRow(tbody, 7, 'No lab tests configured');
+            return;
+        }
+        tbody.innerHTML = rows.map(c => `
+            <tr>
+                <td class="mono-num"><strong>${escapeHtml(c.test_code)}</strong></td>
+                <td>${escapeHtml(c.test_name)}</td>
+                <td>${escapeHtml(c.category)}</td>
+                <td class="mono-num">${c.ref_min} - ${c.ref_max} ${escapeHtml(c.unit)}</td>
+                <td class="mono-num">₹${Number(c.price).toFixed(2)}</td>
+                <td><span class="badge ${c.is_active ? 'badge-success' : 'badge-neutral'}">${c.is_active ? 'Active' : 'Inactive'}</span></td>
+                <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleLabCatalog(${c.catalog_id})">${c.is_active ? 'Deactivate' : 'Activate'}</button></td>
+            </tr>
+        `).join('');
+    } catch (_) {}
+};
+
+window.hmsSaveLabCatalog = async function(e) {
+    e.preventDefault();
+    const res = await fetch('/api/lab-tests/catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            test_code: document.getElementById('lc-code')?.value || '',
+            test_name: document.getElementById('lc-name')?.value || '',
+            category: document.getElementById('lc-cat')?.value || 'Hematology',
+            unit: document.getElementById('lc-unit')?.value || '',
+            ref_min: document.getElementById('lc-min')?.value || 0,
+            ref_max: document.getElementById('lc-max')?.value || 0,
+            price: document.getElementById('lc-price')?.value || 0
+        })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Lab catalogue item added.');
+        document.getElementById('lab-catalog-form')?.reset();
+        window.hmsLoadLabCatalog();
+    } else {
+        showToast(data.error || 'Failed to save lab test', true);
+    }
+};
+
+window.hmsToggleLabCatalog = async function(id) {
+    const res = await fetch(`/api/lab-tests/catalog/${id}/toggle-active`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (res.ok) { showToast('Lab test updated'); window.hmsLoadLabCatalog(); }
+};
+
+window.hmsLoadOpdDesks = async function() {
+    try {
+        const res = await fetch('/api/opd-desks');
+        const tbody = document.getElementById('opdDesksTableBody');
+        if (!tbody || !res.ok) return;
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length) {
+            renderTableEmptyRow(tbody, 7, 'No OPD desks configured');
+            return;
+        }
+        tbody.innerHTML = rows.map(d => `
+            <tr>
+                <td class="mono-num"><strong>${escapeHtml(d.desk_code)}</strong></td>
+                <td><strong>${escapeHtml(d.desk_name)}</strong> ${d.is_general_fallback ? '<span class="badge badge-info">Fallback</span>' : ''}</td>
+                <td>${escapeHtml(d.location || '-')}</td>
+                <td>${d.is_general_fallback ? 'All unmapped OPD clinics' : ((d.departments || []).map(x => escapeHtml(x.code)).join(', ') || 'None')}</td>
+                <td>${(d.users || []).map(u => escapeHtml(u.username)).join(', ') || 'Unassigned'}</td>
+                <td><span class="badge ${d.is_active ? 'badge-success' : 'badge-neutral'}">${d.is_active ? 'Active' : 'Inactive'}</span></td>
+                <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleOpdDesk(${d.desk_id})">${d.is_active ? 'Deactivate' : 'Activate'}</button></td>
+            </tr>
+        `).join('');
+    } catch (_) {}
+};
+
+window.hmsSaveOpdDesk = async function(e) {
+    e.preventDefault();
+    const res = await fetch('/api/opd-desks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            desk_code: document.getElementById('od-code')?.value || '',
+            desk_name: document.getElementById('od-name')?.value || '',
+            location: document.getElementById('od-location')?.value || '',
+            is_general_fallback: Boolean(document.getElementById('od-fallback')?.checked)
+        })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('OPD desk created.');
+        document.getElementById('opd-desk-form')?.reset();
+        window.hmsLoadOpdDesks();
+    } else {
+        showToast(data.error || 'Failed to save OPD desk', true);
+    }
+};
+
+window.hmsToggleOpdDesk = async function(id) {
+    const res = await fetch(`/api/opd-desks/${id}/toggle-active`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (res.ok) { showToast('OPD desk updated'); window.hmsLoadOpdDesks(); }
+};
+
+window.hmsLoadRoomTypes = async function() {
+    try {
+        const res = await fetch('/api/room-types');
+        const tbody = document.getElementById('roomTypesTableBody');
+        if (!tbody || !res.ok) return;
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length) {
+            renderTableEmptyRow(tbody, 6, 'No room types configured');
+            return;
+        }
+        tbody.innerHTML = rows.map(rt => `
+            <tr>
+                <td>#${rt.type_id}</td>
+                <td><strong>${escapeHtml(rt.type_name)}</strong></td>
+                <td class="mono-num">₹${Number(rt.default_rate).toFixed(2)}</td>
+                <td>${escapeHtml(rt.description || '-')}</td>
+                <td><span class="badge ${rt.is_active ? 'badge-success' : 'badge-neutral'}">${rt.is_active ? 'Active' : 'Inactive'}</span></td>
+                <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleRoomType(${rt.type_id})">${rt.is_active ? 'Deactivate' : 'Activate'}</button></td>
+            </tr>
+        `).join('');
+    } catch (_) {}
+};
+
+window.hmsSaveRoomType = async function(e) {
+    e.preventDefault();
+    const res = await fetch('/api/room-types', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            type_name: document.getElementById('rt-name')?.value || '',
+            default_rate: document.getElementById('rt-rate')?.value || 0,
+            description: document.getElementById('rt-desc')?.value || ''
+        })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Room type added.');
+        document.getElementById('room-type-form')?.reset();
+        window.hmsLoadRoomTypes();
+    } else {
+        showToast(data.error || 'Failed to save room type', true);
+    }
+};
+
+window.hmsToggleRoomType = async function(id) {
+    const res = await fetch(`/api/room-types/${id}/toggle-active`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (res.ok) { showToast('Room type updated'); window.hmsLoadRoomTypes(); }
+};
+
+window.hmsOpenDoctorScheduleModal = async function(doctorId) {
+    const modal = document.getElementById('doctorScheduleModal');
+    const cont = document.getElementById('docSchedRowsContainer');
+    if (!modal || !cont) return;
+    const res = await fetch(`/api/doctors/${doctorId}/schedule`);
+    if (!res.ok) { showToast('Unable to load schedule', true); return; }
+    const data = await res.json();
+    document.getElementById('docSchedDoctorId').value = doctorId;
+    document.getElementById('docSchedModalTitle').textContent = `Weekly Schedule — ${data.doctor.full_name}`;
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const byDay = {};
+    (data.schedules || []).forEach(s => { byDay[s.weekday] = s; });
+    cont.innerHTML = days.map((lbl, idx) => {
+        const s = byDay[idx];
+        return `
+            <div style="display:grid; grid-template-columns:110px 95px 95px 80px; gap:8px; align-items:center;">
+                <label style="display:flex; align-items:center; gap:6px; font-size:13px;">
+                    <input type="checkbox" class="ds-day-chk" data-day="${idx}" ${s ? 'checked' : ''}> ${lbl}
+                </label>
+                <input type="text" class="form-control ds-start" data-day="${idx}" value="${s ? s.start_time : '09:00'}" placeholder="09:00" aria-label="${lbl} start time">
+                <input type="text" class="form-control ds-end" data-day="${idx}" value="${s ? s.end_time : '17:00'}" placeholder="17:00" aria-label="${lbl} end time">
+                <input type="number" class="form-control ds-slot" data-day="${idx}" value="${s ? s.slot_minutes : 15}" min="5" max="60" aria-label="${lbl} slot minutes">
+            </div>
+        `;
+    }).join('');
+    modal.style.display = 'flex';
+};
+
+window.hmsSaveDoctorSchedule = async function(e) {
+    e.preventDefault();
+    const docId = document.getElementById('docSchedDoctorId').value;
+    const schedules = [];
+    document.querySelectorAll('.ds-day-chk:checked').forEach(chk => {
+        const d = Number(chk.dataset.day);
+        schedules.push({
+            weekday: d,
+            start_time: document.querySelector(`.ds-start[data-day="${d}"]`)?.value || '09:00',
+            end_time: document.querySelector(`.ds-end[data-day="${d}"]`)?.value || '17:00',
+            slot_minutes: Number(document.querySelector(`.ds-slot[data-day="${d}"]`)?.value || 15)
+        });
+    });
+    const res = await fetch(`/api/doctors/${docId}/schedule`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ schedules })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Doctor weekly schedule saved.');
+        document.getElementById('doctorScheduleModal').style.display = 'none';
+    } else {
+        showToast(data.error || 'Failed to update schedule', true);
+    }
+};
+
+window.hmsToggleDoctorActive = async function(doctorId) {
+    const res = await fetch(`/api/doctors/${doctorId}/toggle-active`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast(data.is_active ? 'Doctor activated' : 'Doctor deactivated');
+        loadDoctors();
+    }
+};
+
+window.hmsSaveBackupPolicy = async function(e) {
+    e.preventDefault();
+    const res = await fetch('/api/system/backup-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            auto_enabled: document.getElementById('bk-auto-enabled')?.checked ? 1 : 0,
+            interval_minutes: Number(document.getElementById('bk-interval')?.value || 360),
+            retention_count: Number(document.getElementById('bk-retention')?.value || 15)
+        })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Backup policy updated.');
+        window.hmsLoadBackups();
+    } else {
+        showToast(data.error || 'Failed to update backup policy', true);
+    }
+};
+
+window.hmsVerifyBackup = async function(filename) {
+    const res = await fetch(`/api/system/backups/${encodeURIComponent(filename)}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.integrity_ok) {
+        showToast(`Verified OK: ${filename} (${data.result})`);
+    } else {
+        showToast(data.error || 'Integrity check failed', true);
+    }
+};
+
+window.hmsLoadHospitalProfile && window.hmsLoadHospitalProfile();
 
 window.hmsRefreshPatientPortal = async function() {
     if (window.hmsModules?.patient_portal?.loadPatientPortalDashboard) {
@@ -4651,20 +5087,28 @@ async function loadDepartments() {
         const res = await fetch('/api/departments');
         if (!res.ok) return;
         const list = await res.json();
-        const tbody = document.getElementById('departmentsTableBody');
+        const tbody = document.getElementById('departments-table-body') || document.getElementById('departmentsTableBody');
         if (!tbody || !Array.isArray(list)) return;
-        tbody.innerHTML = list.map(d => `
+        const canEditDept = hasModulePermission(currentPermissions, 'admin', 'edit');
+        tbody.innerHTML = list.map(d => {
+            const active = d.active === undefined || Number(d.active) === 1;
+            return `
             <tr>
                 <td class="mono-num">${escapeHtml(d.code)}</td>
-                <td><strong>${escapeHtml(d.name)}</strong></td>
+                <td><strong>${escapeHtml(d.name)}</strong> ${active ? '' : '<span class="badge badge-neutral">Inactive</span>'}</td>
                 <td>${escapeHtml(d.location || 'OPD Block')}</td>
                 <td class="mono-num">${d.doctor_count ?? '--'}</td>
-                <td>${escapeHtml(d.scope || 'Outpatient & Inpatient')}</td>
+                <td>${escapeHtml(d.scope || (d.has_opd ? 'OPD' : '') + (d.has_ipd ? ' / IPD' : '') || 'Clinical')}</td>
                 <td class="mono-num">${escapeHtml(d.phone || '-')}</td>
-            </tr>
-        `).join('');
+                <td>${canEditDept ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleDepartmentActive(${d.department_id})">${active ? 'Deactivate' : 'Activate'}</button>` : '<span style="font-size:12px; color:var(--text-muted);">View</span>'}</td>
+            </tr>`;
+        }).join('');
     } catch (_) {}
 }
+window.hmsToggleDepartmentActive = async function(deptId) {
+    const res = await fetch(`/api/departments/${deptId}/toggle-active`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (res.ok) { showToast('Department status updated'); loadDepartments(); }
+};
 window.loadDepartments = loadDepartments;
 
 async function loadSpecializedDoctors() {

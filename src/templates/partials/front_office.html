@@ -190,6 +190,23 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Doctor Weekly Schedule Modal -->
+            <div class="modal-overlay" id="doctorScheduleModal" style="display:none;">
+                <div class="modal" style="max-width:640px;">
+                    <div class="modal-header">
+                        <h3 id="docSchedModalTitle">Doctor Weekly Schedule</h3>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('doctorScheduleModal').style.display='none'">Close</button>
+                    </div>
+                    <form id="doctor-schedule-form" onsubmit="window.hmsSaveDoctorSchedule(event)" style="padding:16px;">
+                        <input type="hidden" id="docSchedDoctorId">
+                        <div id="docSchedRowsContainer" style="display:grid; gap:8px; max-height:360px; overflow-y:auto;"></div>
+                        <div class="form-sticky-footer" style="margin-top:14px;">
+                            <button type="submit" class="btn btn-primary" style="width:100%;">Save Weekly Schedule</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </section>
 
         <!-- ================= APPOINTMENTS TAB ================= -->

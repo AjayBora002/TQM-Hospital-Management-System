@@ -443,3 +443,50 @@ def create_new_user():
         return jsonify({"message": f"User '{username}' created successfully", "user_id": user_id}), 201
     except ValidationError as err:
         return jsonify({"error": err.message, "field": err.field}), 400
+
+
+@auth_bp.route("/auth/users/<int:target_user_id>", methods=["PUT"])
+@require_permission("admin", "edit")
+def update_user_account(target_user_id):
+    data = request.get_json() or {}
+    role = (data.get("role") or "").strip()
+    full_name = (data.get("full_name") or "").strip()
+    email = (data.get("email") or "").strip()
+    performed_by = session.get("username", "admin")
+    if role and role not in ALL_ROLES:
+        return jsonify({"error": f"Invalid role '{role}'"}), 400
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT username, role, full_name, email FROM users WHERE user_id = ?", (target_user_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "User not found"}), 404
+        conn.execute(
+            "UPDATE users SET role = ?, full_name = ?, email = ? WHERE user_id = ?",
+            (role or row["role"], full_name or row["full_name"], email if email else row["email"], target_user_id),
+        )
+        log_audit(conn, "users", target_user_id, "UPDATE", f"Updated user '{row['username']}' (role={role or row['role']})", performed_by)
+        conn.commit()
+        return jsonify({"message": "User updated"}), 200
+    finally:
+        conn.close()
+
+
+@auth_bp.route("/auth/users/<int:target_user_id>/toggle-active", methods=["POST"])
+@require_permission("admin", "edit")
+def toggle_user_active(target_user_id):
+    performed_by = session.get("username", "admin")
+    if session.get("user_id") == target_user_id:
+        return jsonify({"error": "Cannot deactivate your own active administrator account"}), 400
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT username, is_active FROM users WHERE user_id = ?", (target_user_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "User not found"}), 404
+        cur_state = int(row["is_active"] if row["is_active"] is not None else 1)
+        next_state = 0 if cur_state == 1 else 1
+        conn.execute("UPDATE users SET is_active = ? WHERE user_id = ?", (next_state, target_user_id))
+        log_audit(conn, "users", target_user_id, "UPDATE", f"{'Activated' if next_state else 'Deactivated'} user '{row['username']}'", performed_by)
+        conn.commit()
+        return jsonify({"message": "User status updated", "is_active": next_state}), 200
+    finally:
+        conn.close()

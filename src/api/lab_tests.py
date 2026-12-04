@@ -145,6 +145,31 @@ def record_test_result(test_id):
 @lab_tests_bp.route("/lab-tests/templates", methods=["GET"])
 @require_permission("diagnostics", "view")
 def get_templates():
+    from database.db_manager import get_connection
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT test_name, category, unit, ref_min, ref_max, price FROM lab_test_catalog WHERE is_active = 1 ORDER BY test_name"
+        ).fetchall()
+    except Exception:
+        rows = []
+    finally:
+        conn.close()
+
+    if rows:
+        templates = {
+            r["test_name"]: {
+                "category": r["category"],
+                "unit": r["unit"],
+                "ref_min": r["ref_min"],
+                "ref_max": r["ref_max"],
+                "price": r["price"],
+            }
+            for r in rows
+        }
+        cats = sorted(list(set(config.LAB_CATEGORIES) | {r["category"] for r in rows}))
+        return jsonify({"templates": templates, "categories": cats}), 200
+
     return jsonify({
         "templates": config.LAB_TEST_TEMPLATES,
         "categories": config.LAB_CATEGORIES

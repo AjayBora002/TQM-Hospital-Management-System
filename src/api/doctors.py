@@ -88,5 +88,42 @@ def update_doctor(doctor_id):
 @doctors_bp.route("/doctors/<int:doctor_id>", methods=["DELETE"])
 @require_permission("people", "delete")
 def delete_doctor(doctor_id):
+    from flask import session
+    from database.db_manager import get_connection, log_audit
+    user = session.get("username", "admin")
+    conn = get_connection()
+    try:
+        ref_cnt = (
+            conn.execute("SELECT COUNT(*) FROM appointments WHERE doctor_id = ?", (doctor_id,)).fetchone()[0]
+            + conn.execute("SELECT COUNT(*) FROM prescriptions WHERE doctor_id = ?", (doctor_id,)).fetchone()[0]
+            + conn.execute("SELECT COUNT(*) FROM encounters WHERE doctor_id = ?", (doctor_id,)).fetchone()[0]
+        )
+        if ref_cnt > 0:
+            conn.execute("UPDATE doctors SET is_active = 0 WHERE doctor_id = ?", (doctor_id,))
+            log_audit(conn, "doctors", doctor_id, "UPDATE", f"Deactivated referenced doctor #{doctor_id} instead of delete", user)
+            conn.commit()
+            return jsonify({"status": "deactivated", "deactivated": True, "message": "Doctor has clinical references and was deactivated safely"}), 200
+    finally:
+        conn.close()
     doctor_model.delete(doctor_id)
-    return jsonify({"status": "deleted"})
+    return jsonify({"status": "deleted", "deactivated": False})
+
+
+@doctors_bp.route("/doctors/<int:doctor_id>/toggle-active", methods=["POST"])
+@require_permission("people", "edit")
+def toggle_doctor_active(doctor_id):
+    from flask import session
+    from database.db_manager import get_connection, log_audit
+    user = session.get("username", "admin")
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT full_name, is_active FROM doctors WHERE doctor_id = ?", (doctor_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "Doctor not found"}), 404
+        next_state = 0 if int(row["is_active"] if row["is_active"] is not None else 1) == 1 else 1
+        conn.execute("UPDATE doctors SET is_active = ? WHERE doctor_id = ?", (next_state, doctor_id))
+        log_audit(conn, "doctors", doctor_id, "UPDATE", f"{'Activated' if next_state else 'Deactivated'} doctor '{row['full_name']}'", user)
+        conn.commit()
+        return jsonify({"message": "Doctor status updated", "is_active": next_state}), 200
+    finally:
+        conn.close()

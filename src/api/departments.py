@@ -72,3 +72,22 @@ def update_department(dept_id):
         performed_by=user
     )
     return jsonify({"message": "Department updated successfully"}), 200
+
+
+@departments_bp.route("/departments/<int:dept_id>/toggle-active", methods=["POST"])
+@require_permission("admin", "edit")
+def toggle_department_active(dept_id):
+    from database.db_manager import get_connection, log_audit
+    user = session.get("username", "admin")
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT name, active FROM departments WHERE department_id = ?", (dept_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "Department not found"}), 404
+        next_state = 0 if int(row["active"]) == 1 else 1
+        conn.execute("UPDATE departments SET active = ? WHERE department_id = ?", (next_state, dept_id))
+        log_audit(conn, "departments", dept_id, "UPDATE", f"{'Activated' if next_state else 'Deactivated'} department '{row['name']}'", user)
+        conn.commit()
+        return jsonify({"message": "Department status updated", "active": next_state}), 200
+    finally:
+        conn.close()
