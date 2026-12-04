@@ -29,3 +29,6 @@ date,module,error_category,count,remarks
 2026-12-04,RBAC Permissions,Privilege Creep,1,System Administrator held coarse inpatient/opd/formulary/support/mortuary/cssd write grants outside IT administration scope
 2026-12-04,Clinical Role Separation,Over-Broad Clinical Grant,1,Nurse shared coarse clinical:create permission allowing SOAP note and prescription API calls instead of Nursing Station-only rights
 2026-12-04,Record-Level Access,Missing Row Scope,1,Patient vitals and encounter GET endpoints lacked department/ward/patient scope enforcement allowing out-of-scope ID lookups
+2026-12-04,Prescriptions & Orders,Wrong Author Attribution,1,Prescription and encounter endpoints accepted client-supplied doctor_id instead of deriving author from logged-in session
+2026-12-04,Doctor & Master Tables,Duplicate Records,1,Missing UNIQUE index on doctors(full_name department) allowed duplicate doctor entries in booking dropdowns
+2026-12-04,Demo Database Hygiene,Test Data Pollution,1,Playwright UX and role tests initialized and wrote UX Audit Patient rows directly into src/database/hms.db instead of temp HMS_DB_PATH

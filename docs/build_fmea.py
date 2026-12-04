@@ -118,6 +118,11 @@ rows = [
     [19, "Record-Level Scope", "Out-of-scope patient chart read across departments/wards", "Unauthorized PHI exposure across clinics or wards",
      "No row-level department/ward/patient scope filter on GET routes", "enforce_patient_scope() returning 404 on out-of-scope IDs + break-glass audit for cross-dept Doctor",
      9, 5, 7, None, 9, 1, 1, None, None],
+
+    # 20. Duplicate Masters, Polluted Demo DB & Wrong Prescriber
+    [20, "Authorship & Master Data Integrity", "Duplicate doctors, test records in demo DB, or wrong prescriber recorded", "Corrupted attribution, cluttered booking dropdowns, and leaked test artifacts",
+     "Client-supplied doctor_id trusted, non-idempotent doctor seeding, Playwright tests writing to live hms.db", "Server-side session authorship (403 on mismatch), _mig_012 dedup + UNIQUE indexes, HMS_DB_PATH temp isolation & --reset-demo",
+     9, 5, 6, None, 9, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")
