@@ -1591,13 +1591,27 @@ def init_db(seed_defaults=None):
         ("Mortuary", "MORT", "Dignified decedent preservation and cold-chamber storage", "Dinesh Rawat", "Basement - Level 2", "+91-98765-10051", "Support", 0, 0),
         ("Security & Safety", "SEC", "24/7 campus surveillance, visitor badges, and access control", "Insp. Balram Yadav", "Gate 1 Guardhouse", "+91-98765-10052", "Support", 0, 0),
         ("Medical Gas & Fire Safety", "MGPS", "Central O2 pipeline monitoring, vacuum pumps, and fire drills", "Eng. Vinay Patil", "Utility Plant", "+91-98765-10053", "Support", 0, 0),
+        ("Medical Social Work and Patient Grievance", "MSW", "Patient counseling, financial aid coordination, and grievance redressal", "MSW Asha Kulkarni", "Ground Floor - Lobby", "+91-98765-10060", "Support", 0, 0),
+        ("Biomedical Waste", "BMW", "Color-coded biomedical waste segregation, manifest tracking, and disposal", "Sup. Rakesh Tiwari", "Service Yard - B2", "+91-98765-10061", "Support", 0, 0),
+        # New Specialized Clinical OPD Departments (Phase 4)
+        ("Paediatric Surgery", "PSURG", "Neonatal and pediatric congenital surgical procedures", "Dr. Vikram Deshpande", "Wing A - 2nd Floor", "+91-98765-10062", "Clinical", 1, 1),
+        ("Neurosurgery", "NSURG", "Cranial, spinal, and neurovascular surgical interventions", "Dr. Ritu Bhargava", "Wing C - 3rd Floor", "+91-98765-10063", "Clinical", 1, 1),
+        ("Radiotherapy", "RTHP", "Linear accelerator IMRT/IGRT radiation oncology clinic", "Dr. Prakash Iyer", "Wing D - Basement", "+91-98765-10064", "Clinical", 1, 1),
+        ("Day Care", "DAYC", "Short-stay infusions, minor procedures, and same-day recovery", "Dr. Nandini Rao", "Wing B - Ground Floor", "+91-98765-10065", "Clinical", 1, 0),
+        ("Pre-anaesthesia Clinic", "PAC", "Pre-operative fitness, airway risk, and ASA grading evaluation", "Dr. Alok Verma", "Wing C - Ground Floor", "+91-98765-10066", "Clinical", 1, 0),
+        ("IVF/Fertility", "IVF", "Assisted reproductive endocrinology, IUI, and embryology lab", "Dr. Meenakshi Roy", "Wing B - 2nd Floor", "+91-98765-10067", "Clinical", 1, 0),
+        ("Audiology and Speech", "AUDI", "Pure-tone audiometry, BERA, and speech therapy rehabilitation", "Dr. Siddharth Jain", "Ground Floor - OPD", "+91-98765-10068", "Clinical", 1, 0),
+        ("Sleep Lab", "SLEP", "Overnight polysomnography and sleep apnea titration clinic", "Dr. Meera Sen", "Wing A - 3rd Floor", "+91-98765-10069", "Clinical", 1, 0),
         # Administrative
-        ("Front Desk & Reception", "FDESK", "Patient registration, appointment scheduling, and inquiries", "Priya Verma", "Ground Floor - Lobby", "+91-98765-10054", "Administrative", 1, 0),
+        ("Front Desk & Reception", "FDESK", "Patient registration, appointment scheduling, and inquiries", "Priya Verma", "Ground Floor - Lobby", "+91-98765-10054", "Administrative", 0, 0),
         ("Billing & Cashier", "CASH", "OPD/IPD estimation, cashiering, and insurance settlements", "Ramesh Gupta", "Ground Floor - Billing", "+91-98765-10055", "Administrative", 0, 0),
         ("Medical Records (MRD)", "MRD", "Physical/electronic case-sheet archiving, ICD coding, and audits", "Suman Lata", "Basement - Archive Wing", "+91-98765-10056", "Administrative", 0, 0),
         ("Quality & Accreditation (NABH)", "QUAL", "Clinical audit, incident monitoring, and NABH compliance", "Dr. Ananya Roy", "Admin Block - Level 3", "+91-98765-10057", "Administrative", 0, 0),
         ("Hospital Administration & HR", "ADMIN", "Staff credentials, shift rosters, and general governance", "Pooja Hegde", "Admin Block - Level 2", "+91-98765-10058", "Administrative", 0, 0),
-        ("Insurance & TPA Desk", "TPA", "Cashless claim pre-authorizations and government schemes", "Neha Kothari", "Ground Floor - TPA", "+91-98765-10059", "Administrative", 0, 0)
+        ("Insurance & TPA Desk", "TPA", "Cashless claim pre-authorizations and government schemes", "Neha Kothari", "Ground Floor - TPA", "+91-98765-10059", "Administrative", 0, 0),
+        ("IT", "IT", "Hospital network, HIS infrastructure, backups, and endpoint security", "Dr. Ajay Bora", "Admin Block - Level 4", "+91-98765-10070", "Administrative", 0, 0),
+        ("Accounts/Finance", "FIN", "General ledger, tariff controls, day-end reconciliation, and payouts", "CA Meera Deshpande", "Admin Block - Level 2", "+91-98765-10071", "Administrative", 0, 0),
+        ("Purchase", "PURC", "Medical equipment and non-drug hospital procurement", "Alok Mathur", "Service Block - Ground", "+91-98765-10072", "Administrative", 0, 0),
     ]
 
     for d in all_seed_depts:
@@ -1609,8 +1623,8 @@ def init_db(seed_defaults=None):
             )
         else:
             conn.execute(
-                "UPDATE departments SET head_of_dept = ?, location = ?, type = ?, active = 1 WHERE name = ?",
-                (d[3], d[4], d[6], d[0])
+                "UPDATE departments SET head_of_dept = ?, location = ?, type = ?, has_opd = ?, has_ipd = ?, active = 1 WHERE name = ?",
+                (d[3], d[4], d[6], d[7], d[8], d[0])
             )
 
     # 8. Seed Doctors across diverse specializations
@@ -1632,33 +1646,60 @@ def init_db(seed_defaults=None):
             [(d[0], d[1], d[2], now_str) for d in seed_doctors]
         )
 
-    # 9. Seed Doctor Profiles
-    prof_count = conn.execute("SELECT COUNT(*) as c FROM doctor_profiles").fetchone()["c"]
-    if prof_count == 0:
-        doc_rows = conn.execute("SELECT doctor_id, full_name, department FROM doctors").fetchall()
-        doc_specs = {
-            "Dr. Rajesh Sharma": ("Cardiologist", "MBBS, MD (Medicine), DM (Cardiology)", 14, 800.0, "OPD-101"),
-            "Dr. Preeti Deshmukh": ("Orthopedic Surgeon", "MBBS, MS (Orthopedics), MCh", 11, 700.0, "OPD-102"),
-            "Dr. Arvind Kejriwal": ("Neurologist", "MBBS, MD, DM (Neurology)", 16, 900.0, "OPD-103"),
-            "Dr. Sneha Kulkarni": ("Pediatrician", "MBBS, MD (Pediatrics), DCH", 9, 600.0, "OPD-104"),
-            "Dr. Amit Mehra": ("General Physician", "MBBS, MD (Internal Medicine)", 8, 500.0, "OPD-105"),
-            "Dr. Kavita Reddy": ("Gynecologist & Obstetrician", "MBBS, MS (OBG), DGO", 12, 750.0, "OPD-106"),
-            "Dr. Farhan Akhtar": ("ENT Specialist", "MBBS, MS (ENT)", 7, 650.0, "OPD-107"),
-            "Dr. Pooja Chopra": ("Dermatologist", "MBBS, MD (Dermatology)", 6, 700.0, "OPD-108"),
-            "Dr. Sameer Khan": ("Emergency Medicine Specialist", "MBBS, MEM (Emergency Medicine)", 10, 500.0, "ER-01"),
-        }
-        for d in doc_rows:
-            spec_info = doc_specs.get(d["full_name"], ("Consultant Specialist", "MBBS, MD", 5, 500.0, "OPD-100"))
-            # Link doctor user_id if doctor username matches
-            u_row = conn.execute("SELECT user_id FROM users WHERE username = 'doctor'").fetchone()
-            u_id = u_row["user_id"] if d["full_name"] == "Dr. Rajesh Sharma" and u_row else None
-            prof_exists = conn.execute("SELECT 1 FROM doctor_profiles WHERE doctor_id = ?", (d["doctor_id"],)).fetchone()
-            if not prof_exists:
-                conn.execute(
-                    "INSERT INTO doctor_profiles (doctor_id, user_id, specialization, qualifications, experience_years, consultation_fee, room_number, max_daily_patients, is_available) "
-                    "VALUES (?,?,?,?,?,?,?,?,1)",
-                    (d["doctor_id"], u_id, spec_info[0], spec_info[1], spec_info[2], spec_info[3], spec_info[4], 30)
-                )
+    # 8b. Guarantee EVERY OPD-enabled department has at least one synthetic active doctor
+    opd_depts = conn.execute(
+        "SELECT department_id, name, code, head_of_dept, phone FROM departments WHERE has_opd = 1 AND active = 1"
+    ).fetchall()
+    for idx_opd, od in enumerate(opd_depts, start=1):
+        has_doc = conn.execute(
+            "SELECT 1 FROM doctors WHERE department = ? AND COALESCE(is_active, 1) = 1 LIMIT 1",
+            (od["name"],),
+        ).fetchone()
+        if not has_doc:
+            base_name = (od["head_of_dept"] or "").strip()
+            if not base_name.startswith("Dr."):
+                doc_name = f"Dr. Demo {od['code']} Consultant"
+            else:
+                doc_name = f"{base_name} (Demo {od['code']})"
+            synth_phone = f"+91-98765-{20000 + od['department_id']:05d}"
+            conn.execute(
+                "INSERT INTO doctors (full_name, department, phone, is_active, created_at) VALUES (?,?,?,1,?)",
+                (doc_name, od["name"], synth_phone, now_str),
+            )
+
+    # 9. Seed Doctor Profiles & Weekly Schedules for all doctors missing one
+    doc_rows = conn.execute("SELECT doctor_id, full_name, department FROM doctors").fetchall()
+    doc_specs = {
+        "Dr. Rajesh Sharma": ("Cardiologist", "MBBS, MD (Medicine), DM (Cardiology)", 14, 800.0, "OPD-101"),
+        "Dr. Preeti Deshmukh": ("Orthopedic Surgeon", "MBBS, MS (Orthopedics), MCh", 11, 700.0, "OPD-102"),
+        "Dr. Arvind Kejriwal": ("Neurologist", "MBBS, MD, DM (Neurology)", 16, 900.0, "OPD-103"),
+        "Dr. Sneha Kulkarni": ("Pediatrician", "MBBS, MD (Pediatrics), DCH", 9, 600.0, "OPD-104"),
+        "Dr. Amit Mehra": ("General Physician", "MBBS, MD (Internal Medicine)", 8, 500.0, "OPD-105"),
+        "Dr. Kavita Reddy": ("Gynecologist & Obstetrician", "MBBS, MS (OBG), DGO", 12, 750.0, "OPD-106"),
+        "Dr. Farhan Akhtar": ("ENT Specialist", "MBBS, MS (ENT)", 7, 650.0, "OPD-107"),
+        "Dr. Pooja Chopra": ("Dermatologist", "MBBS, MD (Dermatology)", 6, 700.0, "OPD-108"),
+        "Dr. Sameer Khan": ("Emergency Medicine Specialist", "MBBS, MEM (Emergency Medicine)", 10, 500.0, "ER-01"),
+    }
+    u_row = conn.execute("SELECT user_id FROM users WHERE username = 'doctor'").fetchone()
+    doc_user_id = u_row["user_id"] if u_row else None
+    for d in doc_rows:
+        spec_info = doc_specs.get(d["full_name"], (f"{d['department']} Specialist", "MBBS, MD / MS (Demo)", 6, 600.0, f"OPD-{d['doctor_id']:03d}"))
+        u_id = doc_user_id if d["full_name"] == "Dr. Rajesh Sharma" else None
+        prof_exists = conn.execute("SELECT 1 FROM doctor_profiles WHERE doctor_id = ?", (d["doctor_id"],)).fetchone()
+        if not prof_exists:
+            conn.execute(
+                "INSERT INTO doctor_profiles (doctor_id, user_id, specialization, qualifications, experience_years, consultation_fee, room_number, max_daily_patients, is_available) "
+                "VALUES (?,?,?,?,?,?,?,?,1)",
+                (d["doctor_id"], u_id, spec_info[0], spec_info[1], spec_info[2], spec_info[3], spec_info[4], 30)
+            )
+        sched_exists = conn.execute("SELECT 1 FROM doctor_schedule WHERE doctor_id = ? LIMIT 1", (d["doctor_id"],)).fetchone()
+        if not sched_exists:
+            seed_sched = [(d["doctor_id"], wd, "09:00", "17:00", 15, now_str) for wd in range(5)]
+            seed_sched.append((d["doctor_id"], 5, "09:00", "13:00", 15, now_str))
+            conn.executemany(
+                "INSERT INTO doctor_schedule (doctor_id, weekday, start_time, end_time, slot_minutes, created_at) VALUES (?,?,?,?,?,?)",
+                seed_sched,
+            )
 
     # 10. Seed Wards
     ward_count = conn.execute("SELECT COUNT(*) as c FROM wards").fetchone()["c"]

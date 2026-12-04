@@ -36,8 +36,28 @@ def get_specialized_doctors():
 @doctors_bp.route("/doctors/choices", methods=["GET"])
 @require_any_permission(*_DOCTOR_READ_PERMS)
 def get_doctor_choices():
-    cmap = doctor_model.choices_map()
-    return jsonify([{"id": v, "label": k} for k, v in cmap.items()])
+    from database.db_manager import get_connection
+    dept = (request.args.get("department") or "").strip()
+    conn = get_connection()
+    try:
+        sql = "SELECT doctor_id, full_name, department FROM doctors WHERE COALESCE(is_active, 1) = 1"
+        params = []
+        if dept:
+            sql += " AND department = ?"
+            params.append(dept)
+        sql += " ORDER BY department, full_name"
+        rows = conn.execute(sql, tuple(params)).fetchall()
+        return jsonify([
+            {
+                "id": r["doctor_id"],
+                "label": f"{r['full_name']} ({r['department']})",
+                "full_name": r["full_name"],
+                "department": r["department"],
+            }
+            for r in rows
+        ])
+    finally:
+        conn.close()
 
 
 @doctors_bp.route("/doctors", methods=["POST"])

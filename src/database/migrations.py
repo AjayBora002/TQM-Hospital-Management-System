@@ -250,6 +250,15 @@ def _mig_008_sod_breakglass_support_incharge(conn):
             conn.execute(f"ALTER TABLE {tbl} ADD COLUMN is_incharge INTEGER NOT NULL DEFAULT 0")
 
 
+def _mig_009_specialty_encounters(conn):
+    cols = _table_columns(conn, "encounters")
+    if cols:
+        if "specialty" not in cols:
+            conn.execute("ALTER TABLE encounters ADD COLUMN specialty TEXT NOT NULL DEFAULT 'General SOAP'")
+        if "specialty_data" not in cols:
+            conn.execute("ALTER TABLE encounters ADD COLUMN specialty_data TEXT NOT NULL DEFAULT '{}'")
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -259,6 +268,7 @@ MIGRATIONS = [
     (6, "006_backup_settings_and_active_flags", _mig_006_backup_settings_and_active_flags),
     (7, "007_audit_hash_chain_and_triggers", _mig_007_audit_hash_chain_and_triggers),
     (8, "008_sod_breakglass_support_incharge", _mig_008_sod_breakglass_support_incharge),
+    (9, "009_specialty_encounters", _mig_009_specialty_encounters),
 ]
 
 

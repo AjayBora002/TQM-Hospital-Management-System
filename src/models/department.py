@@ -16,7 +16,7 @@ def list_departments(active_only: bool = False):
         rows = conn.execute(f"""
             SELECT d.department_id, d.name, d.code, d.description, d.head_of_dept, d.location, d.phone,
                    COALESCE(d.type, 'Clinical') as type, d.has_opd, d.has_ipd, COALESCE(d.active, 1) as active,
-                   (SELECT COUNT(*) FROM doctors doc WHERE doc.department = d.name) AS doctor_count,
+                   (SELECT COUNT(*) FROM doctors doc WHERE doc.department = d.name AND COALESCE(doc.is_active, 1) = 1) AS doctor_count,
                    (SELECT COUNT(*) FROM wards w WHERE w.department_id = d.department_id) AS ward_count
             FROM departments d
             {where_clause}

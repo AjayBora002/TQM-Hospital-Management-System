@@ -45,9 +45,14 @@ DEPARTMENTS = [
     "Housekeeping & Sanitation", "Dietary & Nutrition",
     "Biomedical Engineering", "Ambulance & EMS", "Central Sterile Services (CSSD)",
     "Laundry and Linen", "Mortuary", "Security & Safety", "Medical Gas & Fire Safety",
+    "Medical Social Work and Patient Grievance", "Biomedical Waste",
+    # New Clinical OPD Departments
+    "Paediatric Surgery", "Neurosurgery", "Radiotherapy", "Day Care",
+    "Pre-anaesthesia Clinic", "IVF/Fertility", "Audiology and Speech", "Sleep Lab",
     # Administrative Departments
     "Front Desk & Reception", "Billing & Cashier", "Medical Records (MRD)",
-    "Quality & Accreditation (NABH)", "Hospital Administration & HR", "Insurance & TPA Desk"
+    "Quality & Accreditation (NABH)", "Hospital Administration & HR", "Insurance & TPA Desk",
+    "IT", "Accounts/Finance", "Purchase"
 ]
 DOCTOR_SPECIALIZATIONS = [
     "Cardiologist", "Interventional Cardiologist", "Orthopedic Surgeon",

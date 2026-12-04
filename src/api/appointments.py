@@ -22,7 +22,56 @@ def get_appointments():
 @appointments_bp.route("/appointments", methods=["POST"])
 @require_permission("front_office", "create")
 def create_appointment():
+    from database.db_manager import get_connection
     data = request.json or {}
+
+    dept_name = (data.get("department") or "").strip()
+    dept_id = data.get("department_id")
+    raw_doc_id = data.get("doctor_id")
+
+    conn = get_connection()
+    try:
+        if dept_id and not dept_name:
+            drow = conn.execute("SELECT name FROM departments WHERE department_id = ?", (int(dept_id),)).fetchone()
+            dept_name = drow["name"] if drow else ""
+
+        if dept_name:
+            active_docs = conn.execute(
+                "SELECT doctor_id FROM doctors WHERE department = ? AND COALESCE(is_active, 1) = 1",
+                (dept_name,),
+            ).fetchall()
+            if not active_docs:
+                return jsonify({
+                    "error": "No doctor available",
+                    "message": f"No doctor available for department '{dept_name}'.",
+                }), 400
+            if not raw_doc_id:
+                data["doctor_id"] = active_docs[0]["doctor_id"]
+                raw_doc_id = data["doctor_id"]
+
+        if not raw_doc_id:
+            return jsonify({
+                "error": "No doctor available",
+                "message": "No doctor available for booking.",
+            }), 400
+
+        doc_row = conn.execute(
+            "SELECT doctor_id, full_name, department, COALESCE(is_active, 1) AS is_active FROM doctors WHERE doctor_id = ?",
+            (int(raw_doc_id),),
+        ).fetchone()
+        if not doc_row or int(doc_row["is_active"]) != 1:
+            return jsonify({
+                "error": "No doctor available",
+                "message": "No doctor available: selected doctor is inactive or unavailable.",
+            }), 400
+        if dept_name and doc_row["department"] != dept_name:
+            return jsonify({
+                "error": "Department mismatch",
+                "message": f"Selected doctor belongs to '{doc_row['department']}', not '{dept_name}'.",
+            }), 400
+    finally:
+        conn.close()
+
     validate_appointment_payload(data)
 
     patient_id = int(data.get("patient_id"))

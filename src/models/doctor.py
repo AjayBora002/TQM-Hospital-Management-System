@@ -17,9 +17,9 @@ def list_all():
 
 
 def choices_map():
-    """Returns {'Dr Name (Department)': doctor_id} for dropdown population."""
+    """Returns {'Dr Name (Department)': doctor_id} for active doctors."""
     conn = get_connection()
-    rows = conn.execute("SELECT doctor_id, full_name, department FROM doctors").fetchall()
+    rows = conn.execute("SELECT doctor_id, full_name, department FROM doctors WHERE COALESCE(is_active, 1) = 1").fetchall()
     conn.close()
     return {f"{r['full_name']} ({r['department']})": r["doctor_id"] for r in rows}
 
