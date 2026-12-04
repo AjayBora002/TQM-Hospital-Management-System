@@ -62,7 +62,7 @@ class TestHospitalFeatures(unittest.TestCase):
         # 1. Admin login
         admin = user_model.authenticate("admin", "admin123")
         self.assertIsNotNone(admin)
-        self.assertEqual(admin["role"], "Admin")
+        self.assertEqual(admin["role"], "System Administrator")
 
         # 2. Doctor login
         doc = user_model.authenticate("doctor", "doctor123")

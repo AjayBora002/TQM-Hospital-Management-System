@@ -982,6 +982,102 @@ body.hms-app-body {
   align-items: center;
 }
 
+.banner-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.banner-action-btn svg,
+.allergy-alert-pill svg,
+.inline-svg-ic {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.banner-actions-desktop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.banner-actions-mobile {
+  display: none;
+  position: relative;
+}
+
+.banner-overflow-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 170px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-bg-muted);
+  border-radius: var(--radius-md);
+  padding: 4px;
+  z-index: 60;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.banner-overflow-menu.open {
+  display: flex;
+}
+
+.banner-overflow-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--color-text-main);
+  padding: 8px 10px;
+  font-size: var(--font-size-13);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.banner-overflow-item:hover {
+  background: var(--color-bg-subtle);
+}
+
+.demo-evaluator-banner {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-bg-muted);
+  border-left: 3px solid var(--color-primary);
+  color: var(--color-text-main);
+  padding: 10px 14px;
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-13);
+}
+
+.chain-verify-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--color-bg-muted);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-subtle);
+  font-family: var(--font-family-mono);
+}
+
+@media (max-width: 520px) {
+  .banner-actions-desktop {
+    display: none;
+  }
+  .banner-actions-mobile {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
 .banner-clear-btn:hover {
   color: var(--color-danger);
 }

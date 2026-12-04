@@ -1,11 +1,29 @@
-<section id="tab-audit" class="tab-panel">
+        <section id="tab-audit" class="tab-panel">
             <div class="table-card">
-                <div class="table-header">
+                <div class="table-header" style="flex-wrap:wrap; gap:10px;">
                     <div>
                         <h3>Immutable Audit Trail (Q07 Core Quality Feature)</h3>
-                        <p style="font-size: 0.8rem; color: var(--text-muted);">Captures user, timestamp, table, record_id, and mutation action for complete regulatory accuracy.</p>
+                        <p style="font-size: 0.8rem; color: var(--text-muted);">SQLite trigger-protected append-only log with SHA-256 hash chaining (prev_hash -> row_hash).</p>
                     </div>
-                    <button class="btn btn-secondary btn-sm" onclick="loadAuditLogs()">Refresh Trail</button>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <span id="auditChainVerifyStatus" class="chain-verify-badge" style="font-size:12px;">Chain: Unchecked</span>
+                        <button type="button" class="btn btn-primary btn-sm" id="verifyAuditChainBtn" onclick="window.hmsVerifyAuditChain && window.hmsVerifyAuditChain()">Verify Hash Chain</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="loadAuditLogs()">Refresh Trail</button>
+                    </div>
+                </div>
+                <div class="filter-bar" style="padding:10px 14px; border-bottom:1px solid var(--color-bg-muted); display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <input type="text" id="auditFilterTable" class="form-control" style="max-width:160px;" placeholder="Table name..." aria-label="Filter audit logs by table name" oninput="loadAuditLogs()">
+                    <select id="auditFilterAction" class="form-control" style="max-width:160px;" aria-label="Filter audit logs by action" onchange="loadAuditLogs()">
+                        <option value="">All Actions</option>
+                        <option value="INSERT">INSERT</option>
+                        <option value="UPDATE">UPDATE</option>
+                        <option value="DELETE">DELETE</option>
+                        <option value="FORBIDDEN_ACCESS">FORBIDDEN_ACCESS</option>
+                        <option value="LOGIN">LOGIN</option>
+                    </select>
+                    <input type="text" id="auditFilterUser" class="form-control" style="max-width:160px;" placeholder="User..." aria-label="Filter audit logs by user" oninput="loadAuditLogs()">
+                    <input type="date" id="auditFilterDate" class="form-control" style="max-width:160px;" aria-label="Filter audit logs by date" onchange="loadAuditLogs()">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsClearAuditFilters && window.hmsClearAuditFilters()">Clear</button>
                 </div>
                 <div class="table-responsive">
                     <table>

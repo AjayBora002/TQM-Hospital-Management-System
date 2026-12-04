@@ -70,8 +70,8 @@ class AuthManager {
 
   hasPermission(module, action = "view") {
     if (!this.role || !this.permissions) return false;
-    // Hard restriction: Admin cannot edit clinical records
-    if (this.role === "Admin" && module === "clinical" && ["create", "edit", "delete"].includes(action)) {
+    // Hard restriction: System Administrator cannot edit clinical records
+    if ((this.role === "System Administrator" || this.role === "Admin") && module === "clinical" && ["create", "edit", "delete"].includes(action)) {
       return false;
     }
     const moduleActions = this.permissions[module] || [];

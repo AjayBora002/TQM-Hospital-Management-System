@@ -39,7 +39,7 @@ class TestPlaywrightRoles(unittest.TestCase):
     def test_browser_roles_verification(self):
         """Verify at least 5 different roles in a real browser with Playwright."""
         test_roles = [
-            ("admin", "admin123", "Admin"),
+            ("admin", "admin123", "System Administrator"),
             ("doctor", "doctor123", "Doctor"),
             ("nurse", "nurse123", "Nurse"),
             ("cashier", "cash123", "Cashier"),
@@ -156,9 +156,9 @@ class TestPlaywrightRoles(unittest.TestCase):
                     backup_card = page.locator('#dashboardBackupCard')
                     if backup_card.count() > 0:
                         self.assertFalse(backup_card.is_visible(), "Receptionist must not see database backup card")
-                elif expected_role == "Admin":
+                elif expected_role == "System Administrator":
                     backup_card = page.locator('#dashboardBackupCard')
-                    self.assertTrue(backup_card.is_visible(), "Admin must see database backup card")
+                    self.assertTrue(backup_card.is_visible(), "System Administrator must see database backup card")
 
                 # 6. Test Accordion expansion
                 first_header = page.locator(".sidebar-section-header").first
@@ -167,7 +167,7 @@ class TestPlaywrightRoles(unittest.TestCase):
                     time.sleep(0.2)
 
                 # 7. Test Hash Routing
-                if expected_role in ("Admin", "Doctor"):
+                if expected_role in ("System Administrator", "Doctor"):
                     page.evaluate("window.switchTab('patients')")
                     time.sleep(0.3)
                     self.assertIn("#patients", page.url)

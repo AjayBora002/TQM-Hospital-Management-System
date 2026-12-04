@@ -340,6 +340,95 @@
             </div>
         </section>
 
+        <!-- ================= APPROVALS, BREAK-GLASS & SUPPORT SESSIONS TAB ================= -->
+        <section id="tab-approvals" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Four-Eyes Approvals, Break-Glass &amp; Vendor Access</h2>
+                    <p class="module-subtitle">Separation of Duties (SoD) approval queue, Compliance break-glass audit review, and time-limited Vendor Support grants</p>
+                </div>
+                <div class="page-header-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsLoadApprovals && window.hmsLoadApprovals()">Refresh Queues</button>
+                </div>
+            </div>
+
+            <div class="table-card" style="margin-bottom:18px;">
+                <div class="table-header">
+                    <div>
+                        <h3>Pending Four-Eyes Approvals</h3>
+                        <p class="form-hint" style="margin:2px 0 0;">Requests queued for second-role approval (CREATE_SYSADMIN, UPDATE_TARIFF, RESTORE_BACKUP, BILL_DISCOUNT, BILL_REFUND). Same user or same role is blocked with 403.</p>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr><th>ID</th><th>Action</th><th>Target</th><th>Requested By</th><th>Status</th><th>Created</th><th>Decision</th></tr>
+                        </thead>
+                        <tbody id="pendingApprovalsTableBody">
+                            <tr><td colspan="7" class="empty-state-cell">Loading four-eyes approval queue...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="table-card" style="margin-bottom:18px;" id="breakGlassReviewCard">
+                <div class="table-header">
+                    <div>
+                        <h3>Break-Glass Access Review Queue</h3>
+                        <p class="form-hint" style="margin:2px 0 0;">Emergency or Administrator PII unmask events logged with mandatory expiry and Compliance Officer verification.</p>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr><th>ID</th><th>User / Role</th><th>Patient ID</th><th>Reason</th><th>Expires</th><th>Status</th><th>Review</th></tr>
+                        </thead>
+                        <tbody id="breakGlassReviewTableBody">
+                            <tr><td colspan="7" class="empty-state-cell">Loading break-glass review queue...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="module-layout" id="vendorSupportSection">
+                <div class="form-card">
+                    <h3>Grant Time-Limited Support Access</h3>
+                    <form id="support-session-form" onsubmit="window.hmsGrantSupportSession && window.hmsGrantSupportSession(event)">
+                        <div class="form-group">
+                            <label for="sup-username">Support Account *</label>
+                            <input type="text" id="sup-username" class="form-control" required value="vendor_support">
+                        </div>
+                        <div class="form-group">
+                            <label for="sup-duration">Duration (Minutes) *</label>
+                            <input type="number" id="sup-duration" class="form-control" required min="5" max="480" value="60">
+                        </div>
+                        <div class="form-group">
+                            <label for="sup-reason">Ticket / Purpose *</label>
+                            <input type="text" id="sup-reason" class="form-control" required placeholder="e.g. Diagnostic query for slow OPD queue">
+                        </div>
+                        <div class="form-sticky-footer">
+                            <button type="submit" class="btn btn-primary" style="width:100%;">Grant Support Session</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="table-card">
+                    <div class="table-header">
+                        <h3>Vendor Support Sessions</h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr><th>Session</th><th>Granted By</th><th>Reason</th><th>Expires At</th><th>Status</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody id="supportSessionsTableBody">
+                                <tr><td colspan="6" class="empty-state-cell">Loading support sessions...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- ================= BACKUP & RESTORE TAB ================= -->
         <section id="tab-backup" class="tab-panel">
             <div class="page-header">

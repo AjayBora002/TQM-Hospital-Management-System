@@ -215,10 +215,11 @@ function switchTab(tabId, pushHash = true) {
     // Lazy data refreshes for existing modules
     if (tabId === 'dashboard') {
         loadDashboardData();
-        if (activeUserRole === 'Admin' || activeUserRole === 'Hospital Manager') {
+        if (['System Administrator', 'Admin', 'Hospital Manager'].includes(activeUserRole)) {
             loadBackupStatus();
         }
     }
+    if (tabId === 'approvals') window.hmsLoadApprovals && window.hmsLoadApprovals();
     if (tabId === 'hospital-profile') window.hmsLoadHospitalProfile && window.hmsLoadHospitalProfile();
     if (tabId === 'tariffs') window.hmsLoadMasters && window.hmsLoadMasters();
     if (tabId === 'departments') { loadDepartments(); loadSpecializedDoctors(); }
@@ -443,8 +444,23 @@ async function loadDashboardData() {
         const adminBottomGrid = document.getElementById('adminDashboardBottomGrid');
         const backupCard = document.getElementById('dashboardBackupCard');
         const roleDashEl = document.getElementById('roleDashboardContainer');
+        const ownerSection = document.getElementById('ownerDashboardSection');
 
-        const isExecutive = ['Admin', 'Hospital Manager'].includes(role);
+        if (role === 'Hospital Owner') {
+            if (adminStatsGrid) adminStatsGrid.hidden = true;
+            if (adminChartsGrid) adminChartsGrid.hidden = true;
+            if (adminBottomGrid) adminBottomGrid.hidden = true;
+            if (backupCard) { backupCard.hidden = true; backupCard.style.display = 'none'; }
+            if (roleDashEl) roleDashEl.hidden = true;
+            if (ownerSection) {
+                ownerSection.hidden = false;
+                await renderOwnerDashboard(ownerSection);
+            }
+            return;
+        }
+        if (ownerSection) ownerSection.hidden = true;
+
+        const isExecutive = ['System Administrator', 'Admin', 'Hospital Manager'].includes(role);
         if (!isExecutive) {
             if (adminStatsGrid) adminStatsGrid.hidden = true;
             if (adminChartsGrid) adminChartsGrid.hidden = true;
@@ -1308,12 +1324,12 @@ async function checkApptConflict() {
                 indicator.style.background = 'rgba(239, 68, 68, 0.15)';
                 indicator.style.color = '#ef4444';
                 indicator.style.border = '1px solid #ef4444';
-                indicator.innerHTML = `⚠️ <strong>Poka-Yoke Alert:</strong> ${data.message}`;
+                indicator.innerHTML = `<svg class="inline-svg-ic" width="13" height="13"><use href="#ic-alert"/></svg> <strong>Poka-Yoke Alert:</strong> ${data.message}`;
             } else {
                 indicator.style.background = 'rgba(16, 185, 129, 0.15)';
                 indicator.style.color = '#10b981';
                 indicator.style.border = '1px solid #10b981';
-                indicator.innerHTML = `✓ <strong>Slot Available:</strong> Doctor is free at ${time} on ${date}.`;
+                indicator.innerHTML = `<svg class="inline-svg-ic" width="13" height="13"><use href="#ic-check"/></svg> <strong>Slot Available:</strong> Doctor is free at ${time} on ${date}.`;
             }
         }
     } catch (err) {
@@ -1349,7 +1365,7 @@ async function fetchDoctorAvailableSlots() {
                             style="padding: 2px 8px; font-size:0.75rem; ${s.available ? '' : 'opacity:0.4; cursor:not-allowed;'}" 
                             ${s.available ? `onclick="selectApptSlot('${s.slot}')"` : 'disabled'}
                             title="${s.available ? 'Click to select slot' : 'Booked'}">
-                        ${s.slot} ${s.available ? '' : '🔒'}
+                        ${s.slot} ${s.available ? '' : '<svg class="inline-svg-ic" width="11" height="11"><use href="#ic-lock"/></svg>'}
                     </button>
                 `).join('');
         }
@@ -1802,9 +1818,21 @@ function confirmDeleteBill(id, patientName = '') {
 
 // --- AUDIT LOG API ---
 async function loadAuditLogs() {
-    if (!hasModulePermission(currentPermissions, 'admin', 'view') && !hasModulePermission(currentPermissions, 'quality', 'view')) return;
+    if (!hasModulePermission(currentPermissions, 'admin', 'view') &&
+        !hasModulePermission(currentPermissions, 'quality', 'view') &&
+        !hasModulePermission(currentPermissions, 'compliance', 'view')) return;
     try {
-        const res = await fetch('/api/audit');
+        const qs = new URLSearchParams();
+        const tbl = document.getElementById('auditFilterTable')?.value?.trim();
+        const act = document.getElementById('auditFilterAction')?.value?.trim();
+        const usr = document.getElementById('auditFilterUser')?.value?.trim();
+        const dt = document.getElementById('auditFilterDate')?.value?.trim();
+        if (tbl) qs.set('table_name', tbl);
+        if (act) qs.set('action', act);
+        if (usr) qs.set('performed_by', usr);
+        if (dt) qs.set('date', dt);
+        const url = qs.toString() ? `/api/audit?${qs.toString()}` : '/api/audit';
+        const res = await fetch(url);
         const tbody = document.getElementById('audit-table-body');
         if (!tbody) return;
         if (!res.ok) {
@@ -1903,10 +1931,10 @@ async function openDischargeModal(patientId) {
         const billingBadge = document.getElementById('ds-billing-badge');
         if (data.has_unpaid_bills || data.balance_due > 0) {
             billingBadge.className = 'badge badge-warning';
-            billingBadge.innerText = `⚠️ Outstanding Balance: ₹${data.balance_due.toFixed(2)}`;
+            billingBadge.innerText = `Outstanding Balance: ₹${data.balance_due.toFixed(2)}`;
         } else {
             billingBadge.className = 'badge badge-success';
-            billingBadge.innerText = '✓ Billing Cleared (Zero Balance)';
+            billingBadge.innerText = 'Billing Cleared (Zero Balance)';
         }
 
         document.getElementById('ds-room-status').value = 'Available';
@@ -2014,6 +2042,8 @@ async function loadCurrentUser() {
                 }
 
                 // Enforce RBAC on navigation items
+                const evalBanner = document.getElementById('demoEvaluatorBanner');
+                if (evalBanner) evalBanner.hidden = (activeUserRole !== 'Demo Evaluator');
                 applyRolePermissions(activeUserRole, currentPermissions);
                 document.body.dataset.rbacReady = '1';
                 if (typeof renderRoleWorkspace === 'function') {
@@ -2031,10 +2061,20 @@ async function loadCurrentUser() {
 
 function isNavItemAllowedForRole(item, role, permissions) {
     const mod = item.getAttribute('data-module');
+    const anyModsAttr = item.getAttribute('data-any-modules');
     const tab = item.getAttribute('data-tab');
-    if (!mod || tab === 'dashboard') return true;
-    const normalizedMod = (mod === 'portal') ? 'patient_portal' : (mod === 'support') ? 'support_services' : mod;
-    let isAllowed = Boolean(permissions && permissions[normalizedMod] && permissions[normalizedMod].includes('view'));
+    if ((!mod && !anyModsAttr) || tab === 'dashboard') return true;
+    const normalizeMod = (m) => (m === 'portal') ? 'patient_portal' : (m === 'support') ? 'support_services' : m;
+    let isAllowed = false;
+    if (anyModsAttr) {
+        isAllowed = anyModsAttr.split(',').some(m => {
+            const nm = normalizeMod(m.trim());
+            return Boolean(permissions && permissions[nm] && permissions[nm].includes('view'));
+        });
+    } else {
+        const normalizedMod = normalizeMod(mod);
+        isAllowed = Boolean(permissions && permissions[normalizedMod] && permissions[normalizedMod].includes('view'));
+    }
     if (role === 'Patient' && !['dashboard', 'portal', 'appointments', 'billing'].includes(tab)) {
         isAllowed = false;
     }
@@ -2080,6 +2120,13 @@ function getDefaultExpandedGroup(role, permissions) {
         'Mortuary Attendant': 'safety_ops',
         'Security Officer': 'safety_ops',
         'HR Manager': 'people',
+        'HR Admin': 'people',
+        'Finance Admin': 'finance',
+        'Compliance Officer': 'quality',
+        'Hospital Owner': 'dashboard',
+        'Demo Evaluator': 'front_office',
+        'Vendor Support': 'admin',
+        'System Administrator': 'admin',
         'Admin': 'front_office',
         'Hospital Manager': 'front_office'
     };
@@ -2138,10 +2185,45 @@ function renderMyTasksSidebar(role, permissions) {
             { label: 'New patient bill', hint: 'Bill', action: () => window.hmsFocusTabForm('billing', 'bill-patient-name', 'resetBillForm') },
             { label: 'Advance deposits', hint: 'IPD', action: () => switchTab('advances') }
         ],
+        'System Administrator': [
+            { label: 'Users & roles', hint: 'RBAC', action: () => switchTab('users') },
+            { label: 'Approvals & SoD', hint: 'SoD', action: () => switchTab('approvals') },
+            { label: 'Backups & recovery', hint: 'DB', action: () => switchTab('backup') }
+        ],
         'Admin': [
             { label: 'Hospital overview', hint: 'KPI', action: () => switchTab('dashboard') },
             { label: 'Patients directory', hint: 'List', action: () => switchTab('patients') },
             { label: 'Users & roles', hint: 'RBAC', action: () => switchTab('users') }
+        ],
+        'Compliance Officer': [
+            { label: 'Approvals & Break-glass', hint: 'SoD', action: () => switchTab('approvals') },
+            { label: 'Immutable audit log', hint: 'SHA256', action: () => switchTab('audit') },
+            { label: 'Incidents & CAPA', hint: 'RCA', action: () => switchTab('capa') }
+        ],
+        'Finance Admin': [
+            { label: 'Billing & invoices', hint: 'Bills', action: () => switchTab('billing') },
+            { label: 'Approvals queue', hint: 'SoD', action: () => switchTab('approvals') },
+            { label: 'Tariffs & desks', hint: 'Rates', action: () => switchTab('tariffs') }
+        ],
+        'HR Admin': [
+            { label: 'Staff directory', hint: 'HR', action: () => switchTab('staff') },
+            { label: 'Shift rosters', hint: 'Shift', action: () => switchTab('rosters') },
+            { label: 'Leave approvals', hint: 'Leave', action: () => switchTab('leaves') }
+        ],
+        'Hospital Owner': [
+            { label: 'Owner summary', hint: 'KPI', action: () => switchTab('dashboard') },
+            { label: 'Control charts', hint: 'SPC', action: () => switchTab('spc') },
+            { label: 'Revenue ledger', hint: 'Fin', action: () => switchTab('billing') }
+        ],
+        'Demo Evaluator': [
+            { label: 'Hospital overview', hint: 'ReadOnly', action: () => switchTab('dashboard') },
+            { label: 'Patients directory', hint: 'View', action: () => switchTab('patients') },
+            { label: 'Immutable audit log', hint: 'Verify', action: () => switchTab('audit') }
+        ],
+        'Vendor Support': [
+            { label: 'Database backups', hint: 'DB', action: () => switchTab('backup') },
+            { label: 'System audits', hint: 'Log', action: () => switchTab('audit') },
+            { label: 'Hospital profile', hint: 'Cfg', action: () => switchTab('hospital-profile') }
         ],
         'Quality Manager': [
             { label: 'Quality audits', hint: 'NABH', action: () => switchTab('audit') },
@@ -2210,18 +2292,23 @@ function applyRolePermissions(role, permissions) {
     const activeGrp = getDefaultExpandedGroup(role, permissions);
     collapseSidebarGroupsExceptActive(activeGrp);
 
-    // Gate audit log card on dashboard: only Admin, Hospital Manager, Quality Manager
+    // Gate audit log card on dashboard: System Administrator, Hospital Manager, Quality Manager, Compliance Officer
     const auditCard = document.getElementById('dashboardAuditCard');
     if (auditCard) {
-        const canViewAudit = ['Admin', 'Hospital Manager', 'Quality Manager'].includes(role);
+        const canViewAudit = ['System Administrator', 'Admin', 'Hospital Manager', 'Quality Manager', 'Compliance Officer'].includes(role);
         auditCard.style.display = canViewAudit ? 'block' : 'none';
     }
 
-    // Gate backup card on dashboard: strictly Admin only
+    // Gate backup card on dashboard: System Administrator only
     const backupCard = document.getElementById('dashboardBackupCard');
     if (backupCard) {
-        backupCard.style.display = (role === 'Admin') ? 'block' : 'none';
+        backupCard.style.display = (role === 'System Administrator' || role === 'Admin') ? 'block' : 'none';
     }
+
+    // Read-only Demo Evaluator: hide all mutation controls cleanly
+    const isReadOnlyEval = (role === 'Demo Evaluator');
+    const evalBanner = document.getElementById('demoEvaluatorBanner');
+    if (evalBanner) evalBanner.hidden = !isReadOnlyEval;
 
     // Gate doctor add/edit form & all other module form-cards globally via RBAC create permission
     const TAB_CREATE_PERMISSIONS = {
@@ -2311,7 +2398,7 @@ function setupIdleSession(timeoutSeconds) {
 
     const warnMs = Math.max((timeoutSeconds - 120) * 1000, 30000);
     idleWarningTimer = setTimeout(() => {
-        showToast('⚠️ Idle Session Warning: Inactivity timeout in 2 minutes. Any unsaved data will be secured.', true);
+        showToast('Notice: Idle Session Warning — Inactivity timeout in 2 minutes. Any unsaved data will be secured.', true);
         const statusEl = document.getElementById('sessionIdleStatus');
         if (statusEl) statusEl.innerHTML = '<span style="color:#ef4444;">● Expiring in 2m</span>';
     }, warnMs);
@@ -2328,7 +2415,7 @@ function setupIdleSession(timeoutSeconds) {
             await executeLogout();
         }, timeoutSeconds * 1000);
         idleWarningTimer = setTimeout(() => {
-            showToast('⚠️ Idle Session Warning: Inactivity timeout in 2 minutes.', true);
+            showToast('Notice: Idle Session Warning — Inactivity timeout in 2 minutes.', true);
         }, warnMs);
     };
 
@@ -2457,7 +2544,7 @@ async function loadAdmissions() {
                     </span>
                 </td>
                 <td>
-                    ${a.status === 'Admitted' ? `<button class="btn btn-warning btn-sm" onclick="openDischargeModal(${a.patient_id})" title="Discharge and clear bed">🛏️ Discharge</button>` : '<span style="color:var(--text-muted); font-size:0.8rem;">Discharged</span>'}
+                    ${a.status === 'Admitted' ? `<button class="btn btn-warning btn-sm" onclick="openDischargeModal(${a.patient_id})" title="Discharge and clear bed"><svg class="inline-svg-ic" width="13" height="13"><use href="#ic-bed"/></svg> Discharge</button>` : '<span style="color:var(--text-muted); font-size:0.8rem;">Discharged</span>'}
                 </td>
             </tr>
         `).join('');
@@ -2660,7 +2747,7 @@ function checkPrescriptionAllergyWarning() {
         if (allergies.includes(allergyGroup)) {
             for (const kw of keywords) {
                 if (medName.includes(kw)) {
-                    alertBox.innerHTML = `⚠️ <strong>CLINICAL SAFETY ALERT:</strong> Patient has documented allergy to <strong>${escapeHtml(allergies)}</strong>. '${escapeHtml(selectedOpt.getAttribute('data-name'))}' is contraindicated!`;
+                    alertBox.innerHTML = `<svg class="inline-svg-ic" width="14" height="14"><use href="#ic-alert"/></svg> <strong>CLINICAL SAFETY ALERT:</strong> Patient has documented allergy to <strong>${escapeHtml(allergies)}</strong>. '${escapeHtml(selectedOpt.getAttribute('data-name'))}' is contraindicated!`;
                     alertBox.style.display = 'block';
                     if (submitBtn) submitBtn.disabled = true;
                     return;
@@ -2757,7 +2844,7 @@ async function triggerManualBackup() {
 }
 
 async function loadBackupStatus() {
-    if (activeUserRole !== 'Admin' && activeUserRole !== 'Hospital Manager') return;
+    if (!['System Administrator', 'Admin', 'Hospital Manager'].includes(activeUserRole)) return;
     const area = document.getElementById('backup-last-status');
     if (!area) return;
     try {
@@ -2851,10 +2938,10 @@ async function initApp() {
                         const notice = document.getElementById('rx-patient-allergy-notice');
                         if (notice) {
                             if (p.allergies && p.allergies !== 'None') {
-                                notice.innerHTML = `<span class="badge-allergy">⚠️ Allergy: ${escapeHtml(p.allergies)}</span>`;
+                                notice.innerHTML = `<span class="badge-allergy"><svg class="inline-svg-ic" width="12" height="12"><use href="#ic-alert"/></svg> Allergy: ${escapeHtml(p.allergies)}</span>`;
                                 notice.style.display = 'block';
                             } else {
-                                notice.innerHTML = `<span style="color:var(--success);">✓ No allergies documented</span>`;
+                                notice.innerHTML = `<span style="color:var(--success);"><svg class="inline-svg-ic" width="12" height="12"><use href="#ic-check"/></svg> No allergies documented</span>`;
                                 notice.style.display = 'block';
                             }
                         }
@@ -2875,7 +2962,7 @@ async function initApp() {
     } else {
         loadDashboardData();
     }
-    if (activeUserRole === 'Admin' || activeUserRole === 'Hospital Manager') {
+    if (['System Administrator', 'Admin', 'Hospital Manager'].includes(activeUserRole)) {
         loadBackupStatus();
     }
 }
@@ -2911,6 +2998,29 @@ function selectPatientContext(patient) {
     const hasAllergy = allergies.toLowerCase() !== 'none' && allergies.length > 0;
     const location = patient.room_number ? `Bed: ${patient.room_number}` : 'Outpatient';
 
+    const BANNER_ACTIONS = [
+        { key: 'consultation', label: 'SOAP Note', shortLabel: '+ SOAP Note', icon: 'ic-plus', perm: ['clinical', 'create'] },
+        { key: 'prescribe', label: 'Prescribe', shortLabel: 'Prescribe', icon: 'ic-file', perm: ['clinical', 'create'] },
+        { key: 'order-lab', label: 'Order Lab', shortLabel: 'Order Lab', icon: 'ic-flask', perm: ['diagnostics', 'create'] },
+        { key: 'admit', label: 'Admit', shortLabel: 'Admit', icon: 'ic-bed', perm: ['inpatient', 'create'] },
+        { key: 'bill', label: 'Bill', shortLabel: 'Bill', icon: 'ic-card', perm: ['finance', 'create'] },
+        { key: 'timeline', label: '360° EMR', shortLabel: '360° EMR', icon: 'ic-activity', perm: ['clinical', 'view'] },
+    ];
+    const allowedActions = BANNER_ACTIONS.filter(a =>
+        hasModulePermission(currentPermissions, a.perm[0], a.perm[1]) && activeUserRole !== 'Demo Evaluator'
+    );
+    const desktopBtnsHtml = allowedActions.map(a =>
+        `<button type="button" class="banner-action-btn" onclick="bannerAction('${a.key}')"><svg width="13" height="13"><use href="#${a.icon}"/></svg><span>${escapeHtml(a.shortLabel)}</span></button>`
+    ).join('');
+    const mobileMenuHtml = allowedActions.length ? `
+        <div class="banner-actions-mobile">
+            <button type="button" class="banner-action-btn" aria-haspopup="true" aria-expanded="false" onclick="toggleBannerActionsMenu(event)">Actions ▾</button>
+            <div class="banner-overflow-menu" id="bannerOverflowMenu" role="menu">
+                ${allowedActions.map(a => `<button type="button" class="banner-overflow-item" role="menuitem" onclick="bannerAction('${a.key}'); closeBannerActionsMenu();"><svg width="13" height="13"><use href="#${a.icon}"/></svg><span>${escapeHtml(a.label)}</span></button>`).join('')}
+            </div>
+        </div>
+    ` : '';
+
     banner.innerHTML = `
         <div class="patient-banner-info">
             <div class="patient-avatar-mini">${initials}</div>
@@ -2924,23 +3034,34 @@ function selectPatientContext(patient) {
                 <span class="patient-banner-location">${location}</span>
                 ${hasAllergy ? `
                     <span class="allergy-alert-pill" title="Known Drug/Latex Allergies">
-                        ⚠️ ALLERGY: ${escapeHtml(allergies)}
+                        <svg width="12" height="12"><use href="#ic-alert"/></svg>
+                        <span>ALLERGY: ${escapeHtml(allergies)}</span>
                     </span>
-                ` : '<span style="color:#10b981; font-size:11px; font-weight:500;">✓ No Allergies</span>'}
+                ` : '<span style="color:var(--color-ok, #10b981); font-size:11px; font-weight:500;"><svg class="inline-svg-ic" width="12" height="12"><use href="#ic-check"/></svg> No Allergies</span>'}
             </div>
         </div>
         <div class="patient-banner-actions">
-            <button type="button" class="banner-action-btn" onclick="bannerAction('consultation')">+ SOAP Note</button>
-            <button type="button" class="banner-action-btn" onclick="bannerAction('prescribe')">💊 Prescribe</button>
-            <button type="button" class="banner-action-btn" onclick="bannerAction('order-lab')">🧪 Order Lab</button>
-            <button type="button" class="banner-action-btn" onclick="bannerAction('admit')">🛏️ Admit</button>
-            <button type="button" class="banner-action-btn" onclick="bannerAction('bill')">💳 Bill</button>
-            <button type="button" class="banner-action-btn" onclick="bannerAction('timeline')">360° EMR</button>
-            <button type="button" class="banner-clear-btn" onclick="clearPatientContext()" title="Clear Patient Context">✕</button>
+            <div class="banner-actions-desktop">${desktopBtnsHtml}</div>
+            ${mobileMenuHtml}
+            <button type="button" class="banner-clear-btn" onclick="clearPatientContext()" title="Clear Patient Context" aria-label="Clear Patient Context"><svg width="14" height="14"><use href="#ic-close"/></svg></button>
         </div>
     `;
 }
 window.selectPatientContext = selectPatientContext;
+
+function toggleBannerActionsMenu(ev) {
+    if (ev) ev.stopPropagation();
+    const menu = document.getElementById('bannerOverflowMenu');
+    if (menu) menu.classList.toggle('open');
+}
+window.toggleBannerActionsMenu = toggleBannerActionsMenu;
+
+function closeBannerActionsMenu() {
+    const menu = document.getElementById('bannerOverflowMenu');
+    if (menu) menu.classList.remove('open');
+}
+window.closeBannerActionsMenu = closeBannerActionsMenu;
+document.addEventListener('click', () => closeBannerActionsMenu());
 
 function clearPatientContext() {
     window.currentPatientContext = null;
@@ -3195,7 +3316,7 @@ function printPrescriptionSlip(rx) {
             <div class="print-strip-field"><span class="print-strip-label">Doctor:</span><span class="print-strip-value">${escapeHtml(rx.doctor_name || 'Dr. Rajesh Sharma (Lead Consultant)')}</span></div>
             <div class="print-strip-field"><span class="print-strip-label">Encounter:</span><span class="print-strip-value">OPD Consultation</span></div>
             <div class="print-strip-field"><span class="print-strip-label">Blood Group:</span><span class="print-strip-value">${p.blood_group || 'B+'}</span></div>
-            <div class="print-allergy-alert">⚠️ ALLERGIES RECORDED: ${escapeHtml(p.allergies || 'None Documented')}</div>
+            <div class="print-allergy-alert">ALLERGIES RECORDED: ${escapeHtml(p.allergies || 'None Documented')}</div>
         </div>
 
         <div class="print-section-title">Rx - Medication Order</div>
@@ -5293,3 +5414,272 @@ window.addEventListener('hashchange', () => {
         switchTab(h, false);
     }
 });
+
+// ================= PHASE 3: OWNER L1 SUMMARY, AUDIT CHAIN & SOD APPROVALS =================
+async function renderOwnerDashboard(container) {
+    try {
+        const res = await fetch('/api/owner/summary');
+        if (!res.ok) {
+            container.innerHTML = '<div class="form-card"><p>Unable to load L1 executive summary.</p></div>';
+            return;
+        }
+        const d = await res.json();
+        const k = d.totals || {};
+        const deptRows = Array.isArray(d.department_breakdown) ? d.department_breakdown : [];
+        container.innerHTML = `
+            <div class="grid-dashboard" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom:18px;">
+                <div class="stat-card"><span class="stat-label">Total Revenue (Collected)</span><span class="stat-value">₹${Number(k.collected_revenue || 0).toLocaleString('en-IN')}</span></div>
+                <div class="stat-card"><span class="stat-label">Outstanding Bills</span><span class="stat-value">₹${Number(k.pending_revenue || 0).toLocaleString('en-IN')}</span></div>
+                <div class="stat-card"><span class="stat-label">Bed Occupancy Rate</span><span class="stat-value">${k.bed_occupancy_pct ?? 0}%</span><div style="font-size:12px; color:var(--color-text-muted); margin-top:4px;">${k.occupied_beds ?? 0} / ${k.total_beds ?? 0} beds</div></div>
+                <div class="stat-card"><span class="stat-label">Active Clinical Workforce</span><span class="stat-value">${k.active_doctors ?? 0} Doctors · ${k.active_staff ?? 0} Staff</span><div style="font-size:12px; color:var(--color-text-muted); margin-top:4px;">Process Sigma: ${k.sigma_level ?? 0}σ (Zero PII view)</div></div>
+            </div>
+            <div class="table-card">
+                <div class="table-header">
+                    <h3>Department Appointment &amp; Census Breakdown (Aggregated L1 — Zero PII)</h3>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead><tr><th>Department</th><th>Scheduled / Checked-In Appts</th><th>Completed Appts</th></tr></thead>
+                        <tbody>
+                            ${deptRows.length ? deptRows.map(r => `<tr><td><strong>${escapeHtml(r.department)}</strong></td><td class="mono-num">${r.total_appointments || 0}</td><td class="mono-num">${r.completed_appointments || 0}</td></tr>`).join('') : '<tr><td colspan="3" class="empty-state-cell">No department activity recorded.</td></tr>'}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    } catch (_) {}
+}
+
+window.hmsClearAuditFilters = function() {
+    ['auditFilterTable', 'auditFilterAction', 'auditFilterUser', 'auditFilterDate'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    loadAuditLogs();
+};
+
+window.hmsVerifyAuditChain = async function() {
+    const statusEl = document.getElementById('auditChainVerifyStatus');
+    try {
+        const res = await fetch('/api/audit/verify');
+        const data = await res.json();
+        if (!res.ok) {
+            showToast(data.error || 'Audit chain verification failed', true);
+            return;
+        }
+        if (statusEl) {
+            if (data.valid) {
+                statusEl.textContent = `Verified: ${data.total_rows ?? data.checked_rows ?? 0} rows intact`;
+                statusEl.style.color = 'var(--color-ok, #10b981)';
+            } else {
+                statusEl.textContent = `TAMPER DETECTED @ #${data.broken_at_log_id}`;
+                statusEl.style.color = 'var(--color-danger, #B3261E)';
+            }
+        }
+        showToast(data.valid ? `Audit hash chain verified (${data.total_rows ?? data.checked_rows ?? 0} rows intact).` : `Tampering detected at log #${data.broken_at_log_id}!`, !data.valid);
+    } catch (e) {
+        showToast('Failed to verify audit hash chain', true);
+    }
+};
+
+window.hmsLoadApprovals = async function() {
+    // 1. Pending Four-Eyes Approvals
+    const canApprovals = hasModulePermission(currentPermissions, 'admin', 'view') ||
+        hasModulePermission(currentPermissions, 'compliance', 'view') ||
+        hasModulePermission(currentPermissions, 'quality', 'view') ||
+        hasModulePermission(currentPermissions, 'finance', 'view');
+    if (canApprovals) {
+        try {
+            const res = await fetch('/api/approvals');
+            const tbody = document.getElementById('pendingApprovalsTableBody');
+            if (tbody) {
+                if (!res.ok) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="empty-state-cell">Approval queue restricted for this role.</td></tr>';
+                } else {
+                    const list = await res.json();
+                    if (!Array.isArray(list) || !list.length) {
+                        renderTableEmptyRow(tbody, 7, 'No four-eyes approval requests yet', 'Sensitive admin and finance actions appear here.');
+                    } else {
+                        const canDecide = activeUserRole !== 'Demo Evaluator' && (
+                            hasModulePermission(currentPermissions, 'admin', 'approve') ||
+                            hasModulePermission(currentPermissions, 'compliance', 'approve') ||
+                            hasModulePermission(currentPermissions, 'finance', 'approve') ||
+                            hasModulePermission(currentPermissions, 'quality', 'approve')
+                        );
+                        tbody.innerHTML = list.map(a => `
+                            <tr>
+                                <td class="mono-num">#${a.approval_id}</td>
+                                <td><code>${escapeHtml(a.action_type)}</code></td>
+                                <td class="mono-num">${escapeHtml(a.target_table)}${a.target_id ? ` #${a.target_id}` : ''}</td>
+                                <td>${escapeHtml(a.requested_by)} <span class="badge badge-neutral">${escapeHtml(a.requester_role)}</span></td>
+                                <td><span class="badge ${a.status === 'Approved' ? 'badge-success' : a.status === 'Rejected' ? 'badge-danger' : 'badge-warning'}">${escapeHtml(a.status)}</span></td>
+                                <td class="mono-num">${escapeHtml(a.created_at || '-')}</td>
+                                <td>
+                                    ${(a.status === 'Pending' && canDecide)
+                                        ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsDecideApproval(${a.approval_id}, 'approve')">Approve</button>
+                                           <button type="button" class="btn btn-sm btn-danger" onclick="window.hmsDecideApproval(${a.approval_id}, 'reject')">Reject</button>`
+                                        : `<span style="font-size:12px; color:var(--color-text-muted);">${escapeHtml(a.approved_by || 'Pending')} (${escapeHtml(a.approver_role || a.status)})</span>`
+                                    }
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+            }
+        } catch (_) {}
+    }
+
+    // 2. Break-Glass Review Queue
+    const canBg = hasModulePermission(currentPermissions, 'compliance', 'view') ||
+        hasModulePermission(currentPermissions, 'admin', 'view') ||
+        hasModulePermission(currentPermissions, 'quality', 'view');
+    const bgCard = document.getElementById('breakGlassReviewCard');
+    if (!canBg) {
+        if (bgCard) bgCard.style.display = 'none';
+    } else {
+        try {
+            const res = await fetch('/api/compliance/break-glass');
+            const tbody = document.getElementById('breakGlassReviewTableBody');
+            if (tbody) {
+                if (!res.ok) {
+                    if (bgCard) bgCard.style.display = 'none';
+                } else {
+                    if (bgCard) bgCard.style.display = '';
+                    const list = await res.json();
+                    if (!Array.isArray(list) || !list.length) {
+                        renderTableEmptyRow(tbody, 7, 'No break-glass events logged', 'Administrator PII unmasks appear here for compliance review.');
+                    } else {
+                        const canReviewBg = activeUserRole !== 'Demo Evaluator' && (
+                            hasModulePermission(currentPermissions, 'compliance', 'approve') ||
+                            hasModulePermission(currentPermissions, 'quality', 'approve')
+                        );
+                        tbody.innerHTML = list.map(b => `
+                            <tr>
+                                <td class="mono-num">#BG-${b.bg_id}</td>
+                                <td>${escapeHtml(b.username)} <span class="badge badge-neutral">${escapeHtml(b.role)}</span></td>
+                                <td class="mono-num">${b.patient_id ? `#${b.patient_id}` : 'Global'}</td>
+                                <td>${escapeHtml(b.reason)}</td>
+                                <td class="mono-num">${escapeHtml(b.expires_at)}</td>
+                                <td><span class="badge ${b.review_status === 'Reviewed' ? 'badge-success' : b.review_status === 'Flagged' ? 'badge-danger' : 'badge-warning'}">${escapeHtml(b.review_status)}</span></td>
+                                <td>
+                                    ${(b.review_status === 'Pending Review' && canReviewBg)
+                                        ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsReviewBreakGlass(${b.bg_id}, 'Reviewed')">Verify</button>
+                                           <button type="button" class="btn btn-sm btn-danger" onclick="window.hmsReviewBreakGlass(${b.bg_id}, 'Flagged')">Flag</button>`
+                                        : `<span style="font-size:12px; color:var(--color-text-muted);">${escapeHtml(b.reviewed_by || b.review_status)}</span>`
+                                    }
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+            }
+        } catch (_) {}
+    }
+
+    // 3. Vendor Support Sessions
+    const canSup = hasModulePermission(currentPermissions, 'admin', 'view') ||
+        hasModulePermission(currentPermissions, 'compliance', 'view');
+    const sec = document.getElementById('vendorSupportSection');
+    if (!canSup) {
+        if (sec) sec.style.display = 'none';
+    } else {
+        try {
+            const res = await fetch('/api/admin/support-sessions');
+            const tbody = document.getElementById('supportSessionsTableBody');
+            if (tbody) {
+                if (!res.ok) {
+                    if (sec) sec.style.display = 'none';
+                } else {
+                    if (sec) {
+                        sec.style.display = '';
+                        const fc = sec.querySelector('.form-card');
+                        const canGrant = activeUserRole !== 'Demo Evaluator' && hasModulePermission(currentPermissions, 'admin', 'create');
+                        if (fc) fc.hidden = !canGrant;
+                        sec.classList.toggle('module-layout--single', !canGrant);
+                    }
+                    const list = await res.json();
+                    if (!Array.isArray(list) || !list.length) {
+                        renderTableEmptyRow(tbody, 6, 'No vendor support sessions granted', 'Use the form to grant a time-limited support session.');
+                    } else {
+                        const canRevoke = activeUserRole !== 'Demo Evaluator' && hasModulePermission(currentPermissions, 'admin', 'edit');
+                        tbody.innerHTML = list.map(s => `
+                            <tr>
+                                <td class="mono-num">#SUP-${s.session_id} · ${escapeHtml(s.vendor_username)}</td>
+                                <td>${escapeHtml(s.granted_by)}</td>
+                                <td>${escapeHtml(s.reason)}</td>
+                                <td class="mono-num">${escapeHtml(s.expires_at)}</td>
+                                <td><span class="badge ${s.revoked ? 'badge-danger' : 'badge-success'}">${s.revoked ? 'Revoked' : 'Active'}</span></td>
+                                <td>${(!s.revoked && canRevoke) ? `<button type="button" class="btn btn-sm btn-danger" onclick="window.hmsRevokeSupportSession(${s.session_id})">Revoke</button>` : '-'}</td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+            }
+        } catch (_) {}
+    }
+};
+
+window.hmsDecideApproval = async function(id, decision) {
+    try {
+        const res = await fetch(`/api/approvals/${id}/${decision}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason: decision === 'approve' ? 'Second-role verified' : 'Rejected by reviewer' })
+        });
+        const data = await res.json();
+        showToast(data.message || data.error || 'Updated', !res.ok);
+        window.hmsLoadApprovals();
+    } catch (e) {
+        showToast('Failed to process approval', true);
+    }
+};
+
+window.hmsReviewBreakGlass = async function(bgId, status) {
+    try {
+        const res = await fetch(`/api/compliance/break-glass/${bgId}/review`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ review_status: status, notes: `Marked ${status} in Compliance queue` })
+        });
+        const data = await res.json();
+        showToast(data.message || data.error || 'Updated', !res.ok);
+        window.hmsLoadApprovals();
+    } catch (e) {
+        showToast('Failed to update review status', true);
+    }
+};
+
+window.hmsGrantSupportSession = async function(ev) {
+    ev.preventDefault();
+    try {
+        const payload = {
+            vendor_username: document.getElementById('sup-username').value.trim(),
+            duration_minutes: Number(document.getElementById('sup-duration').value || 60),
+            reason: document.getElementById('sup-reason').value.trim(),
+        };
+        const res = await fetch('/api/admin/support-sessions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        showToast(data.message || data.error || 'Session updated', !res.ok);
+        if (res.ok) {
+            document.getElementById('sup-reason').value = '';
+            window.hmsLoadApprovals();
+        }
+    } catch (e) {
+        showToast('Failed to grant support session', true);
+    }
+};
+
+window.hmsRevokeSupportSession = async function(sid) {
+    try {
+        const res = await fetch(`/api/admin/support-sessions/${sid}/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const data = await res.json();
+        showToast(data.message || data.error || 'Revoked', !res.ok);
+        window.hmsLoadApprovals();
+    } catch (e) {
+        showToast('Failed to revoke session', true);
+    }
+};

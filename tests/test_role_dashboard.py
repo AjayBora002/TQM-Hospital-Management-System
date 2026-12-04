@@ -30,8 +30,12 @@ class TestRoleDashboardRBAC(unittest.TestCase):
     def test_01_all_mapped_roles_receive_only_allowed_widgets_and_titles(self):
         """For each mapped role, /api/dashboard/stats returns exact allowed widgets and role-tailored page title."""
         role_users = [
-            ("admin", "Admin"),
+            ("admin", "System Administrator"),
             ("hospital_manager", "Hospital Manager"),
+            ("owner", "Hospital Owner"),
+            ("fin_admin", "Finance Admin"),
+            ("hr_admin", "HR Admin"),
+            ("compliance", "Compliance Officer"),
             ("receptionist", "Receptionist"),
             ("desk_ent", "OPD Desk Attendant"),
             ("doctor", "Doctor"),
@@ -133,7 +137,7 @@ class TestRoleDashboardRBAC(unittest.TestCase):
 
     def test_06_role_landing_unchanged(self):
         """ROLE_LANDING routes stay unchanged across all primary roles."""
-        self.assertEqual(ROLE_LANDING["Admin"], "dashboard")
+        self.assertEqual(ROLE_LANDING["System Administrator"], "dashboard")
         self.assertEqual(ROLE_LANDING["Hospital Manager"], "dashboard")
         self.assertEqual(ROLE_LANDING["Doctor"], "emr")
         self.assertEqual(ROLE_LANDING["Nurse"], "nursing")

@@ -38,10 +38,10 @@ class TestRBACMatrix(unittest.TestCase):
         with self.client.session_transaction() as sess:
             sess["user_id"] = 1
             sess["username"] = "admin"
-            sess["role"] = "Admin"
+            sess["role"] = "System Administrator"
             sess["strict_auth"] = True
 
-        # Clinical encounter creation
+        # System Administrator manages system and config, but CANNOT create or edit clinical records.
         resp = self.client.post("/api/encounters", json={
             "patient_id": 1,
             "chief_complaint": "Headache",
@@ -74,9 +74,40 @@ class TestRBACMatrix(unittest.TestCase):
         """
         # Role -> tuple of 3 unauthorized (method, url, json_payload)
         forbidden_probes = {
-            "Admin": [
+            "System Administrator": [
                 ("POST", "/api/encounters", {"patient_id": 1, "chief_complaint": "x", "diagnosis": "x"}),
                 ("POST", "/api/clinical-orders", {"patient_id": 1, "order_type": "Medication", "order_text": "x"}),
+                ("POST", "/api/prescriptions", {"patient_id": 1, "doctor_id": 1, "medicine_id": 1, "dosage": "x"}),
+            ],
+            "Hospital Owner": [
+                ("GET", "/api/patients", None),
+                ("POST", "/api/patients", {"full_name": "X", "phone": "9999999999", "gender": "Male"}),
+                ("POST", "/api/encounters", {"patient_id": 1, "chief_complaint": "x", "diagnosis": "x"}),
+                ("POST", "/api/bills", {"patient_id": 1, "room_charges": 100}),
+            ],
+            "Finance Admin": [
+                ("POST", "/api/encounters", {"patient_id": 1, "chief_complaint": "x", "diagnosis": "x"}),
+                ("POST", "/api/prescriptions", {"patient_id": 1, "doctor_id": 1, "medicine_id": 1, "dosage": "x"}),
+                ("POST", "/api/patients", {"full_name": "X", "phone": "9999999999", "gender": "Male"}),
+            ],
+            "HR Admin": [
+                ("POST", "/api/encounters", {"patient_id": 1, "chief_complaint": "x", "diagnosis": "x"}),
+                ("POST", "/api/bills", {"patient_id": 1, "room_charges": 100}),
+                ("POST", "/api/prescriptions", {"patient_id": 1, "doctor_id": 1, "medicine_id": 1, "dosage": "x"}),
+            ],
+            "Compliance Officer": [
+                ("POST", "/api/patients", {"full_name": "X", "phone": "9999999999", "gender": "Male"}),
+                ("POST", "/api/encounters", {"patient_id": 1, "chief_complaint": "x", "diagnosis": "x"}),
+                ("POST", "/api/bills", {"patient_id": 1, "room_charges": 100}),
+            ],
+            "Demo Evaluator": [
+                ("POST", "/api/patients", {"full_name": "X", "phone": "9999999999", "gender": "Male"}),
+                ("POST", "/api/tariffs", {"service_code": "T1", "service_name": "X", "amount": 100}),
+                ("POST", "/api/auth/users", {"username": "hackuser", "password": "password123", "role": "Doctor", "full_name": "Hacker"}),
+            ],
+            "Vendor Support": [
+                ("GET", "/api/patients", None),
+                ("POST", "/api/bills", {"patient_id": 1, "room_charges": 100}),
                 ("POST", "/api/prescriptions", {"patient_id": 1, "doctor_id": 1, "medicine_id": 1, "dosage": "x"}),
             ],
             "Hospital Manager": [
@@ -218,7 +249,13 @@ class TestRBACMatrix(unittest.TestCase):
 
         # Role -> 1 authorized endpoint (method, url, json_payload)
         allowed_probes = {
-            "Admin": ("GET", "/api/auth/users", None),
+            "System Administrator": ("GET", "/api/auth/users", None),
+            "Hospital Owner": ("GET", "/api/owner/summary", None),
+            "Finance Admin": ("GET", "/api/bills", None),
+            "HR Admin": ("GET", "/api/people/shifts", None),
+            "Compliance Officer": ("GET", "/api/audit/verify", None),
+            "Demo Evaluator": ("GET", "/api/patients", None),
+            "Vendor Support": ("GET", "/api/system/backups", None),
             "Hospital Manager": ("GET", "/api/dashboard/stats", None),
             "Doctor": ("GET", "/api/encounters/patient/1", None),
             "Nurse": ("GET", "/api/nursing/inpatients", None),
@@ -251,6 +288,19 @@ class TestRBACMatrix(unittest.TestCase):
         for role in ALL_ROLES:
             with self.subTest(role=role):
                 # Setup session for this role
+                if role == "Vendor Support":
+                    from datetime import datetime, timedelta
+                    conn = get_connection()
+                    try:
+                        now_s = datetime.now().isoformat(timespec="seconds")
+                        exp_s = (datetime.now() + timedelta(hours=2)).isoformat(timespec="seconds")
+                        conn.execute(
+                            "INSERT INTO vendor_support_sessions (granted_by, vendor_username, reason, expires_at, revoked, created_at) VALUES ('admin', 'test_vendor_support', 'RBAC probe', ?, 0, ?)",
+                            (exp_s, now_s),
+                        )
+                        conn.commit()
+                    finally:
+                        conn.close()
                 with self.client.session_transaction() as sess:
                     sess["user_id"] = 100
                     sess["username"] = f"test_{role.lower().replace(' ', '_')}"

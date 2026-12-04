@@ -37,7 +37,7 @@ class TestLoginDialog(unittest.TestCase):
     def test_01_all_roles_authenticated(self):
         admin = user_model.authenticate("admin", "admin123")
         self.assertIsNotNone(admin)
-        self.assertEqual(admin["role"], "Admin")
+        self.assertEqual(admin["role"], "System Administrator")
 
         doctor = user_model.authenticate("doctor", "doctor123")
         self.assertIsNotNone(doctor)

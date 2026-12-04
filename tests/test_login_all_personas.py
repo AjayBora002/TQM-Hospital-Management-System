@@ -69,6 +69,8 @@ class TestLoginAllPersonas(unittest.TestCase):
 
     def test_unknown_username_returns_401(self):
         """A completely unknown username must return 401."""
+        from models.user import clear_failed_attempts
+        clear_failed_attempts("nobody_here")
         resp = self._login("nobody_here", "pass123")
         self.assertEqual(resp.status_code, 401)
 

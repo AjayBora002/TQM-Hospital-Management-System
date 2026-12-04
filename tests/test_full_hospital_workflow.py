@@ -68,7 +68,7 @@ class TestFullHospitalWorkflow(unittest.TestCase):
     def test_01_all_10_roles_authentication(self):
         """Verify distinct authentication and role assignment for all 10 hospital roles."""
         role_credentials = [
-            ("admin", "admin123", "Admin"),
+            ("admin", "admin123", "System Administrator"),
             ("hospital_manager", "hosp123", "Hospital Manager"),
             ("receptionist", "recep123", "Receptionist"),
             ("doctor", "doctor123", "Doctor"),
