@@ -49,10 +49,19 @@ def print_prescription(prescription_id):
 def create_prescription():
     data = request.get_json() or {}
     user = session.get("username", "doctor_user")
+    from auth.permissions import resolve_session_doctor_id, AuthorMismatchError
+    from database.db_manager import get_connection
+    conn = get_connection()
+    try:
+        resolved_doc_id = resolve_session_doctor_id(conn, data.get("doctor_id"))
+    except AuthorMismatchError as e:
+        return jsonify({"error": str(e), "code": "AUTHOR_MISMATCH"}), 403
+    finally:
+        conn.close()
     try:
         rx_id = prescription_model.create_prescription(
             patient_id=int(data.get("patient_id")),
-            doctor_id=int(data.get("doctor_id")),
+            doctor_id=resolved_doc_id,
             medicine_id=int(data.get("medicine_id")),
             dosage=data.get("dosage", ""),
             frequency=data.get("frequency", ""),

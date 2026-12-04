@@ -197,6 +197,15 @@ def get_discharge_summary(patient_id):
 @require_permission("clinical.discharge.decide")
 def discharge_patient(patient_id):
     data = request.json or {}
+    if data.get("doctor_id") is not None and session.get("user_id"):
+        from auth.permissions import resolve_session_doctor_id, AuthorMismatchError
+        conn = get_connection()
+        try:
+            resolve_session_doctor_id(conn, data.get("doctor_id"))
+        except AuthorMismatchError as e:
+            return jsonify({"error": str(e), "code": "AUTHOR_MISMATCH"}), 403
+        finally:
+            conn.close()
     notes = data.get("discharge_notes", "").strip()
     room_status_after = data.get("room_status", "Available")
     result = patient_model.discharge(patient_id, discharge_notes=notes, room_status_after=room_status_after)

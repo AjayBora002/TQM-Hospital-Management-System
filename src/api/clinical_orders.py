@@ -30,7 +30,15 @@ def get_orders():
 def place_order():
     data = request.get_json() or {}
     doctor_name = session.get("full_name", data.get("doctor_name", "Dr. Rajesh Sharma"))
-    doctor_id = int(data.get("doctor_id", 1))
+    from auth.permissions import resolve_session_doctor_id, AuthorMismatchError
+    from database.db_manager import get_connection
+    conn = get_connection()
+    try:
+        doctor_id = resolve_session_doctor_id(conn, data.get("doctor_id"))
+    except AuthorMismatchError as e:
+        return jsonify({"error": str(e), "code": "AUTHOR_MISMATCH"}), 403
+    finally:
+        conn.close()
     patient_id = int(data.get("patient_id"))
     order_type = data.get("order_type")
     order_text = data.get("order_text")

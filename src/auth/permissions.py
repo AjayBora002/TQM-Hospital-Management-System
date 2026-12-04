@@ -619,3 +619,44 @@ def require_permission(module_or_perm: str, action: str = None):
         wrapper._required_permission = pair
         return wrapper
     return decorator
+
+
+class AuthorMismatchError(Exception):
+    """Raised when a client submits an author/doctor ID that does not match the logged-in user."""
+
+
+def resolve_session_doctor_id(conn, submitted_doctor_id=None) -> int:
+    """
+    Derives the authoring doctor_id from the logged-in session user.
+    If submitted_doctor_id is provided and mismatches the session's doctor record, raises AuthorMismatchError (403).
+    """
+    uid = session.get("user_id")
+    if not uid:
+        return int(submitted_doctor_id) if submitted_doctor_id else 1
+
+    u = conn.execute("SELECT full_name, department FROM users WHERE user_id = ?", (uid,)).fetchone()
+    base_name = (u["full_name"] if u else session.get("full_name", "")).split("(")[0].strip()
+    dept = u["department"] if u else ""
+
+    doc = None
+    if base_name:
+        doc = conn.execute(
+            "SELECT doctor_id FROM doctors WHERE LOWER(TRIM(full_name)) = LOWER(?) OR full_name LIKE ? ORDER BY doctor_id ASC LIMIT 1",
+            (base_name, f"{base_name}%"),
+        ).fetchone()
+    if not doc and dept:
+        doc = conn.execute(
+            "SELECT doctor_id FROM doctors WHERE department = ? AND COALESCE(is_active,1)=1 ORDER BY doctor_id ASC LIMIT 1",
+            (dept,),
+        ).fetchone()
+    if not doc:
+        doc = conn.execute("SELECT doctor_id FROM doctors WHERE COALESCE(is_active,1)=1 ORDER BY doctor_id ASC LIMIT 1").fetchone()
+
+    resolved_id = int(doc["doctor_id"]) if doc else (int(submitted_doctor_id) if submitted_doctor_id else 1)
+    if submitted_doctor_id is not None and str(submitted_doctor_id).strip() != "":
+        try:
+            if int(submitted_doctor_id) != resolved_id:
+                raise AuthorMismatchError("Author mismatch: you can only author clinical records as yourself.")
+        except ValueError:
+            raise AuthorMismatchError("Invalid author identifier.")
+    return resolved_id

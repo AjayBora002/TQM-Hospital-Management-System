@@ -37,7 +37,15 @@ def get_patient_encounters(patient_id):
 def post_encounter():
     data = request.get_json() or {}
     pat_id = int(data.get("patient_id"))
-    doc_id = int(data.get("doctor_id", 1))
+    from auth.permissions import resolve_session_doctor_id, AuthorMismatchError
+    from database.db_manager import get_connection
+    conn = get_connection()
+    try:
+        doc_id = resolve_session_doctor_id(conn, data.get("doctor_id"))
+    except AuthorMismatchError as e:
+        return jsonify({"error": str(e), "code": "AUTHOR_MISMATCH"}), 403
+    finally:
+        conn.close()
     appt_id = data.get("appointment_id")
     chief = data.get("chief_complaint", "")
     history = data.get("history_illness", "")

@@ -82,6 +82,8 @@ def administer_medication(mar_id):
     vital_check = data.get("vital_check", "Pulse: 76, BP: 120/80")
     notes = data.get("notes", "Administered as prescribed")
     nurse_name = session.get("full_name", "Sister Sunita Patel")
+    if data.get("administered_by") and session.get("user_id") and data.get("administered_by") != nurse_name:
+        return jsonify({"error": "Author mismatch: MAR administration must be recorded by the logged-in nurse.", "code": "AUTHOR_MISMATCH"}), 403
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     conn = get_connection()
