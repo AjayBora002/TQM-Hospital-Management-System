@@ -252,7 +252,7 @@ class TestPlaywrightUxTasks(unittest.TestCase):
             rx_clicks = 0
             page.click('.my-task-btn:has-text("New prescription")'); rx_clicks += 1
             page.wait_for_selector("#tab-prescriptions.active", timeout=4000)
-            page.fill("#rx-patient-name", "UX Audit"); rx_clicks += 1
+            page.fill("#rx-patient-name", f"UX Audit Patient {stamp % 100000}"); rx_clicks += 1
             time.sleep(0.35)
             ac_item = page.locator("#rx-patient-autocomplete .autocomplete-item").first
             if ac_item.count() > 0 and ac_item.is_visible():
@@ -378,6 +378,24 @@ class TestPlaywrightUxTasks(unittest.TestCase):
             # ------------------------------------------------------------------
             for theme in ("light", "dark"):
                 page.evaluate(f"document.documentElement.setAttribute('data-theme', '{theme}')")
+                contrast_ok = page.evaluate("""() => {
+                    function lum(rgbStr) {
+                        const m = rgbStr.match(/\\d+/g);
+                        if (!m) return 0;
+                        const [r, g, b] = m.slice(0, 3).map(v => {
+                            const c = Number(v) / 255;
+                            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+                        });
+                        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                    }
+                    const bodyBg = getComputedStyle(document.body).backgroundColor;
+                    const h = document.querySelector('#tab-billing h2.module-title') || document.body;
+                    const fg = getComputedStyle(h).color;
+                    const l1 = lum(fg), l2 = lum(bodyBg);
+                    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                    return ratio >= 4.5;
+                }""")
+                self.assertTrue(contrast_ok, f"WCAG AA contrast < 4.5 in {theme} theme")
                 for w, h in ((1440, 900), (820, 900), (390, 844)):
                     page.set_viewport_size({"width": w, "height": h})
                     time.sleep(0.1)
