@@ -4,20 +4,29 @@ doctors.py -- Doctor directory, profiles, and choices REST API endpoints with RB
 from flask import Blueprint, request, jsonify
 import models.doctor as doctor_model
 import models.doctor_profile as doc_profile_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from .helpers import rows_to_list
 
 doctors_bp = Blueprint("doctors", __name__)
 
+_DOCTOR_READ_PERMS = (
+    ("front_office", "view"),
+    ("clinical", "view"),
+    ("opd_desk", "view"),
+    ("telemedicine", "view"),
+    ("admin", "view"),
+    ("people", "view"),
+)
+
 
 @doctors_bp.route("/doctors", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission(*_DOCTOR_READ_PERMS)
 def get_doctors():
     return jsonify(rows_to_list(doctor_model.list_all()))
 
 
 @doctors_bp.route("/doctors/specialized", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission(*_DOCTOR_READ_PERMS)
 def get_specialized_doctors():
     department = request.args.get("department")
     docs = doc_profile_model.list_specialized_doctors(department=department)
@@ -25,7 +34,7 @@ def get_specialized_doctors():
 
 
 @doctors_bp.route("/doctors/choices", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission(*_DOCTOR_READ_PERMS)
 def get_doctor_choices():
     cmap = doctor_model.choices_map()
     return jsonify([{"id": v, "label": k} for k, v in cmap.items()])

@@ -21,7 +21,8 @@ Covers 17 clinical and operational specialties:
   17. Medical Gas & Fire Safety Checklists
 """
 from flask import Blueprint, request, jsonify, session
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
+from database.db_manager import get_connection
 from utils.exception_handler import ValidationError
 from services.hospital_service import (
     MrdService,
@@ -613,3 +614,105 @@ def update_safety_checklist_status(check_id):
         return jsonify({"message": f"Checklist status marked {status}"}), 200
     except ValidationError as e:
         return jsonify({"error": str(e.message)}), 400
+
+
+# -------------------------------------------------------------
+# 18. FRONT OFFICE VISITOR PASSES (COMPATIBILITY FACADE ON SECURITY GATE LOG)
+# -------------------------------------------------------------
+@hospital_services_bp.route("/visitors", methods=["GET"])
+@require_any_permission(("front_office", "view"), ("security", "view"))
+def list_visitors():
+    conn = get_connection()
+    try:
+        rows = conn.execute("""
+            SELECT s.log_id, s.visitor_name, s.badge_no, s.entry_gate, s.purpose,
+                   s.patient_uhid, s.entry_time, s.exit_time, s.status,
+                   p.full_name AS patient_name, r.room_number
+            FROM security_gate_log s
+            LEFT JOIN patients p ON s.patient_uhid = p.uhid
+            LEFT JOIN rooms r ON p.room_id = r.room_id
+            ORDER BY s.log_id DESC
+        """).fetchall()
+        out = []
+        for row in rows:
+            raw_status = row["status"]
+            ui_status = "Checked In" if raw_status == "Inside" else ("Checked Out" if raw_status == "Exited" else raw_status)
+            out.append({
+                "visitor_id": row["log_id"],
+                "visitor_name": row["visitor_name"],
+                "badge_no": row["badge_no"],
+                "patient_name": row["patient_name"] or row["patient_uhid"] or "General Inquiry",
+                "room_number": row["room_number"] or row["entry_gate"],
+                "purpose": row["purpose"],
+                "check_in_time": row["entry_time"],
+                "exit_time": row["exit_time"],
+                "status": ui_status,
+            })
+        return jsonify(out), 200
+    finally:
+        conn.close()
+
+
+@hospital_services_bp.route("/visitors", methods=["POST"])
+@require_any_permission(("front_office", "create"), ("security", "create"))
+def create_visitor_pass():
+    from datetime import datetime
+    data = request.get_json() or {}
+    visitor_name = (data.get("visitor_name") or "").strip()
+    phone = (data.get("phone") or "").strip()
+    relation = (data.get("relation") or "Visitor").strip()
+    patient_ref = (data.get("patient_uhid") or "").strip()
+    patient_id = data.get("patient_id")
+    user = session.get("username", "reception")
+
+    if not visitor_name:
+        return jsonify({"error": "Visitor name is required"}), 400
+    if phone and (not phone.isdigit() or len(phone) != 10):
+        return jsonify({"error": "Contact phone must be a 10-digit number"}), 400
+
+    resolved_uhid = patient_ref
+    conn = get_connection()
+    try:
+        if not resolved_uhid and patient_id:
+            prow = conn.execute("SELECT uhid FROM patients WHERE patient_id = ?", (patient_id,)).fetchone()
+            if prow:
+                resolved_uhid = prow["uhid"]
+        elif resolved_uhid:
+            prow = conn.execute(
+                "SELECT uhid FROM patients WHERE uhid = ? OR LOWER(full_name) LIKE LOWER(?) LIMIT 1",
+                (resolved_uhid, f"%{resolved_uhid}%"),
+            ).fetchone()
+            if prow:
+                resolved_uhid = prow["uhid"]
+    finally:
+        conn.close()
+
+    badge_no = (data.get("badge_no") or "").strip() or f"VIS-{datetime.now().strftime('%H%M%S')}"
+    gate = (data.get("entry_gate") or "Reception Desk").strip()
+    purpose = f"{relation}" + (f" ({phone})" if phone else "")
+    try:
+        log_id = SecurityGateService.log_entry({
+            "visitor_name": visitor_name,
+            "badge_no": badge_no,
+            "entry_gate": gate,
+            "purpose": purpose,
+            "patient_uhid": resolved_uhid or None,
+        }, user=user)
+        return jsonify({"message": "Visitor pass issued", "visitor_id": log_id}), 201
+    except ValidationError as e:
+        return jsonify({"error": str(e.message)}), 400
+
+
+@hospital_services_bp.route("/visitors/<int:vis_id>/checkout", methods=["POST"])
+@require_any_permission(("front_office", "edit"), ("security", "edit"))
+def checkout_visitor_pass(vis_id):
+    user = session.get("username", "reception")
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT log_id FROM security_gate_log WHERE log_id = ?", (vis_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "Visitor record not found"}), 404
+    finally:
+        conn.close()
+    SecurityGateService.log_exit(vis_id, status="Exited", user=user)
+    return jsonify({"message": "Visitor checked out", "visitor_id": vis_id}), 200

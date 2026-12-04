@@ -3,13 +3,21 @@ departments.py -- REST API Blueprint for Hospital Departments & Specialties with
 """
 from flask import Blueprint, request, jsonify, session
 from models import department as dept_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 
 departments_bp = Blueprint("departments_api", __name__)
 
+_DEPT_READ_PERMS = (
+    ("front_office", "view"),
+    ("admin", "view"),
+    ("people", "view"),
+    ("opd_desk", "view"),
+    ("quality", "view"),
+)
+
 
 @departments_bp.route("/departments", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission(*_DEPT_READ_PERMS)
 def get_departments():
     active_only = request.args.get("active_only") == "1"
     depts = dept_model.list_departments(active_only=active_only)
@@ -17,7 +25,7 @@ def get_departments():
 
 
 @departments_bp.route("/departments/summary", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission(*_DEPT_READ_PERMS)
 def get_departments_summary():
     summary = dept_model.get_department_summary()
     return jsonify(summary), 200

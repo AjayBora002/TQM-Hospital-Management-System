@@ -3,13 +3,13 @@ communication.py -- REST API Blueprint for Inter-Professional Doctor <-> Nurse M
 """
 from flask import Blueprint, request, jsonify, session
 from models import communication as comm_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 
 communication_bp = Blueprint("communication_api", __name__)
 
 
 @communication_bp.route("/communication/messages", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission(("clinical", "view"), ("inpatient", "view"))
 def get_messages():
     role = session.get("role")
     dept = request.args.get("department")

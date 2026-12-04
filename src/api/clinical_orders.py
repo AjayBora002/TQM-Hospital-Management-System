@@ -3,13 +3,13 @@ clinical_orders.py -- REST API Blueprint for Doctor Clinical Orders to Nursing S
 """
 from flask import Blueprint, request, jsonify, session
 from models import clinical_order as order_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 
 clinical_orders_bp = Blueprint("clinical_orders_api", __name__)
 
 
 @clinical_orders_bp.route("/clinical-orders", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission(("clinical", "view"), ("inpatient", "view"))
 def get_orders():
     patient_id = request.args.get("patient_id")
     ward_id = request.args.get("ward_id")

@@ -3,14 +3,14 @@ audit.py -- Audit log and defect checksheet REST API endpoints with RBAC.
 """
 from flask import Blueprint, request, jsonify
 import models.audit as audit_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from .helpers import rows_to_list
 
 audit_bp = Blueprint("audit", __name__)
 
 
 @audit_bp.route("/audit", methods=["GET"])
-@require_permission("admin", "view")
+@require_any_permission(("admin", "view"), ("quality", "view"))
 def get_audit():
     return jsonify(rows_to_list(audit_model.list_audit(limit=200)))
 
