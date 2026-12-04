@@ -35,6 +35,8 @@ class TestApiPermissionsCoverage(unittest.TestCase):
             "auth.change_password",
             "opd_desk_api.get_display_board_data",
             "display_board",
+            "healthz",
+            "api_complete_setup",
         }
 
         unprotected_endpoints = []

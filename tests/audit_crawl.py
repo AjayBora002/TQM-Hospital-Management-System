@@ -118,7 +118,8 @@ def run_audit_crawl(out_path=None):
 
                 card.click()
                 page.wait_for_selector("#appSidebar .nav-item[data-tab]", timeout=20000)
-                time.sleep(0.35)
+                page.wait_for_function("() => document.body.dataset.rbacReady === '1'", timeout=20000)
+                time.sleep(0.15)
                 findings["roles_crawled"] += 1
 
                 if findings["sidebar_toggle_count"] == 0:
@@ -277,7 +278,9 @@ def run_audit_crawl(out_path=None):
                                     const reqs = Array.from(f.querySelectorAll('[required]'));
                                     if (reqs.length === 0) return { noRequiredFields: true };
                                     f.reset();
+                                    reqs.forEach(r => { if (r.type !== 'checkbox' && r.type !== 'radio') r.value = ''; });
                                     const validState = f.checkValidity();
+                                    f.reset();
                                     return { hasRequired: reqs.length, emptyValid: validState };
                                 }""", fid)
                                 if val_res.get("emptyValid") is True:

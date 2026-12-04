@@ -50,8 +50,10 @@ class TestReportGenerator(unittest.TestCase):
             payment_method="UPI",
             payment_status="Paid"
         )
+        from models.hospital_profile import get_profile
+        expected_title = (get_profile().get("hospital_name") or "Hospital Management System").upper()
         html = generate_bill_receipt_html(b_id)
-        self.assertIn("TQM HOSPITAL & RESEARCH INSTITUTE", html)
+        self.assertIn(expected_title, html)
         self.assertIn("Sunita Rao", html)
         self.assertIn(f"INV-{b_id:05d}", html)
         self.assertIn("4,250.00", html)
@@ -71,8 +73,10 @@ class TestReportGenerator(unittest.TestCase):
             discharge_notes="Patient recovered satisfactorily. Complete oral antibiotics course."
         )
 
+        from models.hospital_profile import get_profile
+        expected_title = (get_profile().get("hospital_name") or "Hospital Management System").upper()
         html = generate_discharge_summary_html(adm_id)
-        self.assertIn("TQM HOSPITAL & RESEARCH INSTITUTE", html)
+        self.assertIn(expected_title, html)
         self.assertIn("Formal Discharge Summary Report", html)
         self.assertIn("Sunita Rao", html)
         self.assertIn("Acute Bronchitis & Fever", html)
