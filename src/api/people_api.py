@@ -46,6 +46,28 @@ def assign_shift():
 
     conn = get_connection()
     try:
+        # Roster conflict check 1: duplicate shift for same staff on same date & shift_type
+        dup_shift = conn.execute(
+            "SELECT shift_id FROM staff_shifts WHERE staff_id = ? AND shift_date = ? AND shift_type = ?",
+            (staff_id, shift_date, shift_type),
+        ).fetchone()
+        if dup_shift:
+            return jsonify({
+                "error": "Roster conflict",
+                "message": f"Conflict: Staff #{staff_id} already has a {shift_type} shift scheduled on {shift_date}.",
+            }), 409
+
+        # Roster conflict check 2: approved leave overlap covering shift_date
+        on_leave = conn.execute(
+            "SELECT leave_id, leave_type FROM staff_leaves WHERE staff_id = ? AND status = 'Approved' AND start_date <= ? AND end_date >= ?",
+            (staff_id, shift_date, shift_date),
+        ).fetchone()
+        if on_leave:
+            return jsonify({
+                "error": "Roster leave conflict",
+                "message": f"Conflict: Staff #{staff_id} is on approved {on_leave['leave_type']} on {shift_date}.",
+            }), 409
+
         cursor = conn.cursor()
         cursor.execute("""
             INSERT INTO staff_shifts (staff_id, shift_date, shift_type, department, notes)
@@ -124,6 +146,102 @@ def approve_or_reject_leave(leave_id):
         log_audit(conn, "staff_leaves", leave_id, "UPDATE", f"Leave decision: {status} by {user}", user)
         conn.commit()
         return jsonify({"message": f"Leave {status.lower()} successfully"}), 200
+    finally:
+        conn.close()
+
+
+@people_bp.route("/people/payroll", methods=["GET"])
+@require_permission("people", "view")
+def list_payroll_runs():
+    pay_period = request.args.get("pay_period")
+    conn = get_connection()
+    try:
+        sql = """
+            SELECT pr.*, st.full_name AS staff_name, st.role AS staff_role
+            FROM payroll_runs pr
+            JOIN staff st ON st.staff_id = pr.staff_id
+            WHERE 1=1
+        """
+        params = []
+        if pay_period:
+            sql += " AND pr.pay_period = ?"
+            params.append(pay_period)
+        sql += " ORDER BY pr.payroll_id DESC"
+        rows = conn.execute(sql, tuple(params)).fetchall()
+        return jsonify([dict(r) for r in rows]), 200
+    finally:
+        conn.close()
+
+
+@people_bp.route("/people/payroll/run", methods=["POST"])
+@require_permission("people", "create")
+def generate_payroll_run():
+    data = request.get_json() or {}
+    pay_period = (data.get("pay_period") or datetime.now().strftime("%Y-%m")).strip()
+    user = session.get("username", "hr_admin")
+    now_str = datetime.now().isoformat(timespec="seconds")
+
+    conn = get_connection()
+    try:
+        staff_rows = conn.execute("SELECT staff_id, full_name, role FROM staff").fetchall()
+        generated = []
+        for st in staff_rows:
+            sid = st["staff_id"]
+            shifts = conn.execute(
+                "SELECT COUNT(*) FROM staff_shifts WHERE staff_id = ? AND substr(shift_date, 1, 7) = ?",
+                (sid, pay_period),
+            ).fetchone()[0]
+            leave_days = conn.execute(
+                "SELECT COUNT(*) FROM staff_leaves WHERE staff_id = ? AND status = 'Approved' AND (substr(start_date, 1, 7) = ? OR substr(end_date, 1, 7) = ?)",
+                (sid, pay_period, pay_period),
+            ).fetchone()[0]
+            shift_rate = 1800.0 if "Manager" in (st["role"] or "") else (1500.0 if "Nurse" in (st["role"] or "") else 1200.0)
+            worked = max(1, int(shifts))
+            base_pay = round(worked * shift_rate, 2)
+            deductions = round(int(leave_days) * 400.0, 2)
+            net_pay = round(max(0.0, base_pay - deductions), 2)
+            cur = conn.execute(
+                "INSERT INTO payroll_runs (staff_id, pay_period, shifts_worked, leave_days, base_pay, deductions, net_pay, status, generated_by, generated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 'Generated', ?, ?)",
+                (sid, pay_period, int(shifts), int(leave_days), base_pay, deductions, net_pay, user, now_str),
+            )
+            pid = cur.lastrowid
+            generated.append({"payroll_id": pid, "staff_name": st["full_name"], "net_pay": net_pay})
+        log_audit(conn, "payroll_runs", None, "INSERT", f"Generated payroll run for {pay_period} ({len(generated)} staff payslips)", user)
+        conn.commit()
+        return jsonify({"message": f"Generated {len(generated)} payslips for {pay_period}", "pay_period": pay_period, "payslips": generated}), 201
+    finally:
+        conn.close()
+
+
+@people_bp.route("/people/payroll/<int:payroll_id>/payslip", methods=["GET"])
+@require_permission("people", "view")
+def get_payslip(payroll_id):
+    from models.hospital_profile import get_profile
+    conn = get_connection()
+    try:
+        row = conn.execute("""
+            SELECT pr.*, st.full_name AS staff_name, st.role AS staff_role, st.phone
+            FROM payroll_runs pr
+            JOIN staff st ON st.staff_id = pr.staff_id
+            WHERE pr.payroll_id = ?
+        """, (payroll_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "Payslip not found"}), 404
+        r = dict(row)
+        prof = get_profile()
+        r["hospital_name"] = prof.get("hospital_name", "Apex Central Hospital")
+        r["html"] = (
+            f"<div style='border:1px solid #D9D5CB; padding:20px; font-family:sans-serif; max-width:520px;'>"
+            f"<h3 style='margin:0 0 6px 0; color:#0E4A47;'>{r['hospital_name']} — Salary Payslip</h3>"
+            f"<div><strong>Period:</strong> {r['pay_period']} · <strong>Slip #{r['payroll_id']:04d}</strong></div>"
+            f"<hr><div><strong>Employee:</strong> {r['staff_name']} ({r['staff_role']})</div>"
+            f"<div>Shifts Worked: {r['shifts_worked']} · Approved Leave Records: {r['leave_days']}</div>"
+            f"<div>Base Pay: ₹{r['base_pay']:.2f} · Deductions: ₹{r['deductions']:.2f}</div>"
+            f"<div style='font-size:16px; font-weight:700; margin-top:8px; color:#0E4A47;'>Net Pay: ₹{r['net_pay']:.2f}</div>"
+            f"</div>"
+        )
+        return jsonify(r), 200
     finally:
         conn.close()
 
