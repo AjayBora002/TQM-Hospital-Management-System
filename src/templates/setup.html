@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>First-Run Setup - Hospital Management System</title>
+    <link rel="stylesheet" href="/static/css/tokens.css">
+    <link rel="stylesheet" href="/static/css/components.css">
+    <style>
+        body {
+            background: var(--color-bg-base);
+            color: var(--color-text-main);
+            font-family: var(--font-family);
+            margin: 0;
+            padding: var(--space-8) var(--space-4);
+        }
+        .setup-shell {
+            max-width: 780px;
+            margin: 0 auto;
+            background: var(--color-bg-surface);
+            border: 1px solid var(--color-bg-muted);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+        }
+        .setup-header {
+            background: var(--color-primary);
+            color: var(--color-primary-contrast);
+            padding: var(--space-6);
+            border-bottom: 1px solid var(--color-bg-muted);
+        }
+        .setup-header h1 {
+            margin: 6px 0 4px 0;
+            font-family: var(--font-heading);
+            font-size: 26px;
+            font-weight: 500;
+        }
+        .setup-steps-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            border-bottom: 1px solid var(--color-bg-muted);
+            background: var(--color-bg-subtle);
+        }
+        .setup-step-pill {
+            padding: 12px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--color-text-muted);
+            border-bottom: 2px solid transparent;
+            text-align: center;
+        }
+        .setup-step-pill.active {
+            color: var(--color-primary);
+            border-bottom-color: var(--color-primary);
+            background: var(--color-bg-surface);
+        }
+        .setup-step-pill.done {
+            color: var(--color-semantic-ok);
+        }
+        .setup-body {
+            padding: var(--space-6);
+        }
+        .setup-pane { display: none; }
+        .setup-pane.active { display: block; }
+        .dept-check-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .dept-check-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border: 1px solid var(--color-bg-muted);
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .setup-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: var(--space-4) var(--space-6);
+            border-top: 1px solid var(--color-bg-muted);
+            background: var(--color-bg-subtle);
+        }
+        .error-banner {
+            display: none;
+            border-left: 3px solid var(--color-semantic-critical);
+            background: var(--color-bg-subtle);
+            color: var(--color-semantic-critical);
+            padding: 10px 12px;
+            font-size: 13px;
+            margin-bottom: 14px;
+        }
+        .error-banner.show { display: block; }
+    </style>
+</head>
+<body>
+    <main class="setup-shell">
+        <header class="setup-header">
+            <div style="font-family:var(--font-family-mono); font-size:11px; letter-spacing:0.08em; text-transform:uppercase; opacity:0.85;">
+                First-Run Hospital Initialization · v{{ app_version }}
+            </div>
+            <h1>Set up your hospital workspace</h1>
+            <p style="margin:0; font-size:13px; opacity:0.9;">Configure facility identity, initial departments, and the first System Administrator before clinical use.</p>
+        </header>
+
+        <nav class="setup-steps-bar" aria-label="Setup steps">
+            <div class="setup-step-pill active" id="step-ind-1">1. Hospital Details</div>
+            <div class="setup-step-pill" id="step-ind-2">2. Departments</div>
+            <div class="setup-step-pill" id="step-ind-3">3. System Admin</div>
+            <div class="setup-step-pill" id="step-ind-4">4. Review &amp; Finish</div>
+        </nav>
+
+        <form id="setupWizardForm" class="setup-body" onsubmit="return submitSetupWizard(event)">
+            <div id="setupErrorBanner" class="error-banner" role="alert"></div>
+
+            <!-- Step 1: Hospital Profile -->
+            <section class="setup-pane active" id="setup-step-1">
+                <h2 style="font-family:var(--font-heading); font-size:20px; margin:0 0 12px 0;">Step 1 — Hospital Details</h2>
+                <div class="form-group">
+                    <label for="wiz-hospital-name">Hospital Name *</label>
+                    <input type="text" id="wiz-hospital-name" class="form-control" required placeholder="e.g. City General Hospital">
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="form-group">
+                        <label for="wiz-phone">Contact Phone *</label>
+                        <input type="text" id="wiz-phone" class="form-control" required placeholder="+91-11-4000-9000">
+                    </div>
+                    <div class="form-group">
+                        <label for="wiz-reg-no">Registration Number *</label>
+                        <input type="text" id="wiz-reg-no" class="form-control" required placeholder="REG-MH-HMS-2026-001">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="wiz-address">Facility Address *</label>
+                    <input type="text" id="wiz-address" class="form-control" required placeholder="Street, City, State & PIN">
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="form-group">
+                        <label for="wiz-tagline">Clinical Tagline (Optional)</label>
+                        <input type="text" id="wiz-tagline" class="form-control" placeholder="Clinical Care & Data Quality">
+                    </div>
+                    <div class="form-group">
+                        <label for="wiz-logo">Logo URL / Data URI (Optional)</label>
+                        <input type="text" id="wiz-logo" class="form-control" placeholder="/static/img/logo.png or leave blank">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 2: Suggested Departments -->
+            <section class="setup-pane" id="setup-step-2">
+                <h2 style="font-family:var(--font-heading); font-size:20px; margin:0 0 6px 0;">Step 2 — Initial Departments</h2>
+                <p style="margin:0 0 10px 0; font-size:13px; color:var(--color-text-muted);">Select active departments to initialize or add a custom unit below.</p>
+                <div class="dept-check-grid" id="setupDeptGrid">
+                    {% for name, code, desc, dtype, has_opd, has_ipd in suggested_departments %}
+                    <label class="dept-check-item">
+                        <input type="checkbox" class="setup-dept-cb" value="{{ name }}" data-code="{{ code }}" data-type="{{ dtype }}" data-opd="{{ has_opd }}" data-ipd="{{ has_ipd }}" checked>
+                        <span><strong>{{ name }}</strong> <span style="color:var(--color-text-muted); font-size:11px;">({{ code }})</span></span>
+                    </label>
+                    {% endfor %}
+                </div>
+                <div style="display:flex; gap:8px; margin-top:12px;">
+                    <input type="text" id="wiz-custom-dept" class="form-control" aria-label="Custom department name" placeholder="Add another department (optional)...">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="addCustomSetupDept()">+ Add</button>
+                </div>
+            </section>
+
+            <!-- Step 3: First System Administrator -->
+            <section class="setup-pane" id="setup-step-3">
+                <h2 style="font-family:var(--font-heading); font-size:20px; margin:0 0 6px 0;">Step 3 — First System Administrator</h2>
+                <p style="margin:0 0 12px 0; font-size:13px; color:var(--color-text-muted);">Password must contain at least 8 characters, uppercase, lowercase, and a digit.</p>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="form-group">
+                        <label for="wiz-admin-user">Username *</label>
+                        <input type="text" id="wiz-admin-user" class="form-control" required placeholder="sysadmin">
+                    </div>
+                    <div class="form-group">
+                        <label for="wiz-admin-name">Full Name *</label>
+                        <input type="text" id="wiz-admin-name" class="form-control" required placeholder="Dr. Hospital Administrator">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="wiz-admin-email">Email Address</label>
+                    <input type="email" id="wiz-admin-email" class="form-control" placeholder="admin@hospital.org">
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="form-group">
+                        <label for="wiz-admin-pw">Strong Password *</label>
+                        <input type="password" id="wiz-admin-pw" class="form-control" required autocomplete="new-password" placeholder="Min 8 chars, Aa1...">
+                    </div>
+                    <div class="form-group">
+                        <label for="wiz-admin-pw2">Confirm Password *</label>
+                        <input type="password" id="wiz-admin-pw2" class="form-control" required autocomplete="new-password" placeholder="Re-enter password">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 4: Review & Finish -->
+            <section class="setup-pane" id="setup-step-4">
+                <h2 style="font-family:var(--font-heading); font-size:20px; margin:0 0 10px 0;">Step 4 — Review &amp; Confirm</h2>
+                <div id="setupReviewSummary" style="background:var(--color-bg-base); border:1px solid var(--color-bg-muted); border-radius:var(--radius-md); padding:14px; font-size:13px; line-height:1.7;"></div>
+            </section>
+
+            <div class="setup-footer" style="margin:20px -24px -24px -24px;">
+                <button type="button" class="btn btn-secondary" id="setupPrevBtn" onclick="moveSetupStep(-1)" disabled>Previous</button>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn btn-primary" id="setupNextBtn" onclick="moveSetupStep(1)">Next step</button>
+                    <button type="submit" class="btn btn-primary" id="setupFinishBtn" style="display:none;">Complete Setup</button>
+                </div>
+            </div>
+        </form>
+    </main>
+
+    <script>
+        let curStep = 1;
+        function showErr(msg) {
+            const b = document.getElementById('setupErrorBanner');
+            b.textContent = msg || '';
+            b.classList.toggle('show', !!msg);
+        }
+        function addCustomSetupDept() {
+            const inp = document.getElementById('wiz-custom-dept');
+            const val = (inp.value || '').trim();
+            if (!val) return;
+            const code = val.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6) || 'DEPT';
+            const lbl = document.createElement('label');
+            lbl.className = 'dept-check-item';
+            lbl.innerHTML = `<input type="checkbox" class="setup-dept-cb" value="${val.replace(/"/g, '&quot;')}" data-code="${code}" data-type="Clinical" data-opd="1" data-ipd="0" checked><span><strong>${val}</strong> <span style="font-size:11px;color:var(--color-text-muted);">(${code})</span></span>`;
+            document.getElementById('setupDeptGrid').appendChild(lbl);
+            inp.value = '';
+        }
+        function collectDepts() {
+            return Array.from(document.querySelectorAll('.setup-dept-cb:checked')).map(cb => ({
+                name: cb.value,
+                code: cb.dataset.code,
+                type: cb.dataset.type || 'Clinical',
+                has_opd: Number(cb.dataset.opd || 0),
+                has_ipd: Number(cb.dataset.ipd || 0)
+            }));
+        }
+        function renderReview() {
+            const depts = collectDepts().map(d => d.name);
+            document.getElementById('setupReviewSummary').innerHTML = `
+                <div><strong>Hospital Name:</strong> ${document.getElementById('wiz-hospital-name').value}</div>
+                <div><strong>Registration No:</strong> ${document.getElementById('wiz-reg-no').value}</div>
+                <div><strong>Phone:</strong> ${document.getElementById('wiz-phone').value}</div>
+                <div><strong>Address:</strong> ${document.getElementById('wiz-address').value}</div>
+                <div><strong>Initial Admin:</strong> ${document.getElementById('wiz-admin-name').value} (<code>${document.getElementById('wiz-admin-user').value}</code>)</div>
+                <div><strong>Departments (${depts.length}):</strong> ${depts.join(', ')}</div>
+            `;
+        }
+        function moveSetupStep(delta) {
+            showErr('');
+            const next = curStep + delta;
+            if (delta > 0) {
+                if (curStep === 1) {
+                    if (!document.getElementById('wiz-hospital-name').value.trim() ||
+                        !document.getElementById('wiz-phone').value.trim() ||
+                        !document.getElementById('wiz-reg-no').value.trim() ||
+                        !document.getElementById('wiz-address').value.trim()) {
+                        showErr('Please complete all required hospital details before continuing.');
+                        return;
+                    }
+                }
+                if (curStep === 2 && collectDepts().length === 0) {
+                    showErr('Select at least one department to continue.');
+                    return;
+                }
+                if (curStep === 3) {
+                    const pw = document.getElementById('wiz-admin-pw').value;
+                    const pw2 = document.getElementById('wiz-admin-pw2').value;
+                    if (!document.getElementById('wiz-admin-user').value.trim() || !document.getElementById('wiz-admin-name').value.trim()) {
+                        showErr('Administrator username and full name are required.');
+                        return;
+                    }
+                    if (pw.length < 8 || !/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/\d/.test(pw)) {
+                        showErr('Password must have >= 8 chars with uppercase, lowercase, and a number.');
+                        return;
+                    }
+                    if (pw !== pw2) {
+                        showErr('Password confirmation does not match.');
+                        return;
+                    }
+                }
+            }
+            if (next < 1 || next > 4) return;
+            curStep = next;
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`setup-step-${i}`).classList.toggle('active', i === curStep);
+                const pill = document.getElementById(`step-ind-${i}`);
+                pill.classList.toggle('active', i === curStep);
+                pill.classList.toggle('done', i < curStep);
+            }
+            document.getElementById('setupPrevBtn').disabled = curStep === 1;
+            document.getElementById('setupNextBtn').style.display = curStep < 4 ? 'inline-flex' : 'none';
+            document.getElementById('setupFinishBtn').style.display = curStep === 4 ? 'inline-flex' : 'none';
+            if (curStep === 4) renderReview();
+        }
+        async function submitSetupWizard(e) {
+            e.preventDefault();
+            showErr('');
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const payload = {
+                hospital_name: document.getElementById('wiz-hospital-name').value,
+                phone: document.getElementById('wiz-phone').value,
+                registration_no: document.getElementById('wiz-reg-no').value,
+                address: document.getElementById('wiz-address').value,
+                tagline: document.getElementById('wiz-tagline').value,
+                logo_data: document.getElementById('wiz-logo').value,
+                departments: collectDepts(),
+                admin_username: document.getElementById('wiz-admin-user').value,
+                admin_full_name: document.getElementById('wiz-admin-name').value,
+                admin_email: document.getElementById('wiz-admin-email').value,
+                admin_password: document.getElementById('wiz-admin-pw').value,
+                admin_confirm_password: document.getElementById('wiz-admin-pw2').value
+            };
+            const res = await fetch('/api/setup', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                showErr(data.error || 'Setup failed.');
+                return false;
+            }
+            window.location.href = '/login';
+            return false;
+        }
+    </script>
+</body>
+</html>

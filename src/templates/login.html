@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>Sign In - Hospital Management System</title>
+    <title>Sign In - {{ hospital_profile.hospital_name }}</title>
     <link rel="stylesheet" href="/static/css/tokens.css">
     <link rel="stylesheet" href="/static/css/components.css">
     <style>
@@ -509,10 +509,10 @@
                                 <path d="M12 4v16M4 12h16"></path>
                             </svg>
                         </div>
-                        <span class="brand-code">Apex HMS · TQM Q07</span>
+                        <span class="brand-code">{{ hospital_profile.hospital_name }} · v{{ app_version }}</span>
                     </div>
-                    <h1 class="brand-hospital-title">Apex Hospital Information System</h1>
-                    <p class="brand-purpose">Clinical charting, conflict-free scheduling, diagnostics gating, and auditable hospital operations.</p>
+                    <h1 class="brand-hospital-title">{{ hospital_profile.hospital_name }}</h1>
+                    <p class="brand-purpose">{{ hospital_profile.tagline or 'Clinical charting, conflict-free scheduling, diagnostics gating, and auditable hospital operations.' }}{% if hospital_profile.registration_no %} ({{ hospital_profile.registration_no }}){% endif %}</p>
                 </div>
 
                 <div class="qbd-strip">

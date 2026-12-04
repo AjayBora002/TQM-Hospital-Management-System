@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ session.get('csrf_token', '') }}">
-    <title>{{ title }}</title>
+    <title>{{ hospital_profile.hospital_name }} - {{ title }}</title>
         <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
@@ -52,7 +52,7 @@
                     <div class="sidebar-brand-icon">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v20M2 12h20"></path></svg>
                     </div>
-                    <span class="sidebar-brand-text">Apex HMS</span>
+                    <span class="sidebar-brand-text">{{ hospital_profile.hospital_name }}</span>
                 </a>
             </div>
 
@@ -369,6 +369,10 @@
                     <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
                 </div>
                 <div class="sidebar-group" data-module="admin">
+                    <button class="nav-item" data-tab="hospital-profile" data-module="admin" title="Hospital Profile, Registration & Settings" data-tooltip="Hospital Profile" onclick="switchTab('hospital-profile')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 21h18M5 21V7l8-4v18M13 7h6a2 2 0 0 1 2 2v12"></path></svg>
+                        <span class="nav-label">Hospital profile</span>
+                    </button>
                     <button class="nav-item" data-tab="users" data-module="admin" title="User Accounts & Server-Side RBAC" data-tooltip="Users & Roles" onclick="switchTab('users')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
                         <span class="nav-label">Users &amp; roles</span>
@@ -377,15 +381,19 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
                         <span class="nav-label">Departments</span>
                     </button>
-                    <button class="nav-item" data-tab="rooms" data-module="admin" title="Rooms, Wards & Daily Tariffs" data-tooltip="Rooms & Wards" onclick="switchTab('rooms')">
+                    <button class="nav-item" data-tab="rooms" data-module="admin" title="Rooms, Wards & Bed Type Masters" data-tooltip="Rooms & Beds" onclick="switchTab('rooms')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
                         <span class="nav-label">Rooms &amp; beds</span>
+                    </button>
+                    <button class="nav-item" data-tab="tariffs" data-module="admin" title="Service Tariffs, Lab Test Catalogue & OPD Desks" data-tooltip="Tariffs & Desks" onclick="switchTab('tariffs')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                        <span class="nav-label">Tariffs &amp; desks</span>
                     </button>
                     <button class="nav-item" data-tab="formulary" data-module="formulary" title="Approved Drug Formulary & Allergy Classes" data-tooltip="Drug Formulary" onclick="switchTab('formulary')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"></rect><line x1="9" y1="9" x2="15" y2="9"></line><line x1="9" y1="13" x2="15" y2="13"></line></svg>
                         <span class="nav-label">Drug formulary</span>
                     </button>
-                    <button class="nav-item" data-tab="backup" data-module="admin" title="SQLite Snapshot Backup & Restore" data-tooltip="Backup & Restore" onclick="switchTab('backup')">
+                    <button class="nav-item" data-tab="backup" data-module="admin" title="SQLite Snapshot Backup, Retention & Restore" data-tooltip="Backup & Restore" onclick="switchTab('backup')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                         <span class="nav-label">Backups</span>
                     </button>
@@ -439,9 +447,9 @@
                         <span>Switch Role</span>
                     </button>
                     {% endif %}
-                    <span class="facility-label" title="Hospital Facility">
+                    <span class="facility-label" id="facilityHeaderLabel" title="Hospital Facility">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 21h18M5 21V7l8-4v18M13 7h6a2 2 0 0 1 2 2v12"></path></svg>
-                        <span>Apex Central Hospital</span>
+                        <span>{{ hospital_profile.hospital_name }}</span>
                     </span>
 
                     <button type="button" class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Paper / Ink Theme" aria-label="Toggle color theme" aria-pressed="false">
@@ -929,8 +937,8 @@
 
     <!-- Footer -->
     <footer>
-        <div>Apex Health System © 2026 · Clinical Enterprise Platform</div>
-        <div><a href="/about" style="color:var(--color-primary); text-decoration:none; font-weight:600;">System Architecture &amp; About</a></div>
+        <div>{{ hospital_profile.hospital_name }} © 2026 · v{{ app_version }} · Offline Clinical Enterprise Platform</div>
+        <div><a href="/about" style="color:var(--color-primary); text-decoration:none; font-weight:600;">System Architecture &amp; About (v{{ app_version }})</a></div>
     </footer>
 
     

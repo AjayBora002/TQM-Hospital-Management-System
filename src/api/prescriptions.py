@@ -31,9 +31,14 @@ def print_prescription(prescription_id):
     rx = next((r for r in rx_list if r["prescription_id"] == prescription_id), None)
     if not rx:
         return jsonify({"error": f"Prescription #{prescription_id} not found"}), 404
+    from models.hospital_profile import get_profile
+    prof = get_profile()
     return jsonify({
         "prescription": rx,
-        "hospital_name": "Apex Central Hospital",
+        "hospital_name": prof.get("hospital_name") or "Hospital Management System",
+        "hospital_address": prof.get("address") or "",
+        "hospital_phone": prof.get("phone") or "",
+        "hospital_registration_no": prof.get("registration_no") or "",
         "notice": "Medicines to be purchased from the pharmacy of the patient's choice",
         "printable": True
     }), 200
