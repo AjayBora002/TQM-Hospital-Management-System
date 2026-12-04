@@ -6,6 +6,15 @@ data-accuracy control: every screen pulls from the exact same fixed lists.
 import os
 
 APP_TITLE = "Hospital Management System | Q07: Improve Data Accuracy"
+APP_VERSION = "2.5.0"
+DEFAULT_INSECURE_SECRET_KEYS = {
+    "",
+    "hms_tqm_super_secret_key",
+    "dev",
+    "secret",
+    "changeme",
+    "default",
+}
 WINDOW_SIZE = "1150x680"
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -157,13 +166,20 @@ PRESCRIPTION_STATUS = ["Active", "Dispensed", "Completed", "Discontinued"]
 # ---- Automated Database Backup ---------------------------------------------
 BACKUP_DIR = os.path.join(BASE_DIR, "backups")
 
-# ---- Demo Mode & Role Landing Configuration (Single Source of Truth) -------
+# ---- Demo Mode & Environment Helpers (Single Source of Truth) -------
+def is_production_mode() -> bool:
+    """Returns True when HMS_ENV=production."""
+    return os.environ.get("HMS_ENV", "").strip().lower() == "production"
+
+
 def is_demo_mode() -> bool:
     """
     Returns True if Demo Access Mode is enabled.
-    Controlled by HMS_DEMO_MODE (defaults to '1' for this academic build).
-    Also honors legacy HMS_DEMO env var if HMS_DEMO_MODE is unset.
+    Unconditionally disabled when HMS_ENV=production.
+    Otherwise controlled by HMS_DEMO_MODE (defaults to '1' for academic builds).
     """
+    if is_production_mode():
+        return False
     val = os.environ.get("HMS_DEMO_MODE")
     if val is None:
         val = os.environ.get("HMS_DEMO", "1")

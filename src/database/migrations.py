@@ -1,0 +1,292 @@
+"""
+migrations.py -- Ordered Idempotent Schema Migrations & schema_version Tracking.
+Every migration runs safely inside a transaction and is recorded in `schema_version`.
+"""
+from datetime import datetime
+import config
+
+
+def _now():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def ensure_schema_version_table(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS schema_version (
+            version    INTEGER PRIMARY KEY,
+            name       TEXT NOT NULL,
+            applied_at TEXT NOT NULL
+        )
+    """)
+
+
+def get_current_schema_version(conn) -> int:
+    ensure_schema_version_table(conn)
+    row = conn.execute("SELECT MAX(version) AS v FROM schema_version").fetchone()
+    return int(row["v"] or 0) if row else 0
+
+
+def _table_columns(conn, table_name: str) -> set:
+    try:
+        rows = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+        return {r["name"] for r in rows}
+    except Exception:
+        return set()
+
+
+def _mig_001_hospital_profile(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS hospital_profile (
+            profile_id        INTEGER PRIMARY KEY CHECK(profile_id = 1),
+            hospital_name     TEXT NOT NULL,
+            address           TEXT DEFAULT '',
+            phone             TEXT DEFAULT '',
+            registration_no   TEXT DEFAULT '',
+            tagline           TEXT DEFAULT '',
+            logo_data         TEXT DEFAULT '',
+            is_setup_complete INTEGER NOT NULL DEFAULT 0,
+            created_at        TEXT NOT NULL,
+            updated_at        TEXT NOT NULL
+        )
+    """)
+
+
+def _mig_002_service_tariffs(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS service_tariffs (
+            tariff_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+            service_code  TEXT NOT NULL UNIQUE,
+            service_name  TEXT NOT NULL,
+            category      TEXT NOT NULL CHECK(category IN ('Consultation','Procedure','Lab','Imaging','Bed','Package','Other')),
+            department_id INTEGER,
+            amount        REAL NOT NULL CHECK(amount >= 0),
+            is_active     INTEGER NOT NULL DEFAULT 1,
+            created_at    TEXT NOT NULL,
+            updated_at    TEXT NOT NULL,
+            FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE SET NULL
+        )
+    """)
+
+
+def _mig_003_room_types_master(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS room_types (
+            type_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+            type_name    TEXT NOT NULL UNIQUE,
+            default_rate REAL NOT NULL DEFAULT 1500.0 CHECK(default_rate >= 0),
+            description  TEXT DEFAULT '',
+            is_active    INTEGER NOT NULL DEFAULT 1,
+            created_at   TEXT NOT NULL
+        )
+    """)
+
+
+def _mig_004_lab_test_catalog(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS lab_test_catalog (
+            catalog_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+            test_code   TEXT NOT NULL UNIQUE,
+            test_name   TEXT NOT NULL UNIQUE,
+            category    TEXT NOT NULL,
+            unit        TEXT NOT NULL,
+            ref_min     REAL NOT NULL DEFAULT 0.0,
+            ref_max     REAL NOT NULL DEFAULT 0.0,
+            price       REAL NOT NULL DEFAULT 300.0 CHECK(price >= 0),
+            is_active   INTEGER NOT NULL DEFAULT 1,
+            created_at  TEXT NOT NULL
+        )
+    """)
+
+
+def _mig_005_opd_desks(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS opd_desks (
+            desk_id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            desk_code           TEXT NOT NULL UNIQUE,
+            desk_name           TEXT NOT NULL UNIQUE,
+            location            TEXT DEFAULT 'Ground Floor - OPD',
+            is_general_fallback INTEGER NOT NULL DEFAULT 0,
+            is_active           INTEGER NOT NULL DEFAULT 1,
+            created_at          TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS opd_desk_departments (
+            desk_id       INTEGER NOT NULL,
+            department_id INTEGER NOT NULL,
+            PRIMARY KEY (desk_id, department_id),
+            FOREIGN KEY (desk_id) REFERENCES opd_desks(desk_id) ON DELETE CASCADE,
+            FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS opd_desk_users (
+            desk_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            PRIMARY KEY (desk_id, user_id),
+            FOREIGN KEY (desk_id) REFERENCES opd_desks(desk_id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+        )
+    """)
+
+
+def _mig_006_backup_settings_and_active_flags(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS backup_settings (
+            setting_id          INTEGER PRIMARY KEY CHECK(setting_id = 1),
+            auto_enabled        INTEGER NOT NULL DEFAULT 1,
+            interval_minutes    INTEGER NOT NULL DEFAULT 360 CHECK(interval_minutes >= 5),
+            retention_count     INTEGER NOT NULL DEFAULT 15 CHECK(retention_count >= 1),
+            last_auto_backup_at TEXT DEFAULT '',
+            updated_at          TEXT NOT NULL
+        )
+    """)
+    for tbl in ("users", "doctors", "rooms"):
+        cols = _table_columns(conn, tbl)
+        if cols and "is_active" not in cols:
+            conn.execute(f"ALTER TABLE {tbl} ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+
+
+MIGRATIONS = [
+    (1, "001_hospital_profile", _mig_001_hospital_profile),
+    (2, "002_service_tariffs", _mig_002_service_tariffs),
+    (3, "003_room_types_master", _mig_003_room_types_master),
+    (4, "004_lab_test_catalog", _mig_004_lab_test_catalog),
+    (5, "005_opd_desks", _mig_005_opd_desks),
+    (6, "006_backup_settings_and_active_flags", _mig_006_backup_settings_and_active_flags),
+]
+
+
+def apply_migrations(conn, target_version: int = None) -> list:
+    """
+    Applies all pending ordered migrations idempotently and records them in schema_version.
+    Returns list of newly applied (version, name) tuples.
+    """
+    ensure_schema_version_table(conn)
+    applied_rows = conn.execute("SELECT version FROM schema_version").fetchall()
+    applied = {int(r["version"]) for r in applied_rows}
+    newly_applied = []
+
+    for ver, name, fn in MIGRATIONS:
+        if target_version is not None and ver > target_version:
+            continue
+        if ver in applied:
+            continue
+        fn(conn)
+        conn.execute(
+            "INSERT INTO schema_version (version, name, applied_at) VALUES (?, ?, ?)",
+            (ver, name, _now()),
+        )
+        newly_applied.append((ver, name))
+
+    return newly_applied
+
+
+def seed_master_catalogs(conn):
+    """Seeds neutral institutional defaults for room_types, lab_test_catalog, service_tariffs, backup_settings, and opd_desks."""
+    now_ts = _now()
+
+    # Room types
+    default_rates = {
+        "General Ward": 1500.0,
+        "Semi-Private": 2400.0,
+        "Private": 4000.0,
+        "ICU": 6500.0,
+        "Operation Theatre": 8000.0,
+        "Emergency Observation": 1800.0,
+    }
+    for rtype in config.ROOM_TYPES:
+        exists = conn.execute("SELECT 1 FROM room_types WHERE type_name = ?", (rtype,)).fetchone()
+        if not exists:
+            conn.execute(
+                "INSERT INTO room_types (type_name, default_rate, description, is_active, created_at) VALUES (?, ?, ?, 1, ?)",
+                (rtype, default_rates.get(rtype, 1500.0), f"{rtype} clinical accommodation", now_ts),
+            )
+
+    # Lab test catalog synced from LAB_TEST_TEMPLATES
+    lab_prices = {
+        "Hemoglobin": 250.0,
+        "Fasting Blood Sugar": 180.0,
+        "Serum Creatinine": 320.0,
+        "Platelet Count": 280.0,
+        "Total Cholesterol": 420.0,
+        "Serum Bilirubin": 350.0,
+        "WBC Count": 260.0,
+    }
+    for idx, (tname, meta) in enumerate(config.LAB_TEST_TEMPLATES.items(), start=1):
+        exists = conn.execute("SELECT 1 FROM lab_test_catalog WHERE test_name = ?", (tname,)).fetchone()
+        if not exists:
+            code = f"LAB-{idx:03d}"
+            conn.execute(
+                "INSERT INTO lab_test_catalog (test_code, test_name, category, unit, ref_min, ref_max, price, is_active, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)",
+                (code, tname, meta["category"], meta["unit"], meta["ref_min"], meta["ref_max"], lab_prices.get(tname, 300.0), now_ts),
+            )
+
+    # Service / Tariff master
+    seed_tariffs = [
+        ("CONS-GEN", "General OPD Consultation", "Consultation", 500.0),
+        ("CONS-SPEC", "Specialist OPD Consultation", "Consultation", 800.0),
+        ("CONS-FU", "Follow-up Consultation (within 7 days)", "Consultation", 300.0),
+        ("PROC-ECG", "12-Lead ECG Recording", "Procedure", 450.0),
+        ("PROC-DRESS", "Sterile Wound Dressing", "Procedure", 350.0),
+        ("PROC-NEB", "Nebulization Therapy", "Procedure", 250.0),
+        ("IMG-XRAY", "Digital X-Ray (Single View)", "Imaging", 650.0),
+        ("IMG-USG", "Ultrasound Abdomen / Pelvis", "Imaging", 1400.0),
+        ("IMG-CT", "CT Scan Plain", "Imaging", 3800.0),
+        ("LAB-CBC", "Complete Blood Count (CBC)", "Lab", 450.0),
+        ("LAB-LFT", "Liver Function Test (LFT)", "Lab", 850.0),
+        ("BED-GEN", "General Ward Daily Bed Charge", "Bed", 1500.0),
+        ("BED-ICU", "ICU Bed Daily Charge", "Bed", 6500.0),
+    ]
+    for code, name, cat, amt in seed_tariffs:
+        exists = conn.execute("SELECT 1 FROM service_tariffs WHERE service_code = ?", (code,)).fetchone()
+        if not exists:
+            conn.execute(
+                "INSERT INTO service_tariffs (service_code, service_name, category, department_id, amount, is_active, created_at, updated_at) "
+                "VALUES (?, ?, ?, NULL, ?, 1, ?, ?)",
+                (code, name, cat, amt, now_ts, now_ts),
+            )
+
+    # Backup settings singleton
+    b_exists = conn.execute("SELECT 1 FROM backup_settings WHERE setting_id = 1").fetchone()
+    if not b_exists:
+        conn.execute(
+            "INSERT INTO backup_settings (setting_id, auto_enabled, interval_minutes, retention_count, last_auto_backup_at, updated_at) "
+            "VALUES (1, 1, 360, 15, '', ?)",
+            (now_ts,),
+        )
+
+    # OPD Desks (ENT desk + General OPD fallback desk)
+    ent_desk = conn.execute("SELECT desk_id FROM opd_desks WHERE desk_code = 'DESK-ENT'").fetchone()
+    if not ent_desk:
+        conn.execute(
+            "INSERT INTO opd_desks (desk_code, desk_name, location, is_general_fallback, is_active, created_at) "
+            "VALUES ('DESK-ENT', 'ENT OPD Desk', 'Wing B - 2nd Floor ENT', 0, 1, ?)",
+            (now_ts,),
+        )
+        ent_desk = conn.execute("SELECT desk_id FROM opd_desks WHERE desk_code = 'DESK-ENT'").fetchone()
+
+    gen_desk = conn.execute("SELECT desk_id FROM opd_desks WHERE desk_code = 'DESK-GEN'").fetchone()
+    if not gen_desk:
+        conn.execute(
+            "INSERT INTO opd_desks (desk_code, desk_name, location, is_general_fallback, is_active, created_at) "
+            "VALUES ('DESK-GEN', 'General OPD Desk', 'Ground Floor - Central OPD Atrium', 1, 1, ?)",
+            (now_ts,),
+        )
+        gen_desk = conn.execute("SELECT desk_id FROM opd_desks WHERE desk_code = 'DESK-GEN'").fetchone()
+
+    if ent_desk:
+        ent_dept = conn.execute("SELECT department_id FROM departments WHERE code = 'ENT'").fetchone()
+        if ent_dept:
+            conn.execute(
+                "INSERT OR IGNORE INTO opd_desk_departments (desk_id, department_id) VALUES (?, ?)",
+                (ent_desk["desk_id"], ent_dept["department_id"]),
+            )
+    if gen_desk:
+        med_dept = conn.execute("SELECT department_id FROM departments WHERE code = 'MED'").fetchone()
+        if med_dept:
+            conn.execute(
+                "INSERT OR IGNORE INTO opd_desk_departments (desk_id, department_id) VALUES (?, ?)",
+                (gen_desk["desk_id"], med_dept["department_id"]),
+            )

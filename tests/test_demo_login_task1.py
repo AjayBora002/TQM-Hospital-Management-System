@@ -53,9 +53,9 @@ class TestDemoLoginTask1(unittest.TestCase):
             self.assertIn(role, ROLE_LANDING, f"Role {role!r} missing from config.ROLE_LANDING")
             self.assertIn(role, seeded_roles, f"Role {role!r} missing from db_manager.SEEDED_DEMO_USERS")
 
-        # All 4 OPD Desk Attendant users present
+        # Both OPD Desk Attendant demo accounts present (ENT + General OPD fallback)
         desk_users = {u[0] for u in SEEDED_DEMO_USERS if u[2] == "OPD Desk Attendant"}
-        self.assertEqual(desk_users, {"desk_ent", "desk_eye", "desk_ortho", "desk_derma"})
+        self.assertEqual(desk_users, {"desk_ent", "desk_general"})
 
         # Cards built dynamically from DB match seeded count and exclude passwords
         cards = get_demo_cards_from_db()

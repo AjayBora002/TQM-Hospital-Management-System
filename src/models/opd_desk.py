@@ -44,9 +44,16 @@ def resolve_department(dept_identifier):
 
 
 def get_user_assigned_departments(user_id: int):
-    """Returns list of department dicts assigned to the given user."""
+    """
+    Returns list of department dicts assigned to the given user via:
+    1) user_departments direct assignments
+    2) opd_desk_users -> opd_desk_departments explicit desk mappings
+    3) If the user is assigned to a General OPD fallback desk (is_general_fallback=1),
+       all active OPD departments not exclusively served by a non-fallback desk.
+    """
     conn = get_connection()
     try:
+        by_id = {}
         rows = conn.execute("""
             SELECT d.department_id, d.name, d.code, d.location
             FROM user_departments ud
@@ -54,7 +61,47 @@ def get_user_assigned_departments(user_id: int):
             WHERE ud.user_id = ?
             ORDER BY d.name
         """, (user_id,)).fetchall()
-        return [dict(r) for r in rows]
+        for r in rows:
+            by_id[r["department_id"]] = dict(r)
+
+        try:
+            desk_rows = conn.execute("""
+                SELECT d.department_id, d.name, d.code, d.location
+                FROM opd_desk_users odu
+                JOIN opd_desks od ON od.desk_id = odu.desk_id AND od.is_active = 1
+                JOIN opd_desk_departments odd ON odd.desk_id = od.desk_id
+                JOIN departments d ON d.department_id = odd.department_id
+                WHERE odu.user_id = ?
+            """, (user_id,)).fetchall()
+            for r in desk_rows:
+                by_id[r["department_id"]] = dict(r)
+
+            has_fallback = conn.execute("""
+                SELECT 1
+                FROM opd_desk_users odu
+                JOIN opd_desks od ON od.desk_id = odu.desk_id
+                WHERE odu.user_id = ? AND od.is_active = 1 AND od.is_general_fallback = 1
+                LIMIT 1
+            """, (user_id,)).fetchone()
+            if has_fallback:
+                fb_rows = conn.execute("""
+                    SELECT d.department_id, d.name, d.code, d.location
+                    FROM departments d
+                    WHERE d.active = 1 AND d.has_opd = 1
+                      AND d.department_id NOT IN (
+                          SELECT odd.department_id
+                          FROM opd_desk_departments odd
+                          JOIN opd_desks od ON od.desk_id = odd.desk_id
+                          WHERE od.is_active = 1 AND od.is_general_fallback = 0
+                      )
+                    ORDER BY d.name
+                """).fetchall()
+                for r in fb_rows:
+                    by_id[r["department_id"]] = dict(r)
+        except Exception:
+            pass
+
+        return sorted(by_id.values(), key=lambda x: x["name"])
     finally:
         conn.close()
 

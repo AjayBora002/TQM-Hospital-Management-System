@@ -28,9 +28,7 @@ SEEDED_DEMO_USERS = [
     ("ward_manager", "ward123", "Ward Manager", "Vikram Joshi (Central Ward Supervisor)", "ward@hospital.local"),
     ("lab_tech", "lab123", "Lab Technician", "Anil Kumar (Senior Medical Lab Tech)", "lab@hospital.local"),
     ("desk_ent", "desk123", "OPD Desk Attendant", "Rajesh Kumar (ENT OPD Desk)", "desk.ent@hospital.local"),
-    ("desk_eye", "desk123", "OPD Desk Attendant", "Sunil Varma (Eye OPD Desk)", "desk.eye@hospital.local"),
-    ("desk_ortho", "desk123", "OPD Desk Attendant", "Amit Shah (Ortho OPD Desk)", "desk.ortho@hospital.local"),
-    ("desk_derma", "desk123", "OPD Desk Attendant", "Neha Gupta (Derma OPD Desk)", "desk.derma@hospital.local"),
+    ("desk_general", "desk123", "OPD Desk Attendant", "Sunil Varma (General OPD Desk)", "desk.general@hospital.local"),
     ("cashier", "cash123", "Cashier", "Ramesh Gupta (Senior Billing Officer)", "cashier@hospital.local"),
     ("hospital_manager", "hosp123", "Hospital Manager", "Dr. Sunita Rao (Medical Superintendent)", "manager@hospital.local"),
     ("patient", "patient123", "Patient", "Rohan Sharma (Patient Portal)", "rohan.patient@example.com"),
@@ -1142,10 +1140,13 @@ def _check_pw(stored_hash: str, plain_password: str) -> bool:
     return hashlib.sha256(plain_password.encode("utf-8")).hexdigest() == stored_hash
 
 
-def init_db():
+def init_db(seed_defaults=None):
     os.makedirs(os.path.dirname(config.DB_PATH), exist_ok=True)
     conn = get_connection()
     conn.executescript(SCHEMA)
+
+    if seed_defaults is None:
+        seed_defaults = not config.is_production_mode()
 
     # 1. Backward compatibility check & migration for users table CHECK constraint
     try:
@@ -1448,6 +1449,16 @@ def init_db():
 
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_patients_uhid ON patients(uhid) WHERE uhid IS NOT NULL")
 
+    # Apply ordered idempotent schema migrations (schema_version tracking)
+    from database.migrations import apply_migrations, seed_master_catalogs
+    apply_migrations(conn)
+
+    if not seed_defaults:
+        # Fresh production/first-run DB: keep users & hospital_profile empty so /setup wizard triggers
+        conn.commit()
+        conn.close()
+        return
+
     # 4c. Seed Read-Only Drug Formulary if table empty
     form_count = conn.execute("SELECT COUNT(*) as c FROM formulary").fetchone()["c"]
     if form_count == 0:
@@ -1675,9 +1686,7 @@ def init_db():
     # 11b. Seed user_departments mappings (Department Scoping)
     dept_mappings = [
         ("desk_ent", "ENT"),
-        ("desk_eye", "OPHT"),
-        ("desk_ortho", "ORTH"),
-        ("desk_derma", "DERM"),
+        ("desk_general", "MED"),
         ("doctor", "CARD"),
     ]
     for username, dept_code in dept_mappings:
@@ -2142,6 +2151,26 @@ def init_db():
             [(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], now_str) for s in safety]
         )
 
+    seed_master_catalogs(conn)
+
+    # Link demo OPD desk users to opd_desks
+    desk_user_map = [("desk_ent", "DESK-ENT"), ("desk_general", "DESK-GEN")]
+    for uname, dcode in desk_user_map:
+        u = conn.execute("SELECT user_id FROM users WHERE username = ?", (uname,)).fetchone()
+        dk = conn.execute("SELECT desk_id FROM opd_desks WHERE desk_code = ?", (dcode,)).fetchone()
+        if u and dk:
+            conn.execute("INSERT OR IGNORE INTO opd_desk_users (desk_id, user_id) VALUES (?, ?)", (dk["desk_id"], u["user_id"]))
+
+    # In demo mode, auto-seed Apex Central Hospital profile so /setup is skipped
+    if config.is_demo_mode():
+        prof_exists = conn.execute("SELECT 1 FROM hospital_profile WHERE profile_id = 1").fetchone()
+        if not prof_exists:
+            conn.execute(
+                "INSERT INTO hospital_profile (profile_id, hospital_name, address, phone, registration_no, tagline, logo_data, is_setup_complete, created_at, updated_at) "
+                "VALUES (1, 'Apex Central Hospital', 'Sector 18 Health City, New Delhi - 110075', '+91-11-4000-9000', 'REG-DL-HMS-2026-001', 'Clinical Care & Q07 Quality Excellence', '', 1, ?, ?)",
+                (now_str, now_str),
+            )
+
     conn.commit()
     conn.close()
 
@@ -2191,6 +2220,15 @@ def seed_demo_sample_data():
     today_str = now_dt.strftime("%Y-%m-%d")
 
     try:
+        # Ensure hospital_profile is populated in demo mode
+        prof_exists = conn.execute("SELECT 1 FROM hospital_profile WHERE profile_id = 1").fetchone()
+        if not prof_exists:
+            conn.execute(
+                "INSERT INTO hospital_profile (profile_id, hospital_name, address, phone, registration_no, tagline, logo_data, is_setup_complete, created_at, updated_at) "
+                "VALUES (1, 'Apex Central Hospital', 'Sector 18 Health City, New Delhi - 110075', '+91-11-4000-9000', 'REG-DL-HMS-2026-001', 'Clinical Care & Q07 Quality Excellence', '', 1, ?, ?)",
+                (now_str, now_str),
+            )
+
         # 1. Patients (only seed if empty)
         pat_count = conn.execute("SELECT COUNT(*) AS c FROM patients").fetchone()["c"]
         if pat_count == 0:
