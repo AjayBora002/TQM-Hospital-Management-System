@@ -26,3 +26,6 @@ date,module,error_category,count,remarks
 2026-12-04,Patient Feedback Form,Validation Gap,1,feedbackForm comments textarea lacked required attribute permitting blank complaint/feedback submission
 2026-12-04,Search & Filter Controls,Accessibility Defect,1,Six visible table search and filter inputs lacked programmatic label or aria-label attributes
 2026-12-04,Operational Tables,Empty State UX,1,Six table bodies (triageTableBody otTableBody defects-table-body dischargeSummariesTableBody bloodRequestsTableBody staff-table-body) rendered zero rows without a visible empty-state indicator
+2026-12-04,RBAC Permissions,Privilege Creep,1,System Administrator held coarse inpatient/opd/formulary/support/mortuary/cssd write grants outside IT administration scope
+2026-12-04,Clinical Role Separation,Over-Broad Clinical Grant,1,Nurse shared coarse clinical:create permission allowing SOAP note and prescription API calls instead of Nursing Station-only rights
+2026-12-04,Record-Level Access,Missing Row Scope,1,Patient vitals and encounter GET endpoints lacked department/ward/patient scope enforcement allowing out-of-scope ID lookups

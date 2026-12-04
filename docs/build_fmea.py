@@ -103,6 +103,21 @@ rows = [
     [16, "Data Quality & Feedback", "Irreversible duplicate merge or ignored low rating", "Chart corruption or unresolved service failure",
      "No merge undo window; manual feedback triage", "patient_merge_history 24h Undo + auto quality_incidents/capa_actions (48h SLA) on rating <= 2",
      8, 4, 5, None, 8, 1, 2, None, None],
+
+    # 17. Privilege Creep
+    [17, "RBAC Governance", "Privilege creep via coarse module grants", "Administrative or support staff mutate clinical or billing records",
+     "Coarse (module, action) grants and undeclared routes", "Fine-grained resource.action map (ROLE_FINE_PERMISSIONS) + deny-by-default 403 guard",
+     9, 5, 6, None, 9, 1, 1, None, None],
+
+    # 18. Nurse Acting as Doctor
+    [18, "Clinical Role Separation", "Nurse submits SOAP note, prescription, or discharge decision", "Unauthorized diagnosis or prescribing without physician order",
+     "Shared clinical:create permission across Doctor and Nurse", "Separate clinical.soap_note.create / clinical.prescription.create / clinical.discharge.decide from Nursing Station rights",
+     10, 4, 6, None, 10, 1, 1, None, None],
+
+    # 19. Out-of-Scope Patient Access
+    [19, "Record-Level Scope", "Out-of-scope patient chart read across departments/wards", "Unauthorized PHI exposure across clinics or wards",
+     "No row-level department/ward/patient scope filter on GET routes", "enforce_patient_scope() returning 404 on out-of-scope IDs + break-glass audit for cross-dept Doctor",
+     9, 5, 7, None, 9, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")
