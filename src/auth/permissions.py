@@ -1,9 +1,9 @@
 """
-permissions.py -- Central Role-Based Access Control (RBAC) & Row-Level Security.
+permissions.py -- Least-Privilege Fine-Grained RBAC & Record-Level Scope.
 
-Defines permissions for all 21 modern hospital roles across 11 core module areas.
-Provides the @require_permission(module, action) decorator for REST API routes,
-enforcing 401 unauthenticated, 403 forbidden with audit trail, and session idle timeout (15 min).
+Single declared permission map (ROLE_FINE_PERMISSIONS) using resource.action keys.
+Enforces deny-by-default, 401 unauthenticated, 403 forbidden with audit trail,
+15-minute idle timeout, and row/record scope helpers.
 """
 import functools
 import time
@@ -11,12 +11,11 @@ from flask import session, request, jsonify, current_app
 from database.db_manager import get_connection, log_audit
 
 
-# Idle session timeout in seconds (15 minutes)
 SESSION_IDLE_TIMEOUT_SECONDS = 15 * 60
 
-# Full list of modern hospital stakeholder roles (Pharmacy out of scope per Amendment)
 ALL_ROLES = [
     "System Administrator",
+    "Hospital Administrator",
     "Hospital Manager",
     "Hospital Owner",
     "Finance Admin",
@@ -25,354 +24,465 @@ ALL_ROLES = [
     "Demo Evaluator",
     "Vendor Support",
     "Doctor",
+    "Telemedicine Doctor",
     "Nurse",
     "Ward Manager",
+    "OT Manager",
     "Receptionist",
     "OPD Desk Attendant",
-    "Lab Technician",
     "Cashier",
-    "Patient",
-    "Quality Manager",
+    "Insurance/TPA Desk",
+    "Lab Technician",
     "Radiologist",
-    "OT Manager",
     "Blood Bank Technician",
+    "Dietitian",
+    "Physiotherapist",
+    "MRD Officer",
     "Housekeeping Supervisor",
     "Biomedical Engineer",
-    "HR Manager",
-    "Store/Inventory Manager",
-    "Insurance/TPA Desk",
     "Ambulance Dispatcher",
-    "Dietitian",
-    "MRD Officer",
+    "Security Officer",
+    "Store/Inventory Manager",
     "Mortuary Attendant",
     "CSSD Technician",
     "Infection Control Nurse",
-    "Physiotherapist",
-    "Security Officer",
-    "Telemedicine Doctor"
+    "Patient",
+    "HR Manager",
 ]
 
-# Permissions mapping: role -> { module -> list of allowed actions }
-# Actions: "view", "create", "edit", "delete", "approve"
-ROLE_PERMISSIONS = {
+ROLE_ALIASES = {
+    "Admin": "System Administrator",
+    "HR Manager": "HR Admin",
+    "Insurance/TPA": "Insurance/TPA Desk",
+    "Radiology Technician": "Radiologist",
+}
+
+# Single declared fine-grained resource.action permission map
+ROLE_FINE_PERMISSIONS = {
     "System Administrator": {
-        "front_office": ["view"],  # Patient identifiers masked unless active break-glass
-        "clinical": ["view"],      # Clinical records masked unless active break-glass; no clinical edit
-        "diagnostics": ["view"],
-        "inpatient": ["view", "create", "edit", "delete"],
-        "opd_desk": ["view", "create", "edit", "delete", "approve"],
-        "formulary": ["view", "create", "edit", "delete", "approve"],
-        "finance": ["view"],       # System Administrator does NOT approve money or edit bills
-        "support_services": ["view", "create", "edit", "delete", "approve"],
-        "people": ["view", "create", "edit", "delete", "approve"],
-        "quality": ["view"],
-        "admin": ["view", "create", "edit", "delete", "approve"],
-        "compliance": ["view"],
-        "reports": ["view"],
-        "mrd": ["view"],
-        "mortuary": ["view", "create", "edit", "delete", "approve"],
-        "cssd": ["view", "create", "edit", "delete", "approve"],
-        "laundry": ["view", "create", "edit", "delete", "approve"],
-        "infection_control": ["view"],
-        "dialysis": ["view"],
-        "maternity": ["view"],
-        "physiotherapy": ["view"],
-        "health_packages": ["view", "create", "edit", "delete", "approve"],
-        "vaccination": ["view"],
-        "referrals": ["view"],
-        "feedback": ["view"],
-        "telemedicine": ["view"],
-        "security": ["view", "create", "edit", "delete", "approve"],
-        "mm_reviews": ["view"],
-        "safety_checklists": ["view", "create", "edit", "delete", "approve"]
+        "admin.users.manage", "admin.roles.manage", "admin.masters.manage",
+        "admin.settings.manage", "admin.backups.manage", "admin.logs.view",
+        "admin.health.view", "admin.break_glass.use", "governance.approval.manage",
+        "front_office.patient.view",  # Masked unless break-glass active
     },
-    "Hospital Owner": {
-        # L1 executive owner: aggregated metrics and department summaries ONLY; zero patient-identifiable data
-        "reports": ["view", "approve"],
-        "quality": ["view"],
-        "finance": ["view"],  # Summary revenue totals ONLY (PII endpoints reject Owner with 403)
-    },
-    "Finance Admin": {
-        "finance": ["view", "create", "edit", "approve"],
-        "reports": ["view", "approve"],
-        "admin": ["view", "edit"],  # Tariff approvals & day-end oversight
-        "front_office": ["view"],
-        "health_packages": ["view", "create", "edit", "approve"],
-    },
-    "HR Admin": {
-        "people": ["view", "create", "edit", "delete", "approve"],
-        "admin": ["view"],
-        "reports": ["view"],
-    },
-    "Compliance Officer": {
-        "compliance": ["view", "approve"],
-        "quality": ["view", "approve"],
-        "admin": ["view", "approve"],  # Read audit logs, verify hash chain, SoD & break-glass review
-        "reports": ["view"],
-        "mrd": ["view"],
-        "feedback": ["view"],
-        "mm_reviews": ["view"],
-    },
-    "Demo Evaluator": {
-        # Strictly read-only across every domain in Demo Mode; ALL write attempts rejected 403 + audited
-        "front_office": ["view"],
-        "clinical": ["view"],
-        "diagnostics": ["view"],
-        "inpatient": ["view"],
-        "opd_desk": ["view"],
-        "formulary": ["view"],
-        "finance": ["view"],
-        "support_services": ["view"],
-        "people": ["view"],
-        "quality": ["view"],
-        "admin": ["view"],
-        "compliance": ["view"],
-        "reports": ["view"],
-        "mrd": ["view"],
-        "mortuary": ["view"],
-        "cssd": ["view"],
-        "laundry": ["view"],
-        "infection_control": ["view"],
-        "dialysis": ["view"],
-        "maternity": ["view"],
-        "physiotherapy": ["view"],
-        "health_packages": ["view"],
-        "vaccination": ["view"],
-        "referrals": ["view"],
-        "feedback": ["view"],
-        "telemedicine": ["view"],
-        "security": ["view"],
-        "mm_reviews": ["view"],
-        "safety_checklists": ["view"],
-    },
-    "Vendor Support": {
-        # Time-limited audited technical support session granted by System Administrator; no patient data
-        "admin": ["view"],
+    "Hospital Administrator": {
+        "governance.approval.manage", "admin.masters.manage", "people.shift.manage",
+        "people.nurse_assignment.manage", "people.roster.view", "reports.operational.view",
+        "clinical.summary.view", "inpatient.bed.view", "opd_desk.queue.view",
+        "quality.view", "front_office.patient.view",
     },
     "Hospital Manager": {
-        "front_office": ["view"],
-        "clinical": ["view"],  # Oversight view only, no editing
-        "diagnostics": ["view"],
-        "inpatient": ["view"],
-        "opd_desk": ["view", "approve"],
-        "formulary": ["view", "approve"],
-        "finance": ["view", "approve"],
-        "support_services": ["view", "approve"],
-        "people": ["view", "approve"],
-        "quality": ["view", "approve"],
-        "admin": ["view"],
-        "reports": ["view", "approve"],
-        "mrd": ["view", "approve"],
-        "mortuary": ["view", "approve"],
-        "cssd": ["view", "approve"],
-        "laundry": ["view", "approve"],
-        "infection_control": ["view", "approve"],
-        "dialysis": ["view", "approve"],
-        "maternity": ["view", "approve"],
-        "physiotherapy": ["view", "approve"],
-        "health_packages": ["view", "approve"],
-        "vaccination": ["view", "approve"],
-        "referrals": ["view", "approve"],
-        "feedback": ["view", "approve"],
-        "telemedicine": ["view", "approve"],
-        "security": ["view", "approve"],
-        "mm_reviews": ["view", "approve"],
-        "safety_checklists": ["view", "approve"]
+        "reports.operational.view", "opd_desk.queue.view", "inpatient.bed.view",
+        "people.roster.view", "billing.discount.approve", "quality.view",
+        "quality.safety_net.manage", "clinical.summary.view", "front_office.patient.view",
+        "front_office.appointment.view",
     },
-    "Doctor": {
-        "front_office": ["view"],
-        "clinical": ["view", "create", "edit", "approve"],
-        "diagnostics": ["view", "create"],  # Order tests, cannot modify lab results
-        "inpatient": ["view", "create", "edit"],
-        "opd_desk": ["view", "edit"],       # My department queue & consultation
-        "formulary": ["view"],              # Drug formulary lookup for e-prescriptions
-        "quality": ["view", "create"],      # Incident reporting
-        "people": ["view"],
-        "reports": ["view"],
-        "telemedicine": ["view", "create", "edit"],
-        "dialysis": ["view", "create", "edit"],
-        "maternity": ["view", "create", "edit"],
-        "vaccination": ["view", "create", "edit"],
-        "referrals": ["view", "create", "edit"],
-        "mrd": ["view"]
-    },
-    "Nurse": {
-        "front_office": ["view"],
-        "clinical": ["view", "edit"],  # Triage vitals review, orders acknowledgment/completion, MAR
-        "diagnostics": ["view"],
-        "inpatient": ["view", "create", "edit"],  # Shift handovers, bed tracking, MAR (scoped to assigned ward)
-        "opd_desk": ["view", "edit"],             # Pre-check / vitals
-        "formulary": ["view"],
-        "support_services": ["view", "create"],   # Housekeeping / meal requests
-        "quality": ["view", "create"],
-        "reports": ["view"],
-        "maternity": ["view", "edit"],
-        "dialysis": ["view", "edit"],
-        "vaccination": ["view", "edit"],
-        "cssd": ["view", "create"],
-        "laundry": ["view", "create"]
-    },
-    "Ward Manager": {
-        "front_office": ["view"],
-        "clinical": ["view"],
-        "inpatient": ["view", "create", "edit", "approve"],  # Bed allocations, transfers (scoped to assigned ward)
-        "support_services": ["view", "create", "edit"],      # Ward housekeeping / maintenance
-        "quality": ["view", "create"],
-        "reports": ["view"]
-    },
-    "Receptionist": {
-        "front_office": ["view", "create", "edit"],  # Register patients (UHID), appointments, consultation fee/slips, visitor passes
-        "finance": ["view"]                          # View bill summary for intake
-    },
-    "OPD Desk Attendant": {
-        "opd_desk": ["view", "create", "edit"],      # Scoped to own department(s): check-in, token issue (<DEPT>-NNN), call-next, skip, recall, no-show
-        "front_office": ["view"]                     # Search patient & appointment
-    },
-    "Lab Technician": {
-        "front_office": ["view"],
-        "clinical": ["view"],
-        "diagnostics": ["view", "create", "edit", "approve"],  # Samples, results, validation, TAT
-        "quality": ["view", "create"]
-    },
-    "Cashier": {
-        "front_office": ["view"],
-        "finance": ["view", "create", "edit", "approve"]  # Invoicing, payments, receipts, deposits
-    },
-    "Patient": {
-        "patient_portal": ["view"]  # Own appointments, bills, prescriptions, released reports
+    "Hospital Owner": {
+        "reports.l1_owner.view", "quality.spc_fmea.view",
     },
     "Quality Manager": {
-        "front_office": ["view"],
-        "clinical": ["view"],
-        "inpatient": ["view"],
-        "quality": ["view", "create", "edit", "approve"],  # NABH audits, incidents, CAPA, SPC, Pareto
-        "admin": ["view"],                                 # Audit trail inspection
-        "reports": ["view", "approve"],
-        "infection_control": ["view", "create", "edit", "approve"],
-        "mm_reviews": ["view", "create", "edit", "approve"],
-        "feedback": ["view", "create", "edit", "approve"],
-        "safety_checklists": ["view", "approve"],
-        "mrd": ["view"]
+        "quality.incident.manage", "quality.capa.manage", "quality.audit.manage",
+        "quality.spc_fmea.view", "quality.feedback.manage", "quality.safety_net.manage",
+        "quality.view", "reports.operational.view", "compliance.audit.view",
     },
-    "Radiologist": {
-        "front_office": ["view"],
-        "clinical": ["view"],
-        "diagnostics": ["view", "create", "edit", "approve"],  # Imaging orders, scans, reporting
-        "quality": ["view", "create"]
+    "Compliance Officer": {
+        "compliance.audit.view", "compliance.access_review.manage",
+        "compliance.break_glass.review", "compliance.consent.view",
+        "admin.logs.view", "reports.operational.view", "governance.approval.manage",
     },
-    "OT Manager": {
-        "front_office": ["view"],
-        "clinical": ["view", "edit"],  # OT scheduling oversight and checklist verification, no direct doctor rx
-        "inpatient": ["view"],
-        "support_services": ["view", "create"],
-        "quality": ["view", "create"]
+    "Finance Admin": {
+        "billing.tariff.manage", "billing.discount.approve", "billing.refund.approve",
+        "billing.day_end.reconcile", "reports.financial.view", "billing.view",
+        "governance.approval.manage",
     },
-    "Blood Bank Technician": {
-        "front_office": ["view"],
-        "clinical": ["view"],
-        "diagnostics": ["view", "create", "edit", "approve"],  # Donors, blood inventory, cross-match
-        "quality": ["view", "create"]
+    "HR Admin": {
+        "people.staff.manage", "people.shift.manage", "people.leave.manage",
+        "people.payroll.manage", "people.roster.view", "people.nurse_assignment.manage",
+        "reports.operational.view",
     },
-    "Housekeeping Supervisor": {
-        "inpatient": ["view", "edit"],                          # Room sanitation status updates
-        "support_services": ["view", "create", "edit", "approve"],  # Cleaning schedules, biohazard tasks
-        "quality": ["view", "create"]
+    "Demo Evaluator": {
+        "reports.operational.view", "quality.view", "front_office.patient.view",
+        "front_office.appointment.view", "clinical.summary.view", "billing.view",
+        "diagnostics.lab.view", "diagnostics.radiology.view", "inpatient.bed.view",
+        "people.roster.view", "opd_desk.queue.view", "admin.logs.view",
     },
-    "Biomedical Engineer": {
-        "support_services": ["view", "create", "edit", "approve"],  # Medical equipment, calibration, repairs
-        "quality": ["view", "create"],
-        "reports": ["view"]
+    "Vendor Support": {
+        "vendor.session.audited", "admin.health.view", "admin.logs.view",
     },
-    "HR Manager": {
-        "people": ["view", "create", "edit", "approve"],  # Staff directory, duty roster, leaves
-        "admin": ["view"],
-        "reports": ["view"]
-    },
-    "Store/Inventory Manager": {
-        "support_services": ["view", "create", "edit", "approve"],  # General stores, consumables, equipment
-        "reports": ["view"]
-    },
-    "Insurance/TPA Desk": {
-        "front_office": ["view"],
-        "inpatient": ["view"],
-        "finance": ["view", "create", "edit", "approve"]  # TPA pre-auth, claims submission, settlement
-    },
-    "Ambulance Dispatcher": {
-        "front_office": ["view"],
-        "support_services": ["view", "create", "edit", "approve"]  # Fleet management, trip dispatch
-    },
-    "Dietitian": {
-        "clinical": ["view"],    # View allergies and medical notes
-        "inpatient": ["view"],   # Inpatient list
-        "support_services": ["view", "create", "edit", "approve"]  # Diet orders, clinical nutrition plans
-    }
-,
-    "MRD Officer": {
-        "mrd": ["view", "create", "edit", "approve"],
-        "front_office": ["view"],
-        "clinical": ["view"]
-    },
-    "Mortuary Attendant": {
-        "mortuary": ["view", "create", "edit", "approve"],
-        "support_services": ["view"]
-    },
-    "CSSD Technician": {
-        "cssd": ["view", "create", "edit", "approve"],
-        "support_services": ["view"]
-    },
-    "Infection Control Nurse": {
-        "infection_control": ["view", "create", "edit", "approve"],
-        "clinical": ["view"],
-        "inpatient": ["view"],
-        "quality": ["view", "create", "edit"]
-    },
-    "Physiotherapist": {
-        "physiotherapy": ["view", "create", "edit", "approve"],
-        "clinical": ["view"]
-    },
-    "Security Officer": {
-        "security": ["view", "create", "edit", "approve"],
-        "support_services": ["view"]
+    "Doctor": {
+        "clinical.consultation.manage", "clinical.soap_note.create",
+        "clinical.soap_note.edit_own", "clinical.soap_note.addendum",
+        "clinical.soap_note.view", "clinical.prescription.create",
+        "clinical.prescription.view", "clinical.order.create",
+        "clinical.order.view", "clinical.diagnosis.edit",
+        "clinical.discharge.decide", "clinical.vitals.view",
+        "clinical.mar.view", "clinical.summary.view", "clinical.triage.manage",
+        "diagnostics.lab.view", "diagnostics.radiology.order",
+        "diagnostics.radiology.view", "inpatient.admission.order",
+        "inpatient.admission.view", "front_office.patient.view",
+        "front_office.appointment.view", "mrd.clinical_doc.view",
+        "admin.break_glass.use",
     },
     "Telemedicine Doctor": {
-        "telemedicine": ["view", "create", "edit", "approve"],
-        "clinical": ["view", "create", "edit"]
-    }
+        "clinical.telemedicine.consult", "clinical.consultation.manage",
+        "clinical.soap_note.create", "clinical.soap_note.edit_own",
+        "clinical.soap_note.addendum", "clinical.soap_note.view",
+        "clinical.prescription.create", "clinical.prescription.view",
+        "clinical.order.create", "clinical.order.view",
+        "clinical.diagnosis.edit", "clinical.vitals.view",
+        "clinical.summary.view", "diagnostics.lab.view",
+        "diagnostics.radiology.view", "front_office.patient.view",
+        "front_office.appointment.view",
+    },
+    "Nurse": {
+        "clinical.vitals.record", "clinical.vitals.view",
+        "clinical.mar.administer", "clinical.mar.schedule", "clinical.mar.view",
+        "clinical.order.acknowledge", "clinical.order.view",
+        "clinical.nursing_note.create", "clinical.handover.manage",
+        "clinical.summary.view", "clinical.triage.manage",
+        "inpatient.bed.status_update", "inpatient.bed.view",
+        "inpatient.admission.view", "front_office.patient.view",
+        "diagnostics.lab.view", "diagnostics.radiology.view",
+    },
+    "Ward Manager": {
+        "inpatient.bed.allocate", "inpatient.bed.transfer",
+        "inpatient.bed.status_update", "inpatient.bed.view",
+        "inpatient.admission.view", "people.roster.view",
+        "support.housekeeping.manage", "clinical.summary.view",
+        "front_office.patient.view",
+    },
+    "OT Manager": {
+        "ot.schedule.manage", "ot.checklist.manage", "ot.view",
+        "clinical.summary.view", "front_office.patient.view",
+    },
+    "Receptionist": {
+        "front_office.patient.register", "front_office.patient.edit",
+        "front_office.patient.view", "front_office.appointment.book",
+        "front_office.appointment.edit", "front_office.appointment.view",
+        "front_office.visitor.manage", "billing.view",
+    },
+    "OPD Desk Attendant": {
+        "opd_desk.checkin", "opd_desk.token.issue", "opd_desk.queue.view",
+        "clinical.vitals.record", "clinical.vitals.view",
+        "front_office.patient.view", "front_office.appointment.view",
+    },
+    "Cashier": {
+        "billing.invoice.create", "billing.payment.take", "billing.receipt.print",
+        "billing.advance.manage", "billing.refund.request",
+        "billing.day_end.reconcile", "billing.view",
+        "front_office.patient.view", "front_office.appointment.view",
+    },
+    "Insurance/TPA Desk": {
+        "insurance.claims.manage", "insurance.view", "billing.view",
+        "clinical.summary.view", "front_office.patient.view",
+    },
+    "Lab Technician": {
+        "diagnostics.sample.collect", "diagnostics.result.enter",
+        "diagnostics.result.verify", "diagnostics.result.release",
+        "diagnostics.lab.view", "front_office.patient.view",
+    },
+    "Radiologist": {
+        "diagnostics.radiology.report", "diagnostics.radiology.view",
+        "front_office.patient.view",
+    },
+    "Blood Bank Technician": {
+        "diagnostics.bloodbank.manage", "diagnostics.bloodbank.view",
+        "front_office.patient.view",
+    },
+    "Dietitian": {
+        "support.dietetics.manage", "inpatient.admission.view",
+        "front_office.patient.view",
+    },
+    "Physiotherapist": {
+        "support.physiotherapy.manage", "clinical.summary.view",
+        "front_office.patient.view",
+    },
+    "MRD Officer": {
+        "mrd.record.index", "mrd.release.manage", "mrd.certificate.issue",
+        "mrd.clinical_doc.view", "front_office.patient.view",
+        "compliance.consent.view",
+    },
+    "Housekeeping Supervisor": {"support.housekeeping.manage"},
+    "Biomedical Engineer": {"support.biomedical.manage"},
+    "Ambulance Dispatcher": {"support.ambulance.manage"},
+    "Security Officer": {"support.security.manage", "front_office.visitor.manage"},
+    "Store/Inventory Manager": {"support.store.manage"},
+    "Mortuary Attendant": {"support.mortuary.manage"},
+    "CSSD Technician": {"support.cssd.manage"},
+    "Infection Control Nurse": {
+        "support.infection_control.manage", "quality.audit.manage",
+        "quality.view", "inpatient.bed.view",
+    },
+    "Patient": {
+        "patient_portal.self.view", "patient_portal.self.book",
+        "patient_portal.self.pay", "patient_portal.self.feedback",
+    },
+}
+
+# Mapping from legacy (module, action) pairs to fine-grained permissions
+_LEGACY_TO_FINE = {
+    ("front_office", "view"): ("front_office.patient.view", "front_office.appointment.view"),
+    ("front_office", "create"): ("front_office.patient.register", "front_office.appointment.book", "front_office.visitor.manage"),
+    ("front_office", "edit"): ("front_office.patient.edit", "front_office.appointment.edit"),
+    ("front_office", "delete"): ("front_office.appointment.edit",),
+    ("opd_desk", "view"): ("opd_desk.queue.view",),
+    ("opd_desk", "create"): ("opd_desk.checkin", "opd_desk.token.issue"),
+    ("opd_desk", "edit"): ("opd_desk.checkin",),
+    ("clinical", "view"): ("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view"),
+    ("clinical", "create"): ("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage"),
+    ("clinical", "edit"): ("clinical.soap_note.edit_own", "clinical.diagnosis.edit", "clinical.order.acknowledge", "clinical.mar.administer", "clinical.discharge.decide"),
+    ("diagnostics", "view"): ("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view"),
+    ("diagnostics", "create"): ("diagnostics.sample.collect", "diagnostics.radiology.order", "diagnostics.bloodbank.manage"),
+    ("diagnostics", "edit"): ("diagnostics.result.enter", "diagnostics.result.verify", "diagnostics.result.release", "diagnostics.radiology.report", "diagnostics.bloodbank.manage"),
+    ("diagnostics", "approve"): ("diagnostics.result.verify", "diagnostics.result.release"),
+    ("inpatient", "view"): ("inpatient.bed.view", "inpatient.admission.view", "ot.view"),
+    ("inpatient", "create"): ("inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage"),
+    ("inpatient", "edit"): ("inpatient.bed.transfer", "inpatient.bed.status_update", "clinical.mar.administer", "ot.checklist.manage"),
+    ("finance", "view"): ("billing.view", "insurance.view"),
+    ("finance", "create"): ("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage"),
+    ("finance", "edit"): ("billing.payment.take", "billing.day_end.reconcile", "billing.tariff.manage", "insurance.claims.manage"),
+    ("finance", "approve"): ("billing.discount.approve", "billing.refund.approve"),
+    ("people", "view"): ("people.roster.view",),
+    ("people", "create"): ("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.payroll.manage"),
+    ("people", "edit"): ("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.nurse_assignment.manage"),
+    ("people", "approve"): ("people.leave.manage", "governance.approval.manage"),
+    ("quality", "view"): ("quality.view", "quality.spc_fmea.view"),
+    ("quality", "create"): ("quality.incident.manage", "quality.capa.manage", "quality.audit.manage", "quality.feedback.manage", "quality.safety_net.manage"),
+    ("quality", "edit"): ("quality.capa.manage", "quality.audit.manage", "quality.safety_net.manage"),
+    ("quality", "approve"): ("quality.capa.manage", "quality.audit.manage"),
+    ("compliance", "view"): ("compliance.audit.view", "compliance.consent.view"),
+    ("compliance", "approve"): ("compliance.access_review.manage", "compliance.break_glass.review"),
+    ("admin", "view"): ("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage"),
+    ("admin", "create"): ("admin.users.manage", "admin.masters.manage", "admin.backups.manage"),
+    ("admin", "edit"): ("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage"),
+    ("admin", "approve"): ("governance.approval.manage", "compliance.break_glass.review"),
+    ("reports", "view"): ("reports.operational.view", "reports.financial.view", "reports.l1_owner.view"),
+    ("reports", "approve"): ("reports.operational.view", "reports.financial.view", "reports.l1_owner.view"),
+    ("mrd", "view"): ("mrd.clinical_doc.view",),
+    ("mrd", "create"): ("mrd.record.index", "mrd.certificate.issue"),
+    ("mrd", "edit"): ("mrd.release.manage",),
+    ("support_services", "view"): ("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage"),
+    ("support_services", "create"): ("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage"),
+    ("support_services", "edit"): ("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage"),
+    ("housekeeping", "view"): ("support.housekeeping.manage",),
+    ("housekeeping", "create"): ("support.housekeeping.manage",),
+    ("housekeeping", "edit"): ("support.housekeeping.manage",),
+    ("biomedical", "view"): ("support.biomedical.manage",),
+    ("biomedical", "create"): ("support.biomedical.manage",),
+    ("biomedical", "edit"): ("support.biomedical.manage",),
+    ("ambulance", "view"): ("support.ambulance.manage",),
+    ("ambulance", "create"): ("support.ambulance.manage",),
+    ("ambulance", "edit"): ("support.ambulance.manage",),
+    ("security", "view"): ("support.security.manage",),
+    ("security", "create"): ("support.security.manage",),
+    ("security", "edit"): ("support.security.manage",),
+    ("store", "view"): ("support.store.manage",),
+    ("store", "create"): ("support.store.manage",),
+    ("store", "edit"): ("support.store.manage",),
+    ("mortuary", "view"): ("support.mortuary.manage",),
+    ("mortuary", "create"): ("support.mortuary.manage",),
+    ("mortuary", "edit"): ("support.mortuary.manage",),
+    ("cssd", "view"): ("support.cssd.manage",),
+    ("cssd", "create"): ("support.cssd.manage",),
+    ("cssd", "edit"): ("support.cssd.manage",),
+    ("dietetics", "view"): ("support.dietetics.manage",),
+    ("dietetics", "create"): ("support.dietetics.manage",),
+    ("dietetics", "edit"): ("support.dietetics.manage",),
+    ("physiotherapy", "view"): ("support.physiotherapy.manage",),
+    ("physiotherapy", "create"): ("support.physiotherapy.manage",),
+    ("physiotherapy", "edit"): ("support.physiotherapy.manage",),
+    ("infection_control", "view"): ("support.infection_control.manage",),
+    ("infection_control", "create"): ("support.infection_control.manage",),
+    ("infection_control", "edit"): ("support.infection_control.manage",),
+    ("telemedicine", "view"): ("clinical.telemedicine.consult", "clinical.summary.view"),
+    ("telemedicine", "create"): ("clinical.telemedicine.consult",),
+    ("patient_portal", "view"): ("patient_portal.self.view",),
+    ("patient_portal", "create"): ("patient_portal.self.book", "patient_portal.self.pay", "patient_portal.self.feedback"),
+    ("feedback", "view"): ("quality.feedback.manage", "patient_portal.self.feedback"),
+    ("feedback", "create"): ("quality.feedback.manage", "patient_portal.self.feedback"),
+    ("feedback", "edit"): ("quality.feedback.manage",),
+    ("ot", "view"): ("ot.view",),
+    ("ot", "create"): ("ot.schedule.manage",),
+    ("ot", "edit"): ("ot.checklist.manage",),
+    ("blood_bank", "view"): ("diagnostics.bloodbank.view",),
+    ("blood_bank", "create"): ("diagnostics.bloodbank.manage",),
+    ("blood_bank", "edit"): ("diagnostics.bloodbank.manage",),
+    ("insurance", "view"): ("insurance.view",),
+    ("insurance", "create"): ("insurance.claims.manage",),
+    ("insurance", "edit"): ("insurance.claims.manage",),
+    ("formulary", "view"): ("clinical.prescription.view", "admin.masters.manage"),
+    ("formulary", "create"): ("admin.masters.manage",),
+    ("formulary", "edit"): ("admin.masters.manage",),
 }
 
 
-def has_permission(role: str, module: str, action: str) -> bool:
-    """
-    Checks if a given role is allowed to perform action on module.
-    Enforces that System Administrator cannot edit clinical records or approve money.
-    """
-    lookup_role = "System Administrator" if role == "Admin" else role
-    if not lookup_role or lookup_role not in ROLE_PERMISSIONS:
-        return False
+def _build_derived_role_permissions() -> dict:
+    derived = {}
+    for role, fine_set in ROLE_FINE_PERMISSIONS.items():
+        mod_map = {}
+        for (mod, act), fine_keys in _LEGACY_TO_FINE.items():
+            if any(fk in fine_set for fk in fine_keys):
+                mod_map.setdefault(mod, [])
+                if act not in mod_map[mod]:
+                    mod_map[mod].append(act)
+        derived[role] = mod_map
+    return derived
 
-    # Any authenticated role can view dashboard stats
-    if module == "dashboard" and action == "view":
-        return True
 
-    # Hard restriction: System Administrator CANNOT edit/create clinical or approve money
-    if lookup_role == "System Administrator":
-        if module == "clinical" and action in ("create", "edit", "delete"):
-            return False
-        if module == "finance" and action in ("create", "edit", "delete", "approve"):
-            return False
+ROLE_PERMISSIONS = _build_derived_role_permissions()
 
-    # Demo Evaluator is strictly view-only
-    if lookup_role == "Demo Evaluator" and action != "view":
-        return False
 
-    module_perms = ROLE_PERMISSIONS.get(lookup_role, {}).get(module, [])
-    return action in module_perms
+def normalize_role(role: str) -> str:
+    return ROLE_ALIASES.get(role, role or "")
+
+
+def get_user_fine_permissions(role: str) -> list:
+    return sorted(ROLE_FINE_PERMISSIONS.get(normalize_role(role), set()))
 
 
 def get_user_permissions(role: str) -> dict:
-    """Returns the entire dictionary of allowed modules and actions for a role."""
-    lookup_role = "System Administrator" if role == "Admin" else role
-    return ROLE_PERMISSIONS.get(lookup_role, {})
+    return ROLE_PERMISSIONS.get(normalize_role(role), {})
+
+
+def has_permission(role: str, module_or_perm: str, action: str = None) -> bool:
+    """
+    Checks either fine-grained `resource.action` (when action is None and '.' in module_or_perm)
+    or legacy `(module, action)` mapped strictly from ROLE_FINE_PERMISSIONS.
+    """
+    lookup_role = normalize_role(role)
+    fine_set = ROLE_FINE_PERMISSIONS.get(lookup_role)
+    if fine_set is None:
+        return False
+
+    if action is None and "." in module_or_perm:
+        if lookup_role == "Demo Evaluator" and not module_or_perm.endswith(".view"):
+            return False
+        return module_or_perm in fine_set
+
+    if module_or_perm == "dashboard" and action == "view":
+        return True
+
+    if lookup_role == "Demo Evaluator" and action != "view":
+        return False
+
+    return action in ROLE_PERMISSIONS.get(lookup_role, {}).get(module_or_perm, [])
+
+
+def has_any_fine_permission(role: str, *perms: str) -> bool:
+    return any(has_permission(role, p) for p in perms)
+
+
+def get_user_scope(conn, username: str, role: str) -> dict:
+    """Returns record-scope context for the current user from users, user_wards, user_departments, nurse_assignments."""
+    norm_role = normalize_role(role)
+    scope = {
+        "role": norm_role,
+        "username": username,
+        "user_id": None,
+        "department": None,
+        "departments": set(),
+        "ward_ids": set(),
+        "assigned_patient_ids": set(),
+        "patient_id": None,
+        "break_glass_active": False,
+    }
+    if not username:
+        return scope
+
+    u = conn.execute("SELECT user_id, full_name, email, department FROM users WHERE username = ?", (username,)).fetchone()
+    if u:
+        scope["user_id"] = u["user_id"]
+        if u["department"]:
+            scope["department"] = u["department"]
+            scope["departments"].add(u["department"])
+        for r in conn.execute("SELECT department FROM user_departments WHERE user_id = ?", (u["user_id"],)).fetchall():
+            if r["department"]:
+                scope["departments"].add(r["department"])
+        for r in conn.execute("SELECT ward_id FROM user_wards WHERE user_id = ?", (u["user_id"],)).fetchall():
+            scope["ward_ids"].add(r["ward_id"])
+        try:
+            for r in conn.execute("SELECT patient_id, ward_id FROM nurse_assignments WHERE nurse_username = ? OR nurse_user_id = ?", (username, u["user_id"])).fetchall():
+                if r["patient_id"]:
+                    scope["assigned_patient_ids"].add(r["patient_id"])
+                if r["ward_id"]:
+                    scope["ward_ids"].add(r["ward_id"])
+        except Exception:
+            pass
+
+    if norm_role == "Doctor" and not scope["department"] and u:
+        doc = conn.execute("SELECT department FROM doctors WHERE full_name = ? LIMIT 1", (u["full_name"],)).fetchone()
+        if doc and doc["department"]:
+            scope["department"] = doc["department"]
+            scope["departments"].add(doc["department"])
+
+    if norm_role == "Patient" and u:
+        pat = conn.execute(
+            "SELECT patient_id FROM patients WHERE full_name = ? OR email = ? LIMIT 1",
+            (u["full_name"], u["email"] or ""),
+        ).fetchone()
+        if pat:
+            scope["patient_id"] = pat["patient_id"]
+
+    if norm_role in ("Doctor", "System Administrator"):
+        from datetime import datetime
+        now_iso = datetime.now().isoformat(timespec="seconds")
+        try:
+            bg = conn.execute(
+                "SELECT 1 FROM break_glass_logs WHERE username = ? AND expires_at > ? LIMIT 1",
+                (username, now_iso),
+            ).fetchone()
+            scope["break_glass_active"] = bool(bg)
+        except Exception:
+            pass
+
+    return scope
+
+
+def enforce_patient_scope(conn, patient_id: int, role: str, username: str) -> bool:
+    """Returns True if patient_id is in scope for this role/user; False -> caller must return 404."""
+    norm_role = normalize_role(role)
+    if norm_role in ("Hospital Manager", "Hospital Administrator", "Quality Manager", "Compliance Officer", "MRD Officer", "Receptionist", "Cashier", "Demo Evaluator"):
+        return True
+    if norm_role in ("Hospital Owner", "Vendor Support"):
+        return False
+
+    scope = get_user_scope(conn, username, norm_role)
+    if norm_role == "Patient":
+        return scope["patient_id"] == int(patient_id)
+    if norm_role == "System Administrator":
+        return scope["break_glass_active"]
+    if norm_role == "Doctor":
+        if scope["break_glass_active"] or not scope["departments"]:
+            return True
+        depts = tuple(scope["departments"])
+        ph = ",".join("?" for _ in depts)
+        hit = conn.execute(
+            f"SELECT 1 FROM appointments a JOIN doctors d ON a.doctor_id = d.doctor_id WHERE a.patient_id = ? AND d.department IN ({ph}) LIMIT 1",
+            (patient_id, *depts),
+        ).fetchone()
+        return bool(hit)
+    if norm_role == "Telemedicine Doctor":
+        hit = conn.execute("SELECT 1 FROM telemedicine_appointments t JOIN patients p ON t.uhid = p.uhid WHERE p.patient_id = ? LIMIT 1", (patient_id,)).fetchone()
+        return bool(hit)
+    if norm_role in ("Nurse", "Ward Manager"):
+        if patient_id in scope["assigned_patient_ids"]:
+            return True
+        if not scope["ward_ids"]:
+            return True
+        wids = tuple(scope["ward_ids"])
+        ph = ",".join("?" for _ in wids)
+        hit = conn.execute(
+            f"SELECT 1 FROM patients p JOIN rooms r ON p.room_id = r.room_id WHERE p.patient_id = ? AND r.ward_id IN ({ph}) LIMIT 1",
+            (patient_id, *wids),
+        ).fetchone()
+        return bool(hit)
+    if norm_role == "Lab Technician":
+        return bool(conn.execute("SELECT 1 FROM lab_tests WHERE patient_id = ? LIMIT 1", (patient_id,)).fetchone())
+    if norm_role == "Radiologist":
+        return bool(conn.execute("SELECT 1 FROM radiology_orders WHERE patient_id = ? LIMIT 1", (patient_id,)).fetchone())
+    if norm_role == "Blood Bank Technician":
+        return bool(conn.execute("SELECT 1 FROM blood_requests WHERE patient_id = ? LIMIT 1", (patient_id,)).fetchone())
+    return True
 
 
 def _audit_forbidden(user_id, username, role, module, action, reason_details=None):
@@ -384,7 +494,7 @@ def _audit_forbidden(user_id, username, role, module, action, reason_details=Non
                 table_name="access_control",
                 record_id=user_id,
                 action="FORBIDDEN_ACCESS",
-                details=reason_details or f"User '{username}' (Role: '{role}') attempted forbidden action '{action}' on module '{module}' at '{request.path}'",
+                details=reason_details or f"User '{username}' (Role: '{role}') attempted forbidden action '{action}' on '{module}' at '{request.path}'",
                 user=username,
             )
             conn.commit()
@@ -411,12 +521,6 @@ def has_active_vendor_session(username: str) -> bool:
 
 
 def check_role_runtime_guard(user_id, username, role, module="api", action="view"):
-    """
-    Shared runtime guard enforced across RBAC decorators & state-changing requests:
-      - Demo Evaluator: only allowed in Demo Mode; ALL writes rejected 403 + audited.
-      - Vendor Support: requires an active non-revoked unexpired vendor_support_sessions row.
-    Returns Flask (response, 403) tuple or None if allowed.
-    """
     import config
     if role == "Demo Evaluator":
         if not config.is_demo_mode():
@@ -453,59 +557,65 @@ def _run_rbac_pairs(permission_pairs, fn, *args, **kwargs):
     if not user_id:
         if is_test_runner and not (request.headers.get("X-Strict-Auth") == "1" or request.args.get("_strict_auth") == "1" or session.get("strict_auth")):
             return fn(*args, **kwargs)
-        return jsonify({
-            "error": "Authentication required. Please log in to access this resource.",
-            "status_code": 401
-        }), 401
+        return jsonify({"error": "Authentication required. Please log in to access this resource.", "status_code": 401}), 401
 
     now = time.time()
     last_activity = session.get("last_activity")
     if last_activity and (now - last_activity > SESSION_IDLE_TIMEOUT_SECONDS):
         session.clear()
-        return jsonify({
-            "error": "Session timed out due to 15 minutes of inactivity. Please log in again.",
-            "status_code": 401,
-            "timed_out": True
-        }), 401
+        return jsonify({"error": "Session timed out due to 15 minutes of inactivity. Please log in again.", "status_code": 401, "timed_out": True}), 401
 
     session["last_activity"] = now
-    primary_mod, primary_act = permission_pairs[0]
+    first = permission_pairs[0]
+    primary_mod = first[0] if isinstance(first, tuple) else first
+    primary_act = (first[1] if len(first) > 1 else "execute") if isinstance(first, tuple) else ("view" if primary_mod.endswith(".view") else "execute")
 
     guard_resp = check_role_runtime_guard(user_id, username, role, primary_mod, primary_act)
     if guard_resp is not None:
         return guard_resp
 
-    if not any(has_permission(role, m, a) for m, a in permission_pairs):
+    allowed = False
+    for item in permission_pairs:
+        if isinstance(item, tuple):
+            allowed = has_permission(role, item[0], item[1] if len(item) > 1 else None)
+        else:
+            allowed = has_permission(role, item)
+        if allowed:
+            break
+
+    if not allowed:
         _audit_forbidden(user_id, username, role, primary_mod, primary_act)
         return jsonify({
-            "error": f"Permission denied: Role '{role}' is not authorized to {primary_act} '{primary_mod}'.",
+            "error": f"Permission denied: Role '{role}' lacks '{primary_mod}' ({primary_act}).",
             "status_code": 403,
             "role": role,
             "module": primary_mod,
-            "action": primary_act
+            "action": primary_act,
         }), 403
 
     return fn(*args, **kwargs)
 
 
-def require_any_permission(*permission_pairs):
-    """Route decorator requiring AT LEAST ONE of the given (module, action) pairs."""
+def require_any_permission(*permission_items):
+    """Route decorator requiring AT LEAST ONE of the given fine-grained perms or (module, action) pairs."""
+    normalized = tuple(p if isinstance(p, tuple) else (p, None) for p in permission_items)
     def decorator(fn):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
-            return _run_rbac_pairs(permission_pairs, fn, *args, **kwargs)
-        wrapper._required_permission = permission_pairs[0] if permission_pairs else None
-        wrapper._required_any_permissions = permission_pairs
+            return _run_rbac_pairs(normalized, fn, *args, **kwargs)
+        wrapper._required_permission = normalized[0] if normalized else None
+        wrapper._required_any_permissions = normalized
         return wrapper
     return decorator
 
 
-def require_permission(module: str, action: str = "view"):
-    """Route decorator enforcing authentication, idle timeout, and single permission check."""
+def require_permission(module_or_perm: str, action: str = None):
+    """Route decorator enforcing fine-grained `resource.action` or legacy `(module, action)`."""
+    pair = (module_or_perm, action)
     def decorator(fn):
         @functools.wraps(fn)
         def wrapper(*args, **kwargs):
-            return _run_rbac_pairs(((module, action),), fn, *args, **kwargs)
-        wrapper._required_permission = (module, action)
+            return _run_rbac_pairs((pair,), fn, *args, **kwargs)
+        wrapper._required_permission = pair
         return wrapper
     return decorator

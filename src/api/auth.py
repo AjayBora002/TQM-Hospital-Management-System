@@ -6,7 +6,7 @@ import secrets
 from flask import Blueprint, request, jsonify, session
 from models import user as user_model
 from auth.permissions import (
-    ALL_ROLES, ROLE_PERMISSIONS, get_user_permissions,
+    ALL_ROLES, ROLE_PERMISSIONS, get_user_permissions, get_user_fine_permissions,
     require_permission, SESSION_IDLE_TIMEOUT_SECONDS
 )
 from utils.exception_handler import ValidationError
@@ -145,6 +145,7 @@ def _establish_user_session(user: dict, audit_action: str = "UPDATE", audit_deta
         print(f"[Login Audit Log Error] {e}")
 
     permissions = get_user_permissions(user["role"])
+    fine_permissions = get_user_fine_permissions(user["role"])
     landing_tab = get_role_landing_tab(user["role"])
     landing_route = get_role_landing_route(user["role"])
 
@@ -153,6 +154,7 @@ def _establish_user_session(user: dict, audit_action: str = "UPDATE", audit_deta
         "message": message,
         "user": user,
         "permissions": permissions,
+        "fine_permissions": fine_permissions,
         "csrf_token": session["csrf_token"],
         "timeout_seconds": SESSION_IDLE_TIMEOUT_SECONDS,
         "landing_tab": landing_tab,
@@ -324,6 +326,7 @@ def get_current_session_info():
         "user": user,
         "role": role,
         "permissions": permissions,
+        "fine_permissions": get_user_fine_permissions(role),
         "assigned_departments": assigned_departments,
         "assigned_wards": assigned_wards,
         "idle_timeout_seconds": SESSION_IDLE_TIMEOUT_SECONDS,

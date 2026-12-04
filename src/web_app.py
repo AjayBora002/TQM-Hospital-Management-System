@@ -102,6 +102,19 @@ def csrf_protect_and_session():
         return redirect(url_for("setup_wizard_page"))
 
     if flask_request.path.startswith("/api/"):
+        # Deny-by-default check for undeclared /api/* endpoints
+        ep = flask_request.endpoint
+        if ep and ep not in PUBLIC_API_WHITELIST:
+            vf = app.view_functions.get(ep)
+            if vf is not None:
+                has_decl = (
+                    hasattr(vf, "_required_permission")
+                    or hasattr(vf, "_required_any_permissions")
+                    or hasattr(getattr(vf, "__wrapped__", None), "_required_permission")
+                )
+                if not has_decl:
+                    from flask import jsonify
+                    return jsonify({"error": "Access denied: endpoint lacks declared permission (deny by default).", "code": "DENY_BY_DEFAULT"}), 403
         uid = session.get("user_id")
         role = session.get("role")
         uname = session.get("username", "anonymous")
@@ -141,8 +154,26 @@ def csrf_protect_and_session():
 # Initialize database schema and default records
 init_db()
 
+PUBLIC_API_WHITELIST = {
+    "auth.login", "auth.demo_login", "auth.logout", "auth.get_csrf_token",
+    "auth.get_demo_accounts", "auth.get_current_session_info", "auth.current_user",
+    "auth.change_password", "opd_desk_api.get_display_board_data",
+    "healthz", "api_complete_setup",
+}
+
 # Register modular REST API blueprints
 register_api(app)
+
+# Startup audit: log warning for any /api/* route missing @require_permission
+for _rule in app.url_map.iter_rules():
+    if _rule.rule.startswith("/api/") and _rule.endpoint not in PUBLIC_API_WHITELIST:
+        _vf = app.view_functions.get(_rule.endpoint)
+        if _vf and not (
+            hasattr(_vf, "_required_permission")
+            or hasattr(_vf, "_required_any_permissions")
+            or hasattr(getattr(_vf, "__wrapped__", None), "_required_permission")
+        ):
+            app.logger.warning("UNDECLARED API ROUTE (deny-by-default): %s [%s]", _rule.rule, _rule.endpoint)
 
 
 @app.after_request
