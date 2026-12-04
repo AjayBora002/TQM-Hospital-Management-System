@@ -49,6 +49,14 @@ def _mig_001_hospital_profile(conn):
             updated_at        TEXT NOT NULL
         )
     """)
+    dept_cols = _table_columns(conn, "departments")
+    if dept_cols:
+        if "type" not in dept_cols:
+            conn.execute("ALTER TABLE departments ADD COLUMN type TEXT NOT NULL DEFAULT 'Clinical'")
+        if "head_of_dept" not in dept_cols:
+            conn.execute("ALTER TABLE departments ADD COLUMN head_of_dept TEXT NOT NULL DEFAULT ''")
+        if "active" not in dept_cols:
+            conn.execute("ALTER TABLE departments ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
 
 
 def _mig_002_service_tariffs(conn):

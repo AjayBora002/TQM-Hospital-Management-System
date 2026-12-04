@@ -25,32 +25,52 @@ sys.path.insert(0, os.path.join(BASE_DIR, "src"))
 from src.database.db_manager import init_db, seed_demo_sample_data
 
 
-def launch_web(host="127.0.0.1", port=5000, demo=False):
-    if demo:
+def launch_web(host="127.0.0.1", port=5000, demo=False, prod=False):
+    if prod:
+        os.environ["HMS_ENV"] = "production"
+        os.environ["HMS_DEMO_MODE"] = "0"
+        os.environ["HMS_DEMO"] = "0"
+        demo = False
+    elif demo:
         os.environ["HMS_DEMO_MODE"] = "1"
         os.environ["HMS_DEMO"] = "1"
-    init_db()
-    if demo:
-        seed_demo_sample_data()
-    from src.web_app import app
 
+    from src.web_app import app, validate_production_config
+    from src.utils.backup_service import start_backup_scheduler
+    from src.utils.logging_service import get_app_logger
+
+    if prod:
+        validate_production_config()
+
+    init_db(seed_defaults=not prod)
+    if demo and not prod:
+        seed_demo_sample_data()
+    start_backup_scheduler()
+
+    logger = get_app_logger("hms.runner")
     url = f"http://{host}:{port}"
     print("=" * 65)
     print("  HOSPITAL MANAGEMENT SYSTEM (HMS) - LOCAL WEB SYSTEM")
-    if demo:
+    if prod:
+        print("  MODE: PRODUCTION (HMS_ENV=production, Waitress WSGI)")
+    elif demo:
         print("  MODE: DEMO READY (HMS_DEMO_MODE=1, Synthetic Sample Data Active)")
     print("  BBAT104 TQM Project | Q07: Improve Data Accuracy")
     print("  Student: Ajay Bora | Branch: CSE | Section: B")
     print("=" * 65)
-    print(f"\n[+] System is running locally at: {url}")
-    print("[+] Opening site in default browser tab...\n")
+    print(f"\n[+] System is running at: {url}\n")
 
-    def open_browser():
-        time.sleep(1.2)
-        webbrowser.open(url)
+    if prod:
+        import waitress
+        logger.info("Starting HMS production Waitress server on %s:%s", host, port)
+        waitress.serve(app, host=host, port=port, threads=8)
+    else:
+        def open_browser():
+            time.sleep(1.2)
+            webbrowser.open(url)
 
-    threading.Thread(target=open_browser, daemon=True).start()
-    app.run(host=host, port=port, debug=False)
+        threading.Thread(target=open_browser, daemon=True).start()
+        app.run(host=host, port=port, debug=False)
 
 
 def launch_desktop():
@@ -76,17 +96,24 @@ if __name__ == "__main__":
         "--demo", action="store_true", help="Enable HMS_DEMO_MODE=1 and seed synthetic sample data if empty"
     )
     parser.add_argument(
+        "--prod", action="store_true", help="Launch under production Waitress WSGI with HMS_ENV=production"
+    )
+    parser.add_argument(
         "--desktop", action="store_true", help="Launch Tkinter desktop GUI (default behavior)"
     )
     parser.add_argument("--port", type=int, default=5000, help="Web server port (default: 5000)")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Web server host (default: 127.0.0.1)")
     args = parser.parse_args()
 
-    if args.demo:
+    if args.prod:
+        os.environ["HMS_ENV"] = "production"
+        os.environ["HMS_DEMO_MODE"] = "0"
+        os.environ["HMS_DEMO"] = "0"
+    elif args.demo:
         os.environ["HMS_DEMO_MODE"] = "1"
         os.environ["HMS_DEMO"] = "1"
 
     if args.web:
-        launch_web(host=args.host, port=args.port, demo=args.demo)
+        launch_web(host=args.host, port=args.port, demo=args.demo, prod=args.prod)
     else:
         launch_desktop()

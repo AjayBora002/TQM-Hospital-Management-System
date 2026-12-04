@@ -72,7 +72,7 @@ def run_upgrade(db_path: str = None, extra_migrations=None) -> dict:
             # Restore pre-upgrade snapshot if we took one
             if backup_info and os.path.exists(backup_info["filepath"]):
                 if validate_backup_integrity(backup_info["filepath"]):
-                    restore_backup(backup_info["filepath"], target_db=target_db)
+                    restore_backup(backup_info["filepath"], target_path=target_db)
             raise RuntimeError(f"Upgrade failed and rolled back cleanly: {exc}") from exc
         finally:
             if conn is not None:

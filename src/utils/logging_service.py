@@ -5,11 +5,35 @@ both to SQLite database and persistent TQM CSV files for compliance verification
 """
 import os
 import csv
+import logging
+from logging.handlers import RotatingFileHandler
 from datetime import datetime
 
 # Resolve base paths
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+LOGS_DIR = os.path.join(BASE_DIR, "logs")
+APP_LOG_FILE = os.path.join(LOGS_DIR, "hms.log")
 TQM_DATA_DIR = os.path.join(BASE_DIR, "TQM", "data")
+
+
+def get_app_logger(name: str = "hms") -> logging.Logger:
+    """Returns a size-rotating file logger (1 MB x 5 backups) for application & security events."""
+    logger = logging.getLogger(name)
+    if not logger.handlers:
+        logger.setLevel(logging.INFO)
+        try:
+            os.makedirs(LOGS_DIR, exist_ok=True)
+            handler = RotatingFileHandler(
+                APP_LOG_FILE,
+                maxBytes=1_048_576,
+                backupCount=5,
+                encoding="utf-8",
+            )
+            handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+            logger.addHandler(handler)
+        except OSError:
+            pass
+    return logger
 AUDIT_LOG_CSV = os.path.join(TQM_DATA_DIR, "audit_logs.csv")
 ERROR_LOG_CSV = os.path.join(TQM_DATA_DIR, "error_logs.csv")
 CHECKSHEET_CSV = os.path.join(TQM_DATA_DIR, "checksheet.csv")

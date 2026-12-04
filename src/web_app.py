@@ -18,16 +18,20 @@ from flask import Flask, render_template, redirect, url_for, session, request as
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config import (
-    APP_TITLE, GENDERS, BLOOD_GROUPS, DEPARTMENTS, APPT_STATUS,
+    APP_TITLE, APP_VERSION, DEFAULT_INSECURE_SECRET_KEYS,
+    GENDERS, BLOOD_GROUPS, DEPARTMENTS, APPT_STATUS,
     ROOM_TYPES, ROOM_STATUS, STAFF_ROLES, SHIFTS, PAYMENT_METHODS,
     PAYMENT_STATUS, MEDICINE_CATEGORIES, DEFECT_CATEGORIES,
     DEFECT_SEVERITY, DEFECT_STATUS, ALLERGIES, STANDARD_APPOINTMENT_SLOTS,
     USER_ROLES, DOSAGE_FREQUENCIES, ADMISSION_STATUS,
     DOCTOR_SPECIALIZATIONS, ORDER_TYPES, ORDER_URGENCIES,
     ORDER_STATUSES, TOKEN_STATUSES, MESSAGE_URGENCIES,
-    is_demo_mode, DEMO_ROLE_GROUPS
+    is_demo_mode, is_production_mode, DEMO_ROLE_GROUPS
 )
-from database.db_manager import init_db
+from database.db_manager import init_db, get_connection
+from models import hospital_profile as profile_model
+from utils.exception_handler import ValidationError
+from utils.logging_service import get_app_logger
 from api import register_api
 
 # Locate templates and static directories relative to this file
@@ -41,7 +45,21 @@ app = Flask(
     static_folder=STATIC_DIR
 )
 
-# ── Secret key: environment variable → persisted file → generated per-run ──
+def validate_production_config():
+    """
+    Production safety guard (`HMS_ENV=production`):
+    Refuses to start if HMS_SECRET_KEY is missing, a known default, or weaker than 16 characters.
+    """
+    if not is_production_mode():
+        return
+    env_key = (os.environ.get("HMS_SECRET_KEY") or "").strip()
+    if not env_key or env_key.lower() in DEFAULT_INSECURE_SECRET_KEYS or len(env_key) < 16:
+        raise RuntimeError(
+            "FATAL: Refusing to start in HMS_ENV=production without a strong HMS_SECRET_KEY (>= 16 chars)."
+        )
+
+
+# ── Secret key: environment variable -> persisted file -> generated per-run ──
 _secret_key = os.environ.get("HMS_SECRET_KEY")
 if not _secret_key:
     _key_file = os.path.join(BASE_DIR, "..", ".secret_key")
@@ -56,20 +74,36 @@ if not _secret_key:
         except OSError:
             pass  # read-only filesystem — use ephemeral key
 app.secret_key = _secret_key
+app_logger = get_app_logger("hms.web")
 
 # ── Secure session cookie settings ──
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = is_production_mode()
 
-# ── CSRF Protection for state-changing Web API routes ──
+
+# ── CSRF Protection, Dynamic Cookie Hardening, & Setup Gate ──
 @app.before_request
 def csrf_protect_and_session():
+    app.config["SESSION_COOKIE_SECURE"] = is_production_mode()
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_hex(32)
 
+    path = flask_request.path
+    # First-run wizard gate when no hospital profile and no admin exist (skipped in demo mode)
+    if (
+        not path.startswith("/static/")
+        and path not in ("/setup", "/api/setup", "/healthz", "/api/healthz")
+        and profile_model.needs_setup()
+    ):
+        if path.startswith("/api/"):
+            from flask import jsonify
+            return jsonify({"error": "Hospital first-run setup is required at /setup", "setup_required": True}), 503
+        return redirect(url_for("setup_wizard_page"))
+
     if flask_request.path.startswith("/api/") and flask_request.method in ("POST", "PUT", "DELETE", "PATCH"):
-        # Login is exempt as it establishes an initial session
-        if flask_request.path in ("/api/auth/login", "/api/auth/logout"):
+        # Login & initial setup establish session before app login
+        if flask_request.path in ("/api/auth/login", "/api/auth/logout", "/api/setup"):
             return None
 
         is_test_runner = (
@@ -99,6 +133,82 @@ init_db()
 
 # Register modular REST API blueprints
 register_api(app)
+
+
+@app.after_request
+def apply_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+    )
+    return response
+
+
+@app.context_processor
+def inject_hospital_context():
+    return {
+        "hospital_profile": profile_model.get_profile(),
+        "app_version": APP_VERSION,
+        "is_production": is_production_mode(),
+        "demo_enabled": is_demo_mode(),
+    }
+
+
+@app.route("/healthz")
+@app.route("/api/healthz")
+def healthz():
+    from flask import jsonify
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT 1 AS ok").fetchone()
+        db_ok = bool(row and row["ok"] == 1)
+    except Exception as exc:
+        app_logger.error("Healthcheck DB failure: %s", exc)
+        return jsonify({"status": "degraded", "version": APP_VERSION, "db": "error"}), 503
+    finally:
+        conn.close()
+    return jsonify({
+        "status": "ok" if db_ok else "degraded",
+        "version": APP_VERSION,
+        "db": "ok" if db_ok else "error",
+        "mode": "production" if is_production_mode() else ("demo" if is_demo_mode() else "standard"),
+    }), 200
+
+
+@app.route("/setup", methods=["GET"])
+def setup_wizard_page():
+    if not profile_model.needs_setup():
+        return render_template(
+            "error.html",
+            code=404,
+            title=APP_TITLE,
+            category="Not Found",
+            heading="Page not found",
+            message="Initial hospital setup has already been completed.",
+        ), 404
+    return render_template(
+        "setup.html",
+        suggested_departments=profile_model.SUGGESTED_SETUP_DEPARTMENTS,
+        csrf_token=session.get("csrf_token", ""),
+    )
+
+
+@app.route("/api/setup", methods=["POST"])
+def api_complete_setup():
+    from flask import jsonify
+    if not profile_model.needs_setup():
+        return jsonify({"error": "Setup wizard is disabled because hospital is already initialized."}), 404
+    data = flask_request.get_json() or {}
+    try:
+        result = profile_model.complete_setup(data)
+        app_logger.info("First-run setup completed for hospital '%s'", result["profile"]["hospital_name"])
+        return jsonify({"message": "Hospital setup completed successfully", **result}), 201
+    except ValidationError as err:
+        return jsonify({"error": err.message, "field": err.field}), 400
 
 
 @app.route("/about")
