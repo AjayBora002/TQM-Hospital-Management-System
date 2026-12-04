@@ -67,6 +67,7 @@ def run_audit_crawl(out_path=None):
         "horizontal_overflow": [],
         "blank_rbac_columns": [],
         "modal_issues": [],
+        "denied_or_forbidden_ui": [],
         "per_tab_summary": defaultdict(lambda: {"roles": [], "errors": 0, "issues": []}),
     }
 
@@ -108,7 +109,9 @@ def run_audit_crawl(out_path=None):
 
             # Deduplicate multi-account roles only where noted? Master prompt says "For every seeded role"
             for seed_row in SEEDED_DEMO_USERS:
-                username, role_name = seed_row[0], seed_row[2]
+                username, password, role_name = seed_row[0], seed_row[1], seed_row[2]
+                if username == "hr_mgr":
+                    continue  # Alias of hr_admin (HR Admin) without separate login card
                 current_ctx.update({"role": role_name, "username": username, "tab": "login"})
                 page.goto(f"{BASE_URL}/login", wait_until="networkidle")
                 card = page.locator(f'button.demo-role-card[data-username="{username}"]')
@@ -154,6 +157,7 @@ def run_audit_crawl(out_path=None):
                             overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
                             scrollWidth: document.documentElement.scrollWidth,
                             clientWidth: document.documentElement.clientWidth,
+                            deniedActive: !!(document.getElementById('tab-access-denied') && document.getElementById('tab-access-denied').classList.contains('active')),
                             stuckLoading: false,
                             emptyBody: false,
                             blankRbacColumn: false,
@@ -240,6 +244,8 @@ def run_audit_crawl(out_path=None):
                         return out;
                     }""", tab_id)
 
+                    if diag.get("deniedActive"):
+                        findings["denied_or_forbidden_ui"].append({**current_ctx, "element": f"nav:{tab_id}"})
                     if diag.get("missingPanel") or diag.get("emptyBody") or diag.get("stuckLoading"):
                         findings["empty_or_stuck_panels"].append({**current_ctx, "detail": diag})
                     if diag.get("overflow"):
@@ -299,12 +305,26 @@ def run_audit_crawl(out_path=None):
                                 }""", tab_id)
                                 time.sleep(0.1)
 
-                # Audit header & global modals once (using admin or first role that reaches dashboard)
-                if username == "admin":
+                # Audit every visible My Tasks shortcut for this role -> must not land on 403/denied page
+                my_task_count = page.locator("#sidebarMyTasksContainer .my-task-btn").count()
+                for m_idx in range(my_task_count):
+                    m_btn = page.locator("#sidebarMyTasksContainer .my-task-btn").nth(m_idx)
+                    if not m_btn.is_visible():
+                        continue
+                    m_label = (m_btn.inner_text() or "").strip()
+                    m_btn.click()
+                    time.sleep(0.15)
+                    if page.locator("#tab-access-denied.active").count() > 0:
+                        findings["denied_or_forbidden_ui"].append({"role": role, "username": username, "element": f"my-task:{m_label}"})
+
+                # Audit header & global modals once (using receptionist who has global patient search)
+                if username == "receptionist":
                     # Test global search modal open & Close (Esc) button
                     if "globalSearchModal" not in tested_modals:
                         tested_modals.add("globalSearchModal")
-                        page.click(".global-search-btn")
+                        page.keyboard.press("Escape")
+                        time.sleep(0.1)
+                        page.click("#globalSearchOpenBtn")
                         time.sleep(0.15)
                         is_open = page.locator("#globalSearchModal.show").count() > 0
                         page.click('#globalSearchModal button:has-text("Close")')
@@ -352,6 +372,7 @@ def run_audit_crawl(out_path=None):
             "horizontal_overflow": len(findings["horizontal_overflow"]),
             "blank_rbac_columns": len(findings["blank_rbac_columns"]),
             "modal_issues": len(findings["modal_issues"]),
+            "denied_or_forbidden_ui": len(findings["denied_or_forbidden_ui"]),
         },
         "findings": findings,
     }
@@ -362,6 +383,12 @@ def run_audit_crawl(out_path=None):
             json.dump(summary, fh, indent=2, default=str)
 
     print(json.dumps({k: v for k, v in summary.items() if k != "findings"}, indent=2))
+    if findings["console_errors"]:
+        print("CONSOLE ERRORS:", json.dumps(findings["console_errors"], indent=2))
+    if findings["modal_issues"]:
+        print("MODAL ISSUES:", json.dumps(findings["modal_issues"], indent=2))
+    if findings["denied_or_forbidden_ui"]:
+        print("DENIED UI FAILURES:", json.dumps(findings["denied_or_forbidden_ui"], indent=2))
     return summary
 
 

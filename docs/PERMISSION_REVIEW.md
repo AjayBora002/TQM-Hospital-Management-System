@@ -25,3 +25,16 @@
 | **Support Roles (Housekeeping, Biomedical, Ambulance, Security, Store, Mortuary, CSSD)** | Removed cross-module visibility & clinical identity | Strictly own `support.<domain>.manage` queue & location details |
 | **Patient** | Restricted strictly to own records | `patient_portal.self.view/book/pay/feedback` |
 | **Vendor Support** | Removed all patient data access | `vendor.session.audited`, `admin.health.view`, `admin.logs.view` |
+
+## UI Elements Removed Per Role (DOM Trimming)
+
+| Role | UI Elements Removed From DOM |
+|---|---|
+| **Radiologist** | Front Office sidebar group (`Patients`, `Appointments`), `Lab`, `Blood Bank`, `Order Radiology Scan` form, `Global Patient Search` button |
+| **Receptionist** | `Add Doctor` form, all Clinical/Nursing/Inpatient tabs (`EMR`, `Prescriptions`, `Orders`, `Nursing`, `Bedboard`, `Admissions`, `Handover`) |
+| **Nurse** | `EMR` consultation, `Prescriptions`, `Clinical Orders`, `Admissions`, `Billing`, `Transfers` (keeps `Nursing Station` workspace) |
+| **System Administrator** | All clinical/patient-entry tabs, `Global Patient Search` button, patient tip cards |
+| **Hospital Owner** | All patient-identifiable tabs (`Patients`, `Billing`, `EMR`, `Appointments`), `Global Patient Search` button, `Dashboard Audit/Backup` cards |
+| **Doctor** | `MAR Administration`, `Billing`, `Bed Allocation`, `Admin` & `People` tabs |
+| **Cashier** | All clinical tabs (`EMR`, `Prescriptions`, `Orders`, `Nursing`, `Bedboard`, `Admissions`, `Triage`) |
+| **Lab / Blood Bank / Support Roles** | Cross-module tabs, `Global Patient Search` button, `Dashboard Audit/Backup` cards |
