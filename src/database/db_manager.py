@@ -21,7 +21,14 @@ def get_connection():
 
 # Single source of truth for seeded academic/demo users across DB and Auth UI
 SEEDED_DEMO_USERS = [
-    ("admin", "admin123", "Admin", "Dr. Ajay Bora (System Admin)", "admin@hospital.local"),
+    ("admin", "admin123", "System Administrator", "Dr. Ajay Bora (System Admin)", "admin@hospital.local"),
+    ("owner", "owner123", "Hospital Owner", "Shri Vikramaditya Birla (Hospital Owner)", "owner@hospital.local"),
+    ("hospital_manager", "hosp123", "Hospital Manager", "Dr. Sunita Rao (Medical Superintendent)", "manager@hospital.local"),
+    ("fin_admin", "fin123", "Finance Admin", "CA Meera Deshpande (Finance Admin)", "finance.admin@hospital.local"),
+    ("hr_admin", "hradmin123", "HR Admin", "Anjali Verma (HR Admin)", "hr.admin@hospital.local"),
+    ("compliance", "comp123", "Compliance Officer", "Adv. R. Subramanian (Compliance Officer)", "compliance@hospital.local"),
+    ("evaluator", "demo123", "Demo Evaluator", "TQM Jury Evaluator (Read-Only Demo)", "evaluator@hospital.local"),
+    ("vendor_support", "vendor123", "Vendor Support", "Kiran Patel (L3 Vendor Support)", "support@vendor.local"),
     ("doctor", "doctor123", "Doctor", "Dr. Rajesh Sharma (Lead Cardiologist)", "doctor@hospital.local"),
     ("receptionist", "recep123", "Receptionist", "Priya Verma (Front Desk Lead)", "reception@hospital.local"),
     ("nurse", "nurse123", "Nurse", "Sister Sunita Patel (In-Charge Nurse)", "nurse@hospital.local"),
@@ -30,7 +37,6 @@ SEEDED_DEMO_USERS = [
     ("desk_ent", "desk123", "OPD Desk Attendant", "Rajesh Kumar (ENT OPD Desk)", "desk.ent@hospital.local"),
     ("desk_general", "desk123", "OPD Desk Attendant", "Sunil Varma (General OPD Desk)", "desk.general@hospital.local"),
     ("cashier", "cash123", "Cashier", "Ramesh Gupta (Senior Billing Officer)", "cashier@hospital.local"),
-    ("hospital_manager", "hosp123", "Hospital Manager", "Dr. Sunita Rao (Medical Superintendent)", "manager@hospital.local"),
     ("patient", "patient123", "Patient", "Rohan Sharma (Patient Portal)", "rohan.patient@example.com"),
     ("quality_mgr", "quality123", "Quality Manager", "Dr. Ananya Roy (NABH Quality Director)", "quality@hospital.local"),
     ("radiologist", "radio123", "Radiologist", "Dr. Deepak Varma (Chief Radiologist)", "radiology@hospital.local"),
@@ -1503,6 +1509,7 @@ def init_db(seed_defaults=None):
         )
 
     # 6. Seed all demo user accounts from SEEDED_DEMO_USERS (single source of truth)
+    conn.execute("UPDATE users SET role = 'System Administrator' WHERE role = 'Admin'")
     now_str = datetime.now().isoformat(timespec="seconds")
     for username, raw_pw, role, full_name, email in SEEDED_DEMO_USERS:
         pw_hash = _hash_pw(raw_pw)
@@ -2175,17 +2182,70 @@ def init_db(seed_defaults=None):
     conn.close()
 
 
+def compute_audit_hash(prev_hash, table_name, record_id, db_action, details, user, ts) -> str:
+    import hashlib
+    payload = f"{prev_hash}|{table_name}|{record_id if record_id is not None else ''}|{db_action}|{details or ''}|{user}|{ts}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def verify_audit_hash_chain(conn=None) -> dict:
+    """Verifies the entire append-only SHA-256 hash chain in `audit_log`."""
+    own_conn = conn is None
+    if own_conn:
+        conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT log_id, table_name, record_id, action, details, performed_by, timestamp, prev_hash, row_hash "
+            "FROM audit_log ORDER BY log_id ASC"
+        ).fetchall()
+        expected_prev = "GENESIS"
+        for r in rows:
+            if (r["prev_hash"] or "") != expected_prev:
+                return {
+                    "valid": False,
+                    "broken_at_log_id": r["log_id"],
+                    "reason": "prev_hash mismatch",
+                    "total_rows": len(rows),
+                }
+            expected_hash = compute_audit_hash(
+                expected_prev, r["table_name"], r["record_id"], r["action"], r["details"], r["performed_by"], r["timestamp"]
+            )
+            if (r["row_hash"] or "") != expected_hash:
+                return {
+                    "valid": False,
+                    "broken_at_log_id": r["log_id"],
+                    "reason": "row_hash tampered",
+                    "total_rows": len(rows),
+                }
+            expected_prev = expected_hash
+        return {"valid": True, "total_rows": len(rows), "head_hash": expected_prev}
+    finally:
+        if own_conn:
+            conn.close()
+
+
 def log_audit(conn, table_name, record_id, action, details, user="front_desk_user"):
     """Shared helper -- every model module calls this inside the same transaction
-    as its INSERT/UPDATE/DELETE so the audit trail can never go out of sync."""
+    as its INSERT/UPDATE/DELETE and chains cryptographic SHA-256 hashes."""
     db_action = action if action in ('INSERT', 'UPDATE', 'DELETE') else 'INSERT'
     if action not in ('INSERT', 'UPDATE', 'DELETE'):
         details = f"[{action}] {details}"
-    conn.execute(
-        "INSERT INTO audit_log (table_name, record_id, action, details, performed_by, timestamp) "
-        "VALUES (?,?,?,?,?,?)",
-        (table_name, record_id, db_action, details, user, datetime.now().isoformat(timespec="seconds")),
-    )
+    ts = datetime.now().isoformat(timespec="seconds")
+    try:
+        last = conn.execute("SELECT row_hash FROM audit_log ORDER BY log_id DESC LIMIT 1").fetchone()
+        prev_hash = (last["row_hash"] or "GENESIS") if last else "GENESIS"
+        row_hash = compute_audit_hash(prev_hash, table_name, record_id, db_action, details, user, ts)
+        conn.execute(
+            "INSERT INTO audit_log (table_name, record_id, action, details, performed_by, timestamp, prev_hash, row_hash) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (table_name, record_id, db_action, details, user, ts, prev_hash, row_hash),
+        )
+    except sqlite3.OperationalError:
+        conn.execute(
+            "INSERT INTO audit_log (table_name, record_id, action, details, performed_by, timestamp) "
+            "VALUES (?,?,?,?,?,?)",
+            (table_name, record_id, db_action, details, user, ts),
+        )
     # Dual-persistence to TQM audit evidence CSV
     try:
         from utils.logging_service import log_audit_event
@@ -2338,6 +2398,16 @@ def seed_demo_sample_data():
                 "INSERT INTO lab_tests (patient_id, doctor_id, test_name, category, result_value, unit, ref_min, ref_max, abnormal_flag, status, sample_collected_at, verified_by, verified_at, bill_id, notes, created_at) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 lab_rows
+            )
+
+        # 5b. Demo active Vendor Support session (only in demo seed, time-limited 120m)
+        vs_count = conn.execute("SELECT COUNT(*) AS c FROM vendor_support_sessions").fetchone()["c"]
+        if vs_count == 0:
+            exp_iso = (now_dt + timedelta(minutes=120)).isoformat(timespec="seconds")
+            conn.execute(
+                "INSERT INTO vendor_support_sessions (granted_by, vendor_username, reason, expires_at, revoked, created_at) "
+                "VALUES ('admin', 'vendor_support', '[SYNTHETIC DEMO] Scheduled L3 diagnostics review', ?, 0, ?)",
+                (exp_iso, now_str),
             )
 
         conn.commit()

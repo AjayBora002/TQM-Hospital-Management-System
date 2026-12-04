@@ -9,11 +9,29 @@ def now():
     return datetime.now().isoformat(timespec="seconds")
 
 
-def list_audit(limit=500):
+def list_audit(limit=500, table_name=None, action=None, performed_by=None, date_prefix=None):
     conn = get_connection()
-    rows = conn.execute("SELECT * FROM audit_log ORDER BY log_id DESC LIMIT ?", (limit,)).fetchall()
-    conn.close()
-    return rows
+    try:
+        sql = "SELECT * FROM audit_log WHERE 1=1"
+        params = []
+        if table_name:
+            sql += " AND LOWER(table_name) LIKE LOWER(?)"
+            params.append(f"%{table_name.strip()}%")
+        if action:
+            sql += " AND UPPER(action) = UPPER(?)"
+            params.append(action.strip())
+        if performed_by:
+            sql += " AND LOWER(performed_by) LIKE LOWER(?)"
+            params.append(f"%{performed_by.strip()}%")
+        if date_prefix:
+            sql += " AND timestamp LIKE ?"
+            params.append(f"{date_prefix.strip()}%")
+        sql += " ORDER BY log_id DESC LIMIT ?"
+        params.append(int(limit))
+        rows = conn.execute(sql, tuple(params)).fetchall()
+        return rows
+    finally:
+        conn.close()
 
 
 def list_defects():

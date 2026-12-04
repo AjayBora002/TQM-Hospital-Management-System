@@ -155,6 +155,101 @@ def _mig_006_backup_settings_and_active_flags(conn):
             conn.execute(f"ALTER TABLE {tbl} ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
 
 
+def _mig_007_audit_hash_chain_and_triggers(conn):
+    import hashlib
+    cols = _table_columns(conn, "audit_log")
+    if cols:
+        if "prev_hash" not in cols:
+            conn.execute("ALTER TABLE audit_log ADD COLUMN prev_hash TEXT DEFAULT ''")
+        if "row_hash" not in cols:
+            conn.execute("ALTER TABLE audit_log ADD COLUMN row_hash TEXT DEFAULT ''")
+
+    # Drop temporarily if re-running before backfill, backfill empty hashes cleanly
+    conn.execute("DROP TRIGGER IF EXISTS trg_audit_no_update")
+    conn.execute("DROP TRIGGER IF EXISTS trg_audit_no_delete")
+
+    rows = conn.execute(
+        "SELECT log_id, table_name, record_id, action, details, performed_by, timestamp, prev_hash, row_hash "
+        "FROM audit_log ORDER BY log_id ASC"
+    ).fetchall()
+    prev_h = "GENESIS"
+    for r in rows:
+        if r["row_hash"]:
+            prev_h = r["row_hash"]
+            continue
+        payload = f"{prev_h}|{r['table_name']}|{r['record_id'] or ''}|{r['action']}|{r['details'] or ''}|{r['performed_by']}|{r['timestamp']}"
+        r_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        conn.execute("UPDATE audit_log SET prev_hash = ?, row_hash = ? WHERE log_id = ?", (prev_h, r_hash, r["log_id"]))
+        prev_h = r_hash
+
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_audit_no_update
+        BEFORE UPDATE ON audit_log
+        BEGIN
+            SELECT RAISE(ABORT, 'audit_log is append-only and cannot be modified');
+        END
+    """)
+    conn.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_audit_no_delete
+        BEFORE DELETE ON audit_log
+        BEGIN
+            SELECT RAISE(ABORT, 'audit_log is append-only and cannot be deleted');
+        END
+    """)
+
+
+def _mig_008_sod_breakglass_support_incharge(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS pending_approvals (
+            approval_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+            action_type     TEXT NOT NULL,
+            target_table    TEXT NOT NULL,
+            target_id       INTEGER,
+            payload_json    TEXT NOT NULL DEFAULT '{}',
+            requested_by    TEXT NOT NULL,
+            requester_role  TEXT NOT NULL,
+            approved_by     TEXT,
+            approver_role   TEXT,
+            status          TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Approved','Rejected')),
+            decision_reason TEXT DEFAULT '',
+            created_at      TEXT NOT NULL,
+            decided_at      TEXT DEFAULT ''
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS break_glass_logs (
+            bg_id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id          INTEGER,
+            username         TEXT NOT NULL,
+            role             TEXT NOT NULL,
+            patient_id       INTEGER,
+            reason           TEXT NOT NULL,
+            duration_minutes INTEGER NOT NULL DEFAULT 30 CHECK(duration_minutes BETWEEN 5 AND 240),
+            expires_at       TEXT NOT NULL,
+            review_status    TEXT NOT NULL DEFAULT 'Pending Review' CHECK(review_status IN ('Pending Review','Reviewed','Flagged')),
+            reviewed_by      TEXT DEFAULT '',
+            review_notes     TEXT DEFAULT '',
+            reviewed_at      TEXT DEFAULT '',
+            created_at       TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS vendor_support_sessions (
+            session_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+            granted_by      TEXT NOT NULL,
+            vendor_username TEXT NOT NULL DEFAULT 'vendor_support',
+            reason          TEXT NOT NULL,
+            expires_at      TEXT NOT NULL,
+            revoked         INTEGER NOT NULL DEFAULT 0,
+            created_at      TEXT NOT NULL
+        )
+    """)
+    for tbl in ("user_departments", "user_wards"):
+        cols = _table_columns(conn, tbl)
+        if cols and "is_incharge" not in cols:
+            conn.execute(f"ALTER TABLE {tbl} ADD COLUMN is_incharge INTEGER NOT NULL DEFAULT 0")
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -162,6 +257,8 @@ MIGRATIONS = [
     (4, "004_lab_test_catalog", _mig_004_lab_test_catalog),
     (5, "005_opd_desks", _mig_005_opd_desks),
     (6, "006_backup_settings_and_active_flags", _mig_006_backup_settings_and_active_flags),
+    (7, "007_audit_hash_chain_and_triggers", _mig_007_audit_hash_chain_and_triggers),
+    (8, "008_sod_breakglass_support_incharge", _mig_008_sod_breakglass_support_incharge),
 ]
 
 
