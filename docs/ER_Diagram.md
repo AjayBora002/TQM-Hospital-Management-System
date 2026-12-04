@@ -16,8 +16,12 @@ erDiagram
     BILL ||--o{ LAB_TEST : covers
     ROOM ||--o{ PATIENT : accommodates
     STAFF }o--|| ROOM : monitors
-    MEDICINE ||--o{ PRESCRIPTION : referenced_by
+    MEDICINE ||--o{ PRESCRIPTION : "deprecated_fk [DEPRECATED - Out of Scope]"
     FORMULARY ||--o{ PRESCRIPTION : referenced_by
+    PATIENT ||--o{ SAFETY_ALERTS : triggers
+    PATIENT ||--o{ PATIENT_MERGE_HISTORY : tracks
+    PATIENT ||--o{ PATIENT_CONSENTS : signs
+    PATIENT ||--o{ MEDICAL_CERTIFICATES : receives
     AUDIT_LOG }o--|| PATIENT : tracks
     AUDIT_LOG }o--|| DOCTOR : tracks
     AUDIT_LOG }o--|| APPOINTMENT : tracks

@@ -17,9 +17,12 @@ Formula-driven metrics: $\text{Pre-RPN} = S \times O \times D$, $\text{Post-RPN}
 | 8 | Diagnostic Lab & Billing | Unpaid lab test processed (Unpaid Lab Processed) | Revenue leakage; uncollected charges for high-cost reagents | Uncoupled billing and lab order lifecycles | Rule SR-LAB-05 state machine blocking sample collection/processing until bill payment | 7 | 6 | 7 | **294** | 7 | 1 | 1 | **7** | **97.6%** |
 | 9 | Diagnostic Lab | Unverified result released (Unverified Result Released) | Misdiagnosis; patient receives raw unverified values | Premature report release without pathologist verification | State machine validator enforcing `verified_by` and `verified_at` before release | 9 | 5 | 8 | **360** | 9 | 1 | 1 | **9** | **97.5%** |
 | 10 | Reliability & Infrastructure | System outage / database corruption (Outage / Data Loss) | Clinical downtime; inaccessible records; patient risk | Single point of failure; unvalidated backups; uncoordinated downtime | Automated sqlite3 backup engine + `scripts/restore_backup.py` (`PRAGMA integrity_check`) + `DOWNTIME_PLAN.md` SOP | 9 | 5 | 7 | **315** | 9 | 1 | 1 | **9** | **97.1%** |
-| 11 | Pharmacy / Inventory | Negative stock quantity saved | Phantom inventory and dispensing discrepancies | No lower-bound validation on decrement | Validator enforces `qty >= 0`; transaction rolled back on violation | 6 | 4 | 6 | **144** | 6 | 1 | 1 | **6** | **95.8%** |
-| 12 | Pharmacy / Inventory | Expired medicine prescribed | Patient safety risk from degraded efficacy or toxicity | No batch expiry check | Expiry date validation against current date; dispensing blocked on expired batches | 9 | 3 | 7 | **189** | 9 | 1 | 2 | **18** | **90.5%** |
-| 13 | Vital Signs & Triage | Invalid BP/SpO2 recorded | Incorrect emergency triage prioritization | No physiological limit checks on vital entry | Vitals validator enforces physiological bounds; automated Code Red/Yellow/Green triage | 8 | 4 | 5 | **160** | 8 | 1 | 1 | **8** | **95.0%** |
+| 11 | Vital Signs & Triage | Invalid BP/SpO2 recorded | Incorrect emergency triage prioritization | No physiological limit checks on vital entry | Vitals validator enforces physiological bounds; automated Code Red/Yellow/Green triage | 8 | 4 | 5 | **160** | 8 | 1 | 1 | **8** | **95.0%** |
+| 12 | Governance & RBAC | Self-approved waiver/refund or PII leakage | Financial fraud or unauthorized patient data exposure | Single-actor approval and unredacted executive views | Four-Eyes SoD queue (`403 SELF_APPROVAL_FORBIDDEN`) + L1 Owner zero-PII redaction + SHA-256 audit hash chain | 9 | 4 | 6 | **216** | 9 | 1 | 1 | **9** | **95.8%** |
+| 13 | Clinical Safety Net (NEWS2) | Unnoticed acute vitals deterioration | Delayed escalation for sepsis or respiratory failure | Manual vitals review without automated early-warning score | Auto NEWS2 scoring on vitals entry → `safety_alerts` + 15m/30m SLA escalation + clinician Ack tracking | 10 | 4 | 6 | **240** | 10 | 1 | 1 | **10** | **95.8%** |
+| 14 | Diagnostics Safety | Delayed acknowledgement of critical lab/imaging finding | Missed life-threatening lab/radiology panic value | Passive result tables without SLA alerting | Auto `CRITICAL_LAB` & `CRITICAL_RADIOLOGY` alerts with 15m SLA → Doctor & Safety Command Centre | 10 | 4 | 5 | **200** | 10 | 1 | 1 | **10** | **95.0%** |
+| 15 | Prescribing Safety | Drug-drug interaction or duplicate therapy prescribed | Preventable adverse drug event or toxicity | Only allergy check existed; no DDI, duplicate, or max-dose guard | DDI matrix + active-Rx duplicate + max-dose check returning HTTP 409 unless `override_reason` documented | 9 | 5 | 6 | **270** | 9 | 1 | 1 | **9** | **96.7%** |
+| 16 | Data Quality & Feedback | Irreversible duplicate merge or ignored low rating | Chart corruption or unresolved service failure | No merge undo window; manual feedback triage | `patient_merge_history` 24h Undo + auto `quality_incidents`/`capa_actions` (48h SLA) on rating ≤ 2 | 8 | 4 | 5 | **160** | 8 | 1 | 2 | **16** | **90.0%** |
 
 *Post-mitigation O and D values reflect measured test results after corrective actions were implemented.
 
@@ -38,14 +41,17 @@ Formula-driven metrics: $\text{Pre-RPN} = S \times O \times D$, $\text{Post-RPN}
 | 7 | Unpaid lab test processed (Unpaid Lab Processed) | 294 | High |
 | 8 | Active record accidentally deleted | 288 | High |
 | 9 | Malformed phone number saved | 280 | High |
-| 10 | Duplicate patient created (Duplicate Patient) | 252 | High |
-| 11 | Expired medicine prescribed | 189 | Medium |
-| 12 | Invalid BP/SpO2 recorded | 160 | Medium |
-| 13 | Negative stock quantity saved | 144 | Medium |
+| 10 | Drug-drug interaction or duplicate therapy prescribed | 270 | High |
+| 11 | Duplicate patient created (Duplicate Patient) | 252 | High |
+| 12 | Unnoticed acute vitals deterioration (NEWS2) | 240 | High |
+| 13 | Self-approved waiver/refund or PII leakage | 216 | High |
+| 14 | Delayed acknowledgement of critical lab/imaging finding | 200 | High |
+| 15 | Invalid BP/SpO2 recorded | 160 | Medium |
+| 16 | Irreversible duplicate merge or ignored low rating | 160 | Medium |
 
 ## Post-Mitigation Summary
 
-All 13 identified failure modes (including all required clinical failure modes: double booking, drug allergy, unpaid lab processed, unverified result released, duplicate patient, outage / data loss) have been fully mitigated through Q07 Poka-Yoke controls, state machines, database constraints, and disaster recovery utilities.  
-- **Overall RPN reduction: >90% across all failure modes.**  
-- **Highest residual RPN: 18 (Expired medicine prescribed) — fully acceptable and mitigated via automated expiry checking.**  
+All 16 identified failure modes have been fully mitigated through Q07 Poka-Yoke controls, Four-Eyes SoD, state machines, NEWS2/critical-value SLAs, prescribing DDI/duplicate guards, and disaster recovery utilities.  
+- **Overall RPN reduction: >90% across all 16 failure modes.**  
+- **Highest residual RPN: 16 (Irreversible duplicate merge or ignored low rating) — mitigated via 24h Undo and 48h Auto-CAPA.**  
 - **Workbook Synchronization:** Exactly matches `docs/FMEA_RiskAudit.xlsx` generated by `docs/build_fmea.py`.

@@ -74,20 +74,35 @@ rows = [
      "Single point of failure; unvalidated backups; uncoordinated downtime", "Automated sqlite3 backup engine + scripts/restore_backup.py (PRAGMA integrity_check) + DOWNTIME_PLAN.md SOP",
      9, 5, 7, None, 9, 1, 1, None, None],
 
-    # 11. Negative stock
-    [11, "Pharmacy / Inventory", "Negative stock quantity saved", "Phantom inventory and dispensing discrepancies",
-     "No lower-bound validation on decrement", "Validator enforces qty >= 0; transaction rolled back on violation",
-     6, 4, 6, None, 6, 1, 1, None, None],
-
-    # 12. Expired medicine
-    [12, "Pharmacy / Inventory", "Expired medicine prescribed", "Patient safety risk from degraded efficacy or toxicity",
-     "No batch expiry check", "Expiry date validation against current date; dispensing blocked on expired batches",
-     9, 3, 7, None, 9, 1, 2, None, None],
-
-    # 13. Vitals physiological limit
-    [13, "Vital Signs & Triage", "Invalid BP/SpO2 recorded", "Incorrect emergency triage prioritization",
+    # 11. Vitals physiological limit
+    [11, "Vital Signs & Triage", "Invalid BP/SpO2 recorded", "Incorrect emergency triage prioritization",
      "No physiological limit checks on vital entry", "Vitals validator enforces physiological bounds; automated Code Red/Yellow/Green triage",
      8, 4, 5, None, 8, 1, 1, None, None],
+
+    # 12. Four-Eyes SoD & PII Governance
+    [12, "Governance & RBAC", "Self-approved waiver/refund or PII leakage", "Financial fraud or unauthorized patient data exposure",
+     "Single-actor approval and unredacted executive views", "Four-Eyes SoD queue (403 SELF_APPROVAL_FORBIDDEN) + L1 Owner zero-PII redaction + SHA-256 audit hash chain",
+     9, 4, 6, None, 9, 1, 1, None, None],
+
+    # 13. Patient Deterioration (NEWS2)
+    [13, "Clinical Safety Net (NEWS2)", "Unnoticed acute vitals deterioration", "Delayed escalation for sepsis or respiratory failure",
+     "Manual vitals review without automated early-warning score", "Auto NEWS2 scoring on vitals entry -> safety_alerts + 15m/30m SLA escalation + clinician Ack tracking",
+     10, 4, 6, None, 10, 1, 1, None, None],
+
+    # 14. Critical Lab / Radiology Result
+    [14, "Diagnostics Safety", "Delayed acknowledgement of critical lab/imaging finding", "Missed life-threatening lab/radiology panic value",
+     "Passive result tables without SLA alerting", "Auto CRITICAL_LAB & CRITICAL_RADIOLOGY alerts with 15m SLA -> Doctor & Quality Command Centre",
+     10, 4, 5, None, 10, 1, 1, None, None],
+
+    # 15. Prescribing Safety (DDI / Duplicate / Max-Dose)
+    [15, "Prescribing Safety", "Drug-drug interaction or duplicate therapy prescribed", "Preventable adverse drug event or toxicity",
+     "Only allergy check existed; no DDI, duplicate, or max-dose guard", "DDI matrix + active-Rx duplicate + max-dose check returning HTTP 409 unless override_reason documented",
+     9, 5, 6, None, 9, 1, 1, None, None],
+
+    # 16. Patient Merge & Auto-CAPA
+    [16, "Data Quality & Feedback", "Irreversible duplicate merge or ignored low rating", "Chart corruption or unresolved service failure",
+     "No merge undo window; manual feedback triage", "patient_merge_history 24h Undo + auto quality_incidents/capa_actions (48h SLA) on rating <= 2",
+     8, 4, 5, None, 8, 1, 2, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")
