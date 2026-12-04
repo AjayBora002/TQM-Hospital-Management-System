@@ -132,11 +132,11 @@ document.getElementById('modalConfirmBtn').addEventListener('click', () => {
 // Tab Switching & Navigation
 function switchTab(tabId, pushHash = true) {
     if (!tabId) tabId = 'dashboard';
-    const targetNavBtn = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
-    if (activeUserRole && targetNavBtn && !isNavItemAllowedForRole(targetNavBtn, activeUserRole, currentPermissions)) {
+    if (activeUserRole && tabId !== 'dashboard' && tabId !== 'access-denied' && !isTabPermittedByFinePerms(tabId)) {
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
         const deniedPanel = document.getElementById('tab-access-denied');
-        const label = targetNavBtn.querySelector('.nav-label')?.textContent?.trim() || tabId;
+        const targetNavBtn = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
+        const label = targetNavBtn?.querySelector('.nav-label')?.textContent?.trim() || tabId;
         const titleEl = document.getElementById('accessDeniedTitle');
         const msgEl = document.getElementById('accessDeniedMessage');
         if (titleEl) titleEl.textContent = `You do not have access to ${label}`;
@@ -563,22 +563,24 @@ async function loadDashboardData() {
         }
 
         const tbody = document.getElementById('dashboard-audit-body');
-        if (!stats.recent_audit || stats.recent_audit.length === 0) {
-            const emptyMsg = window.hmsUiPolish
-                ? window.hmsUiPolish.renderEmptyStateHtml('No audit activity recorded yet', 'All clinical and administrative mutations will stream here.')
-                : 'No audit records found';
-            tbody.innerHTML = `<tr><td colspan="6">${emptyMsg}</td></tr>`;
-        } else {
-            tbody.innerHTML = stats.recent_audit.slice(0, 8).map(a => `
-                <tr>
-                    <td>#${a.log_id}</td>
-                    <td>${escapeHtml(a.timestamp)}</td>
-                    <td><code>${escapeHtml(a.table_name)}</code></td>
-                    <td><span class="badge ${a.action === 'INSERT' ? 'badge-success' : a.action === 'UPDATE' ? 'badge-warning' : 'badge-danger'}">${escapeHtml(a.action)}</span></td>
-                    <td>${escapeHtml(a.details || '-')}</td>
-                    <td>${escapeHtml(a.performed_by)}</td>
-                </tr>
-            `).join('');
+        if (tbody) {
+            if (!stats.recent_audit || stats.recent_audit.length === 0) {
+                const emptyMsg = window.hmsUiPolish
+                    ? window.hmsUiPolish.renderEmptyStateHtml('No audit activity recorded yet', 'All clinical and administrative mutations will stream here.')
+                    : 'No audit records found';
+                tbody.innerHTML = `<tr><td colspan="6">${emptyMsg}</td></tr>`;
+            } else {
+                tbody.innerHTML = stats.recent_audit.slice(0, 8).map(a => `
+                    <tr>
+                        <td>#${a.log_id}</td>
+                        <td>${escapeHtml(a.timestamp)}</td>
+                        <td><code>${escapeHtml(a.table_name)}</code></td>
+                        <td><span class="badge ${a.action === 'INSERT' ? 'badge-success' : a.action === 'UPDATE' ? 'badge-warning' : 'badge-danger'}">${escapeHtml(a.action)}</span></td>
+                        <td>${escapeHtml(a.details || '-')}</td>
+                        <td>${escapeHtml(a.performed_by)}</td>
+                    </tr>
+                `).join('');
+            }
         }
     } catch (err) {
         console.error(err);
@@ -1166,6 +1168,9 @@ function confirmDeleteDoctor(id, name) {
 
 // --- APPOINTMENTS API ---
 async function loadDoctorChoices() {
+    if (window.hasFinePerm && !window.hasFinePerm('front_office.appointment.view') && !window.hasFinePerm('clinical.order.create') && !window.hasFinePerm('opd_desk.queue.view') && !window.hasFinePerm('patient_portal.self.book') && !window.hasFinePerm('clinical.telemedicine.consult')) {
+        return;
+    }
     const sel = document.getElementById('appt-doctor-id');
     const encSel = document.getElementById('enc-doctor-id');
     try {
@@ -1215,6 +1220,7 @@ window.hmsFilterApptDoctors = function() {
 };
 
 async function loadAppointments() {
+    if (window.hasFinePerm && !window.hasFinePerm('front_office.appointment.view') && !window.hasFinePerm('patient_portal.self.book')) return;
     const res = await fetch('/api/appointments');
     const raw = await res.json();
     const tbody = document.getElementById('appts-table-body');
@@ -1617,6 +1623,7 @@ function confirmDeleteStaff(id) {
 
 // Drug Formulary Master (Admin editable, read-only reference for prescribing; stock/dispensing removed)
 async function loadFormulary() {
+    if (window.hasFinePerm && !window.hasFinePerm('clinical.prescription.view') && !window.hasFinePerm('admin.masters.manage')) return;
     const tbody = document.getElementById('formulary-table-body');
     if (!tbody) return;
     try {
@@ -1709,6 +1716,7 @@ document.querySelectorAll('.calc-total').forEach(input => {
 });
 
 async function loadBills() {
+    if (window.hasFinePerm && !window.hasFinePerm('billing.view') && !window.hasFinePerm('patient_portal.self.pay')) return;
     const res = await fetch('/api/bills');
     const raw = await res.json();
     const tbody = document.getElementById('bills-table-body');
@@ -2109,41 +2117,87 @@ async function loadCurrentUser() {
     }
 }
 
+const TAB_REQUIRED_FINE_PERMS = {
+    'dashboard': [],
+    'doctors': ['front_office.patient.view', 'people.roster.view', 'opd_desk.queue.view', 'admin.masters.manage'],
+    'patients': ['front_office.patient.register', 'front_office.patient.edit', 'clinical.summary.view', 'billing.invoice.create', 'opd_desk.checkin', 'mrd.record.index'],
+    'appointments': ['front_office.appointment.view', 'patient_portal.self.book'],
+    'opd-desk': ['opd_desk.queue.view'],
+    'visitors': ['front_office.visitor.manage'],
+    'health-packages': ['front_office.patient.register', 'billing.tariff.manage'],
+    'referrals': ['clinical.order.create', 'front_office.appointment.book'],
+    'triage': ['clinical.triage.manage', 'clinical.vitals.record'],
+    'emr': ['clinical.soap_note.create', 'clinical.soap_note.view', 'clinical.consultation.manage'],
+    'prescriptions': ['clinical.prescription.create', 'clinical.prescription.view'],
+    'orders': ['clinical.order.create'],
+    'emergency': ['clinical.triage.manage'],
+    'mrd': ['mrd.record.index', 'mrd.clinical_doc.view'],
+    'icu': ['inpatient.bed.view', 'clinical.summary.view'],
+    'ot': ['ot.view', 'ot.schedule.manage'],
+    'telemedicine': ['clinical.telemedicine.consult'],
+    'dialysis': ['clinical.consultation.manage', 'clinical.nursing_note.create'],
+    'maternity': ['clinical.consultation.manage', 'clinical.nursing_note.create'],
+    'physiotherapy': ['support.physiotherapy.manage'],
+    'vaccination': ['clinical.consultation.manage', 'clinical.nursing_note.create'],
+    'lab': ['diagnostics.lab.view'],
+    'radiology': ['diagnostics.radiology.view'],
+    'bloodbank': ['diagnostics.bloodbank.view'],
+    'admissions': ['inpatient.admission.order', 'inpatient.bed.allocate', 'inpatient.admission.view'],
+    'bedboard': ['inpatient.bed.view'],
+    'transfers': ['inpatient.bed.transfer'],
+    'nursing': ['clinical.vitals.record', 'clinical.mar.administer', 'clinical.nursing_note.create', 'clinical.order.acknowledge'],
+    'comms': ['clinical.handover.manage', 'clinical.consultation.manage'],
+    'handover': ['clinical.handover.manage'],
+    'discharge': ['clinical.discharge.decide'],
+    'billing': ['billing.view', 'patient_portal.self.pay'],
+    'advances': ['billing.advance.manage'],
+    'insurance': ['insurance.view', 'insurance.claims.manage'],
+    'housekeeping': ['support.housekeeping.manage'],
+    'dietetics': ['support.dietetics.manage'],
+    'ambulance': ['support.ambulance.manage'],
+    'biomedical': ['support.biomedical.manage'],
+    'facility': ['support.store.manage'],
+    'cssd': ['support.cssd.manage'],
+    'laundry': ['support.housekeeping.manage'],
+    'mortuary': ['support.mortuary.manage'],
+    'security-log': ['support.security.manage'],
+    'safety-checklists': ['ot.checklist.manage', 'quality.audit.manage'],
+    'staff': ['people.staff.manage', 'people.roster.view'],
+    'rosters': ['people.shift.manage', 'people.roster.view'],
+    'leaves': ['people.leave.manage'],
+    'payroll': ['people.payroll.manage'],
+    'capa': ['quality.capa.manage', 'quality.incident.manage'],
+    'audit': ['compliance.audit.view', 'admin.logs.view', 'quality.audit.manage'],
+    'defects': ['quality.view'],
+    'spc': ['quality.spc_fmea.view'],
+    'infection-control': ['support.infection_control.manage'],
+    'patient-feedback': ['quality.feedback.manage'],
+    'mm-reviews': ['quality.audit.manage'],
+    'approvals': ['governance.approval.manage', 'compliance.break_glass.review'],
+    'reports': ['reports.operational.view', 'reports.financial.view', 'reports.l1_owner.view'],
+    'safety-command': ['quality.safety_net.manage', 'quality.spc_fmea.view'],
+    'hospital-profile': ['admin.settings.manage'],
+    'users': ['admin.users.manage', 'admin.roles.manage'],
+    'departments': ['admin.masters.manage'],
+    'rooms': ['admin.masters.manage', 'inpatient.bed.allocate'],
+    'tariffs': ['billing.tariff.manage', 'admin.masters.manage'],
+    'formulary': ['admin.masters.manage', 'clinical.prescription.view'],
+    'backup': ['admin.backups.manage'],
+    'portal': ['patient_portal.self.view']
+};
+
+function isTabPermittedByFinePerms(tab) {
+    if (!tab || tab === 'dashboard') return true;
+    const fine = Array.isArray(window.currentFinePermissions) ? window.currentFinePermissions : [];
+    const reqs = TAB_REQUIRED_FINE_PERMS[tab];
+    if (!reqs) return false;
+    if (reqs.length === 0) return true;
+    return reqs.some(p => fine.includes(p));
+}
+
 function isNavItemAllowedForRole(item, role, permissions) {
-    const mod = item.getAttribute('data-module');
-    const anyModsAttr = item.getAttribute('data-any-modules');
     const tab = item.getAttribute('data-tab');
-    if ((!mod && !anyModsAttr) || tab === 'dashboard') return true;
-    const normalizeMod = (m) => (m === 'portal') ? 'patient_portal' : (m === 'support') ? 'support_services' : m;
-    let isAllowed = false;
-    if (anyModsAttr) {
-        isAllowed = anyModsAttr.split(',').some(m => {
-            const nm = normalizeMod(m.trim());
-            return Boolean(permissions && permissions[nm] && permissions[nm].includes('view'));
-        });
-    } else {
-        const normalizedMod = normalizeMod(mod);
-        isAllowed = Boolean(permissions && permissions[normalizedMod] && permissions[normalizedMod].includes('view'));
-    }
-    if (role === 'Patient' && !['dashboard', 'portal', 'appointments', 'billing'].includes(tab)) {
-        isAllowed = false;
-    }
-    if (role === 'Receptionist' && ['nursing', 'transfers', 'handover', 'bedboard', 'admissions', 'emr', 'prescriptions', 'orders'].includes(tab)) {
-        isAllowed = false;
-    }
-    if (role === 'Nurse' && ['emr', 'prescriptions', 'orders', 'admissions', 'billing', 'transfers'].includes(tab)) {
-        isAllowed = false;
-    }
-    if (role === 'Hospital Owner' && !['dashboard', 'reports', 'safety-command'].includes(tab)) {
-        isAllowed = false;
-    }
-    if (role === 'OPD Desk Attendant' && ['emr', 'prescriptions', 'orders', 'nursing', 'bedboard', 'admissions', 'billing'].includes(tab)) {
-        isAllowed = false;
-    }
-    if (role === 'Cashier' && ['emr', 'prescriptions', 'orders', 'nursing', 'bedboard', 'admissions', 'triage'].includes(tab)) {
-        isAllowed = false;
-    }
-    return isAllowed;
+    return isTabPermittedByFinePerms(tab);
 }
 
 function getDefaultExpandedGroup(role, permissions) {
@@ -2218,98 +2272,131 @@ function renderMyTasksSidebar(role, permissions) {
     if (!box) return;
     const roleTasks = {
         'Receptionist': [
-            { label: 'Register patient', hint: 'New', action: () => window.hmsFocusTabForm('patients', 'patient-name', 'resetPatientForm') },
-            { label: 'Book appointment', hint: 'Slot', action: () => window.hmsFocusTabForm('appointments', 'appt-patient-name', 'resetApptForm') },
-            { label: 'Doctor schedule', hint: 'List', action: () => switchTab('doctors') }
+            { tab: 'patients', label: 'Register patient', hint: 'New', action: () => window.hmsFocusTabForm('patients', 'patient-name', 'resetPatientForm') },
+            { tab: 'appointments', label: 'Book appointment', hint: 'Slot', action: () => window.hmsFocusTabForm('appointments', 'appt-patient-name', 'resetApptForm') },
+            { tab: 'doctors', label: 'Doctor schedule', hint: 'List', action: () => switchTab('doctors') }
         ],
         'OPD Desk Attendant': [
-            { label: 'Check in patient', hint: 'Token', action: () => window.hmsFocusTabForm('opd-desk', 'opdDeskSearchInput') },
-            { label: 'Call next patient', hint: 'Next', action: () => { switchTab('opd-desk'); setTimeout(() => window.hmsCallNextPatient && window.hmsCallNextPatient(), 120); } },
-            { label: 'Waiting room board', hint: 'TV', action: () => { switchTab('opd-desk'); setTimeout(() => window.hmsOpenDisplayBoard && window.hmsOpenDisplayBoard(), 120); } }
+            { tab: 'opd-desk', label: 'Check in patient', hint: 'Token', action: () => window.hmsFocusTabForm('opd-desk', 'opdDeskSearchInput') },
+            { tab: 'opd-desk', label: 'Call next patient', hint: 'Next', action: () => { switchTab('opd-desk'); setTimeout(() => window.hmsCallNextPatient && window.hmsCallNextPatient(), 120); } },
+            { tab: 'opd-desk', label: 'Waiting room board', hint: 'TV', action: () => { switchTab('opd-desk'); setTimeout(() => window.hmsOpenDisplayBoard && window.hmsOpenDisplayBoard(), 120); } }
         ],
         'Doctor': [
-            { label: 'Open medical record', hint: 'EMR', action: () => window.hmsFocusTabForm('emr', 'emrSearchPatientInput') },
-            { label: 'New prescription', hint: 'Rx', action: () => window.hmsFocusTabForm('prescriptions', 'rx-patient-name', 'resetRxForm') },
-            { label: 'Order tests / care', hint: 'Order', action: () => { switchTab('orders'); } }
+            { tab: 'emr', label: 'Open medical record', hint: 'EMR', action: () => window.hmsFocusTabForm('emr', 'emrSearchPatientInput') },
+            { tab: 'prescriptions', label: 'New prescription', hint: 'Rx', action: () => window.hmsFocusTabForm('prescriptions', 'rx-patient-name', 'resetRxForm') },
+            { tab: 'orders', label: 'Order tests / care', hint: 'Order', action: () => switchTab('orders') }
+        ],
+        'Telemedicine Doctor': [
+            { tab: 'telemedicine', label: 'Virtual consults', hint: 'Video', action: () => switchTab('telemedicine') },
+            { tab: 'emr', label: 'SOAP notes', hint: 'EMR', action: () => switchTab('emr') },
+            { tab: 'prescriptions', label: 'New prescription', hint: 'Rx', action: () => switchTab('prescriptions') }
         ],
         'Nurse': [
-            { label: 'Ward patients', hint: 'List', action: () => switchTab('nursing') },
-            { label: 'Record vitals', hint: 'SpO2', action: () => window.hmsFocusTabForm('nursing', 'nv-patient-select') },
-            { label: 'Bed board', hint: 'Beds', action: () => switchTab('bedboard') }
+            { tab: 'nursing', label: 'Nursing station', hint: 'MAR', action: () => switchTab('nursing') },
+            { tab: 'nursing', label: 'Record vitals', hint: 'SpO2', action: () => window.hmsFocusTabForm('nursing', 'nv-patient-select') },
+            { tab: 'handover', label: 'Shift handover', hint: 'SBAR', action: () => switchTab('handover') }
+        ],
+        'Ward Manager': [
+            { tab: 'bedboard', label: 'Ward bed board', hint: 'Beds', action: () => switchTab('bedboard') },
+            { tab: 'transfers', label: 'Bed transfers', hint: 'Move', action: () => switchTab('transfers') },
+            { tab: 'housekeeping', label: 'Ward housekeeping', hint: 'Clean', action: () => switchTab('housekeeping') }
+        ],
+        'OT Manager': [
+            { tab: 'ot', label: 'OT schedule', hint: 'Cases', action: () => switchTab('ot') },
+            { tab: 'safety-checklists', label: 'WHO checklist', hint: 'Safe', action: () => switchTab('safety-checklists') },
+            { tab: 'dashboard', label: 'Theatre overview', hint: 'KPI', action: () => switchTab('dashboard') }
         ],
         'Lab Technician': [
-            { label: 'Process lab queue', hint: 'Queue', action: () => switchTab('lab') },
-            { label: 'New lab investigation', hint: 'New', action: () => { switchTab('lab'); setTimeout(() => window.hmsOpenLabOrderModal && window.hmsOpenLabOrderModal(), 120); } },
-            { label: 'Blood bank units', hint: 'Stock', action: () => switchTab('bloodbank') }
+            { tab: 'lab', label: 'Process lab queue', hint: 'Queue', action: () => switchTab('lab') },
+            { tab: 'lab', label: 'Collect & enter results', hint: 'Enter', action: () => switchTab('lab') },
+            { tab: 'dashboard', label: 'Lab turnaround KPI', hint: 'TAT', action: () => switchTab('dashboard') }
+        ],
+        'Radiologist': [
+            { tab: 'radiology', label: 'Imaging worklist', hint: 'Queue', action: () => switchTab('radiology') },
+            { tab: 'radiology', label: 'Reports pending', hint: 'Report', action: () => switchTab('radiology') },
+            { tab: 'radiology', label: 'DICOM viewer', hint: 'Scan', action: () => switchTab('radiology') }
+        ],
+        'Blood Bank Technician': [
+            { tab: 'bloodbank', label: 'Blood inventory', hint: 'Stock', action: () => switchTab('bloodbank') },
+            { tab: 'bloodbank', label: 'Crossmatch requests', hint: 'Issue', action: () => switchTab('bloodbank') }
         ],
         'Cashier': [
-            { label: 'Collect payment', hint: 'Pay', action: () => switchTab('billing') },
-            { label: 'New patient bill', hint: 'Bill', action: () => window.hmsFocusTabForm('billing', 'bill-patient-name', 'resetBillForm') },
-            { label: 'Advance deposits', hint: 'IPD', action: () => switchTab('advances') }
+            { tab: 'billing', label: 'Collect payment', hint: 'Pay', action: () => switchTab('billing') },
+            { tab: 'billing', label: 'New patient bill', hint: 'Bill', action: () => window.hmsFocusTabForm('billing', 'bill-patient-name', 'resetBillForm') },
+            { tab: 'advances', label: 'Advance deposits', hint: 'IPD', action: () => switchTab('advances') }
+        ],
+        'Insurance/TPA Desk': [
+            { tab: 'insurance', label: 'TPA claims queue', hint: 'Claims', action: () => switchTab('insurance') },
+            { tab: 'billing', label: 'View bill summary', hint: 'Bills', action: () => switchTab('billing') }
         ],
         'System Administrator': [
-            { label: 'Users & roles', hint: 'RBAC', action: () => switchTab('users') },
-            { label: 'Approvals & SoD', hint: 'SoD', action: () => switchTab('approvals') },
-            { label: 'Backups & recovery', hint: 'DB', action: () => switchTab('backup') }
+            { tab: 'users', label: 'Users & roles', hint: 'RBAC', action: () => switchTab('users') },
+            { tab: 'approvals', label: 'Approvals & SoD', hint: 'SoD', action: () => switchTab('approvals') },
+            { tab: 'backup', label: 'Backups & recovery', hint: 'DB', action: () => switchTab('backup') }
         ],
-        'Admin': [
-            { label: 'Hospital overview', hint: 'KPI', action: () => switchTab('dashboard') },
-            { label: 'Patients directory', hint: 'List', action: () => switchTab('patients') },
-            { label: 'Users & roles', hint: 'RBAC', action: () => switchTab('users') }
+        'Hospital Administrator': [
+            { tab: 'approvals', label: 'Approvals queue', hint: 'SoD', action: () => switchTab('approvals') },
+            { tab: 'departments', label: 'Department setup', hint: 'Dept', action: () => switchTab('departments') },
+            { tab: 'rosters', label: 'Staff rosters', hint: 'Shift', action: () => switchTab('rosters') }
+        ],
+        'Hospital Manager': [
+            { tab: 'dashboard', label: 'Operational KPIs', hint: 'KPI', action: () => switchTab('dashboard') },
+            { tab: 'bedboard', label: 'Beds overview', hint: 'Beds', action: () => switchTab('bedboard') },
+            { tab: 'reports', label: 'Operational reports', hint: 'Rpt', action: () => switchTab('reports') }
         ],
         'Compliance Officer': [
-            { label: 'Approvals & Break-glass', hint: 'SoD', action: () => switchTab('approvals') },
-            { label: 'Immutable audit log', hint: 'SHA256', action: () => switchTab('audit') },
-            { label: 'Incidents & CAPA', hint: 'RCA', action: () => switchTab('capa') }
+            { tab: 'approvals', label: 'Break-glass & SoD', hint: 'SoD', action: () => switchTab('approvals') },
+            { tab: 'audit', label: 'Immutable audit log', hint: 'SHA256', action: () => switchTab('audit') },
+            { tab: 'reports', label: 'Compliance reports', hint: 'Rpt', action: () => switchTab('reports') }
         ],
         'Finance Admin': [
-            { label: 'Billing & invoices', hint: 'Bills', action: () => switchTab('billing') },
-            { label: 'Approvals queue', hint: 'SoD', action: () => switchTab('approvals') },
-            { label: 'Tariffs & desks', hint: 'Rates', action: () => switchTab('tariffs') }
+            { tab: 'billing', label: 'Billing & day-end', hint: 'Bills', action: () => switchTab('billing') },
+            { tab: 'approvals', label: 'Refund & discount queue', hint: 'SoD', action: () => switchTab('approvals') },
+            { tab: 'tariffs', label: 'Tariff master', hint: 'Rates', action: () => switchTab('tariffs') }
         ],
         'HR Admin': [
-            { label: 'Staff directory', hint: 'HR', action: () => switchTab('staff') },
-            { label: 'Shift rosters', hint: 'Shift', action: () => switchTab('rosters') },
-            { label: 'Leave approvals', hint: 'Leave', action: () => switchTab('leaves') }
+            { tab: 'staff', label: 'Staff directory', hint: 'HR', action: () => switchTab('staff') },
+            { tab: 'rosters', label: 'Shift rosters', hint: 'Shift', action: () => switchTab('rosters') },
+            { tab: 'payroll', label: 'Payroll run', hint: 'Pay', action: () => switchTab('payroll') }
         ],
         'Hospital Owner': [
-            { label: 'Owner summary', hint: 'KPI', action: () => switchTab('dashboard') },
-            { label: 'Control charts', hint: 'SPC', action: () => switchTab('spc') },
-            { label: 'Revenue ledger', hint: 'Fin', action: () => switchTab('billing') }
+            { tab: 'dashboard', label: 'L1 Owner summary', hint: 'KPI', action: () => switchTab('dashboard') },
+            { tab: 'spc', label: 'SPC control charts', hint: 'SPC', action: () => switchTab('spc') },
+            { tab: 'reports', label: 'Aggregated reports', hint: 'L1', action: () => switchTab('reports') }
         ],
         'Demo Evaluator': [
-            { label: 'Hospital overview', hint: 'ReadOnly', action: () => switchTab('dashboard') },
-            { label: 'Patients directory', hint: 'View', action: () => switchTab('patients') },
-            { label: 'Immutable audit log', hint: 'Verify', action: () => switchTab('audit') }
+            { tab: 'dashboard', label: 'Hospital overview', hint: 'ReadOnly', action: () => switchTab('dashboard') },
+            { tab: 'patients', label: 'Patients directory', hint: 'View', action: () => switchTab('patients') },
+            { tab: 'audit', label: 'Immutable audit log', hint: 'Verify', action: () => switchTab('audit') }
         ],
         'Vendor Support': [
-            { label: 'Database backups', hint: 'DB', action: () => switchTab('backup') },
-            { label: 'System audits', hint: 'Log', action: () => switchTab('audit') },
-            { label: 'Hospital profile', hint: 'Cfg', action: () => switchTab('hospital-profile') }
+            { tab: 'audit', label: 'System logs', hint: 'Log', action: () => switchTab('audit') },
+            { tab: 'dashboard', label: 'System health', hint: 'Health', action: () => switchTab('dashboard') }
         ],
         'Quality Manager': [
-            { label: 'Quality audits', hint: 'NABH', action: () => switchTab('audit') },
-            { label: 'Log defect', hint: 'Q07', action: () => switchTab('defects') },
-            { label: 'Incidents & CAPA', hint: 'RCA', action: () => switchTab('capa') }
+            { tab: 'safety-command', label: 'Safety Net & DQI', hint: 'DQI', action: () => switchTab('safety-command') },
+            { tab: 'capa', label: 'Incidents & CAPA', hint: 'RCA', action: () => switchTab('capa') },
+            { tab: 'audit', label: 'Quality audits', hint: 'NABH', action: () => switchTab('audit') }
         ],
+        'Dietitian': [{ tab: 'dietetics', label: 'Inpatient meal plans', hint: 'Diet', action: () => switchTab('dietetics') }],
+        'Physiotherapist': [{ tab: 'physiotherapy', label: 'Rehab sessions', hint: 'PT', action: () => switchTab('physiotherapy') }],
+        'MRD Officer': [{ tab: 'mrd', label: 'MRD & certificates', hint: 'MRD', action: () => switchTab('mrd') }],
+        'Infection Control Nurse': [{ tab: 'infection-control', label: 'HAI surveillance', hint: 'HAI', action: () => switchTab('infection-control') }],
+        'Housekeeping Supervisor': [{ tab: 'housekeeping', label: 'Cleaning queue', hint: 'Clean', action: () => switchTab('housekeeping') }],
+        'Biomedical Engineer': [{ tab: 'biomedical', label: 'Equipment queue', hint: 'Equip', action: () => switchTab('biomedical') }],
+        'Ambulance Dispatcher': [{ tab: 'ambulance', label: 'Dispatch queue', hint: 'Amb', action: () => switchTab('ambulance') }],
+        'Security Officer': [{ tab: 'security-log', label: 'Gate & visitor log', hint: 'Sec', action: () => switchTab('security-log') }],
+        'Store/Inventory Manager': [{ tab: 'facility', label: 'Store & facility', hint: 'Store', action: () => switchTab('facility') }],
+        'Mortuary Attendant': [{ tab: 'mortuary', label: 'Mortuary register', hint: 'Reg', action: () => switchTab('mortuary') }],
+        'CSSD Technician': [{ tab: 'cssd', label: 'Sterilization queue', hint: 'CSSD', action: () => switchTab('cssd') }],
         'Patient': [
-            { label: 'My health summary', hint: 'Home', action: () => switchTab('portal') },
-            { label: 'Book appointment', hint: 'Slot', action: () => switchTab('appointments') },
-            { label: 'My bills', hint: 'Pay', action: () => switchTab('billing') }
+            { tab: 'portal', label: 'My health summary', hint: 'Home', action: () => switchTab('portal') },
+            { tab: 'appointments', label: 'Book appointment', hint: 'Slot', action: () => switchTab('appointments') },
+            { tab: 'billing', label: 'My bills', hint: 'Pay', action: () => switchTab('billing') }
         ]
     };
-
-    let tasks = roleTasks[role];
-    if (!tasks) {
-        const visibleTabs = Array.from(document.querySelectorAll('.sidebar-group .nav-item'))
-            .filter(el => el.style.display !== 'none')
-            .slice(0, 3);
-        tasks = visibleTabs.map(el => ({
-            label: el.querySelector('.nav-label')?.textContent?.trim() || 'Open',
-            hint: 'Go',
-            action: () => switchTab(el.getAttribute('data-tab'))
-        }));
-    }
+    const normRole = role === 'Admin' ? 'System Administrator' : (role === 'HR Manager' ? 'HR Admin' : (role === 'Insurance/TPA' ? 'Insurance/TPA Desk' : (role === 'Radiology Technician' ? 'Radiologist' : role)));
+    const tasks = (roleTasks[normRole] || []).filter(t => isTabPermittedByFinePerms(t.tab));
 
     if (!tasks || !tasks.length) {
         box.hidden = true;
@@ -2331,40 +2418,53 @@ function applyRolePermissions(role, permissions) {
 
     allNavItems.forEach(item => {
         const isAllowed = isNavItemAllowedForRole(item, role, permissions);
-        item.style.display = isAllowed ? 'flex' : 'none';
+        if (!isAllowed) {
+            item.remove();
+        } else {
+            item.style.display = 'flex';
+        }
     });
 
-    // Enforce max 7 visible items per group and hide empty section headers
+    // Enforce max 7 visible items per group and remove empty section headers/groups from DOM
     document.querySelectorAll('.sidebar-section-header').forEach(header => {
         const groupKey = header.getAttribute('data-group');
         const groupEl = document.querySelector(`.sidebar-group[data-module="${groupKey}"]`);
         if (groupEl) {
-            const visibleItems = Array.from(groupEl.querySelectorAll('.nav-item')).filter(item => item.style.display !== 'none');
+            const visibleItems = Array.from(groupEl.querySelectorAll('.nav-item'));
             visibleItems.forEach((item, idx) => {
                 if (idx >= 7) item.style.display = 'none';
             });
-            const hasVisibleChild = visibleItems.length > 0;
-            header.style.display = hasVisibleChild ? 'flex' : 'none';
-            groupEl.style.display = hasVisibleChild ? 'block' : 'none';
+            if (visibleItems.length === 0) {
+                header.remove();
+                groupEl.remove();
+            } else {
+                header.style.display = 'flex';
+                groupEl.style.display = 'block';
+            }
         }
     });
+
+    // Gate Global Patient Search button from DOM when role lacks patient view
+    const canGlobalSearch = window.hasFinePerm && window.hasFinePerm('front_office.patient.view') &&
+        !['Hospital Owner', 'Vendor Support', 'Radiologist', 'Lab Technician', 'Blood Bank Technician'].includes(role);
+    const gsBtn = document.getElementById('globalSearchOpenBtn');
+    if (gsBtn && !canGlobalSearch) gsBtn.remove();
 
     // Pin top 3 actions in "My tasks" and collapse all groups except active one
     renderMyTasksSidebar(role, permissions);
     const activeGrp = getDefaultExpandedGroup(role, permissions);
     collapseSidebarGroupsExceptActive(activeGrp);
 
-    // Gate audit log card on dashboard: System Administrator, Hospital Manager, Quality Manager, Compliance Officer
+    // Gate audit log card on dashboard from DOM using fine permissions
     const auditCard = document.getElementById('dashboardAuditCard');
-    if (auditCard) {
-        const canViewAudit = ['System Administrator', 'Admin', 'Hospital Manager', 'Quality Manager', 'Compliance Officer'].includes(role);
-        auditCard.style.display = canViewAudit ? 'block' : 'none';
+    if (auditCard && !(window.hasFinePerm && (window.hasFinePerm('compliance.audit.view') || window.hasFinePerm('admin.logs.view')))) {
+        auditCard.remove();
     }
 
-    // Gate backup card on dashboard: System Administrator only
+    // Gate backup card on dashboard from DOM using fine permissions
     const backupCard = document.getElementById('dashboardBackupCard');
-    if (backupCard) {
-        backupCard.style.display = (role === 'System Administrator' || role === 'Admin') ? 'block' : 'none';
+    if (backupCard && !(window.hasFinePerm && window.hasFinePerm('admin.backups.manage'))) {
+        backupCard.remove();
     }
 
     // Read-only Demo Evaluator: hide all mutation controls cleanly
@@ -2372,69 +2472,72 @@ function applyRolePermissions(role, permissions) {
     const evalBanner = document.getElementById('demoEvaluatorBanner');
     if (evalBanner) evalBanner.hidden = !isReadOnlyEval;
 
-    // Gate doctor add/edit form & all other module form-cards globally via RBAC create permission
-    const TAB_CREATE_PERMISSIONS = {
-        'tab-patients': ['front_office', 'create'],
-        'tab-doctors': ['people', 'create'],
-        'tab-appointments': ['front_office', 'create'],
-        'tab-queue': ['front_office', 'create'],
-        'tab-visitors': ['front_office', 'create'],
-        'tab-health-packages': ['health_packages', 'create'],
-        'tab-referrals': ['referrals', 'create'],
-        'tab-staff': ['people', 'create'],
-        'tab-rooms': ['inpatient', 'create'],
-        'tab-admissions': ['inpatient', 'create'],
-        'tab-billing': ['finance', 'create'],
-        'tab-opd-desk': ['opd_desk', 'create'],
-        'tab-prescriptions': ['clinical', 'create'],
-        'tab-telemedicine': ['telemedicine', 'create'],
-        'tab-dialysis': ['dialysis', 'create'],
-        'tab-maternity': ['maternity', 'create'],
-        'tab-physiotherapy': ['physiotherapy', 'create'],
-        'tab-vaccination': ['vaccination', 'create'],
-        'tab-mrd': ['mrd', 'create'],
-        'tab-formulary': ['formulary', 'create'],
-        'tab-defects': ['quality', 'create'],
-        'tab-departments': ['admin', 'create'],
-        'tab-infection-control': ['infection_control', 'create'],
-        'tab-patient-feedback': ['feedback', 'create'],
-        'tab-mm-reviews': ['mm_reviews', 'create'],
-        'tab-cssd': ['cssd', 'create'],
-        'tab-laundry': ['laundry', 'create'],
-        'tab-mortuary': ['mortuary', 'create'],
-        'tab-security-log': ['security', 'create'],
-        'tab-safety-checklists': ['safety_checklists', 'create']
+    // Gate create form-cards strictly via fine-grained permissions and REMOVE from DOM when disallowed
+    const TAB_CREATE_FINE_PERMS = {
+        'tab-patients': 'front_office.patient.register',
+        'tab-doctors': 'people.staff.manage',
+        'tab-appointments': 'front_office.appointment.book',
+        'tab-visitors': 'front_office.visitor.manage',
+        'tab-health-packages': 'billing.tariff.manage',
+        'tab-referrals': 'clinical.order.create',
+        'tab-staff': 'people.staff.manage',
+        'tab-rooms': 'inpatient.bed.allocate',
+        'tab-admissions': 'inpatient.admission.order',
+        'tab-billing': 'billing.invoice.create',
+        'tab-opd-desk': 'opd_desk.checkin',
+        'tab-prescriptions': 'clinical.prescription.create',
+        'tab-telemedicine': 'clinical.telemedicine.consult',
+        'tab-dialysis': 'clinical.consultation.manage',
+        'tab-maternity': 'clinical.consultation.manage',
+        'tab-physiotherapy': 'support.physiotherapy.manage',
+        'tab-vaccination': 'clinical.consultation.manage',
+        'tab-mrd': 'mrd.record.index',
+        'tab-formulary': 'admin.masters.manage',
+        'tab-defects': 'quality.incident.manage',
+        'tab-departments': 'admin.masters.manage',
+        'tab-infection-control': 'support.infection_control.manage',
+        'tab-patient-feedback': 'quality.feedback.manage',
+        'tab-mm-reviews': 'quality.audit.manage',
+        'tab-radiology': 'diagnostics.radiology.order',
+        'tab-lab': 'clinical.order.create',
+        'tab-cssd': 'support.cssd.manage',
+        'tab-laundry': 'support.housekeeping.manage',
+        'tab-mortuary': 'support.mortuary.manage',
+        'tab-security-log': 'support.security.manage',
+        'tab-safety-checklists': 'ot.checklist.manage'
     };
 
-    Object.entries(TAB_CREATE_PERMISSIONS).forEach(([tabId, [mod, action]]) => {
+    Object.entries(TAB_CREATE_FINE_PERMS).forEach(([tabId, finePerm]) => {
         const panel = document.getElementById(tabId);
         if (!panel) return;
         const layout = panel.querySelector('.module-layout, .grid-2col');
         if (!layout) return;
         const formCard = layout.querySelector(':scope > .form-card:not(.opd-summary-card)');
         if (!formCard) return;
-        const allowed = hasModulePermission(permissions, mod, action);
-        formCard.hidden = !allowed;
-        formCard.style.removeProperty('display');
-        layout.classList.toggle('module-layout--single', !allowed);
+        const allowed = window.hasFinePerm ? window.hasFinePerm(finePerm) : false;
+        if (!allowed) {
+            formCard.remove();
+            layout.classList.add('module-layout--single');
+        }
     });
 
-    // Gate modal-trigger create buttons on single-table Finance tabs (Advances, Insurance)
-    const canCreateFinance = hasModulePermission(permissions, 'finance', 'create');
-    ['tab-advances', 'tab-insurance'].forEach(tabId => {
-        const panel = document.getElementById(tabId);
-        if (!panel) return;
-        panel.querySelectorAll('.table-header .btn-primary').forEach(btn => {
-            btn.hidden = !canCreateFinance;
-        });
-    });
+    // Gate modal-trigger create buttons on Finance tabs (Advances, Insurance)
+    if (!(window.hasFinePerm && window.hasFinePerm('billing.advance.manage'))) {
+        document.querySelectorAll('#tab-advances .table-header .btn-primary').forEach(b => b.remove());
+    }
+    if (!(window.hasFinePerm && window.hasFinePerm('insurance.claims.manage'))) {
+        document.querySelectorAll('#tab-insurance .table-header .btn-primary').forEach(b => b.remove());
+    }
 
-    // Gate header/inline buttons tagged with data-create-perm="module:action"
+    // Remove header/inline buttons tagged with data-create-perm or data-fine-perm when disallowed
     document.querySelectorAll('[data-create-perm]').forEach(el => {
         const spec = el.getAttribute('data-create-perm') || '';
         const [mod, action = 'create'] = spec.split(':');
-        const allowed = hasModulePermission(permissions, mod, action);
-        el.hidden = !allowed;
+        if (!hasModulePermission(permissions, mod, action)) el.remove();
+    });
+    document.querySelectorAll('[data-fine-perm]').forEach(el => {
+        const p = el.getAttribute('data-fine-perm') || '';
+        if (p && !(window.hasFinePerm && window.hasFinePerm(p))) el.remove();
     });
 
     syncModuleLayoutState();
