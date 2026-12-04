@@ -24,7 +24,7 @@ def get_bills():
 
 
 @bills_bp.route("/bills", methods=["POST"])
-@require_permission("finance", "create")
+@require_permission("billing.invoice.create")
 def create_bill():
     data = request.json or {}
     new_id, total = bill_model.add(
@@ -238,7 +238,7 @@ def cashier_day_end():
 
 
 @bills_bp.route("/bills/<int:bill_id>/status", methods=["PUT"])
-@require_permission("finance", "edit")
+@require_permission("billing.payment.take")
 def update_bill_status(bill_id):
     data = request.json or {}
     bill_model.update_status(bill_id, data.get("payment_status", "Paid"))

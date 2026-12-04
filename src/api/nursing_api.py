@@ -51,7 +51,7 @@ def get_patient_mar():
 
 
 @nursing_bp.route("/nursing/mar", methods=["POST"])
-@require_permission("inpatient", "create")
+@require_permission("clinical.mar.schedule")
 def schedule_mar_entry():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -76,7 +76,7 @@ def schedule_mar_entry():
 
 
 @nursing_bp.route("/nursing/mar/<int:mar_id>/administer", methods=["PUT"])
-@require_permission("inpatient", "edit")
+@require_permission("clinical.mar.administer")
 def administer_medication(mar_id):
     data = request.get_json() or {}
     vital_check = data.get("vital_check", "Pulse: 76, BP: 120/80")

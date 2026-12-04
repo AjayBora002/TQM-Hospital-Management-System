@@ -194,7 +194,7 @@ def get_discharge_summary(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>/discharge", methods=["POST"])
-@require_permission("inpatient", "edit")
+@require_permission("clinical.discharge.decide")
 def discharge_patient(patient_id):
     data = request.json or {}
     notes = data.get("discharge_notes", "").strip()
@@ -230,7 +230,7 @@ def check_patient_allergy(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>/vitals", methods=["POST"])
-@require_permission("clinical", "create")
+@require_permission("clinical.vitals.record")
 def add_patient_vitals(patient_id):
     """Clinical Poka-Yoke: Record triage vitals with boundary validation."""
     from utils.validators import validate_vital_signs
@@ -259,9 +259,19 @@ def add_patient_vitals(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>/vitals", methods=["GET"])
-@require_permission("clinical", "view")
+@require_permission("clinical.vitals.view")
 def get_patient_vitals(patient_id):
     """Retrieve chronological vitals history for patient chart."""
+    role = session.get("role", "")
+    username = session.get("username", "")
+    if role:
+        from auth.permissions import enforce_patient_scope
+        conn = get_connection()
+        try:
+            if not enforce_patient_scope(conn, patient_id, role, username):
+                return jsonify({"error": "Patient not found"}), 404
+        finally:
+            conn.close()
     rows = patient_model.get_vitals_history(patient_id)
     return jsonify(rows_to_list(rows))
 
@@ -270,6 +280,16 @@ def get_patient_vitals(patient_id):
 @require_permission("clinical", "view")
 def get_patient_timeline(patient_id):
     """Patient 360° Comprehensive Medical Journey timeline."""
+    role = session.get("role", "")
+    username = session.get("username", "")
+    if role:
+        from auth.permissions import enforce_patient_scope
+        conn = get_connection()
+        try:
+            if not enforce_patient_scope(conn, patient_id, role, username):
+                return jsonify({"error": f"Patient #{patient_id} not found"}), 404
+        finally:
+            conn.close()
     data = patient_model.get_patient_360_timeline(patient_id)
     if not data:
         return jsonify({"error": f"Patient #{patient_id} not found"}), 404

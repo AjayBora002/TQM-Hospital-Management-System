@@ -17,12 +17,23 @@ def get_specialty_templates():
 @encounters_bp.route("/encounters/patient/<int:patient_id>", methods=["GET"])
 @require_permission("clinical", "view")
 def get_patient_encounters(patient_id):
+    role = session.get("role", "")
+    username = session.get("username", "")
+    if role:
+        from auth.permissions import enforce_patient_scope
+        from database.db_manager import get_connection
+        conn = get_connection()
+        try:
+            if not enforce_patient_scope(conn, patient_id, role, username):
+                return jsonify({"error": "Patient not found"}), 404
+        finally:
+            conn.close()
     history = encounter_model.get_patient_encounters(patient_id)
     return jsonify(history), 200
 
 
 @encounters_bp.route("/encounters", methods=["POST"])
-@require_permission("clinical", "create")
+@require_permission("clinical.soap_note.create")
 def post_encounter():
     data = request.get_json() or {}
     pat_id = int(data.get("patient_id"))

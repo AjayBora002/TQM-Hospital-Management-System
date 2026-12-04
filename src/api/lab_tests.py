@@ -95,7 +95,7 @@ def collect_lab_sample(test_id):
 
 
 @lab_tests_bp.route("/lab-tests/<int:test_id>/verify", methods=["POST"])
-@require_permission("diagnostics", "edit")
+@require_permission("diagnostics.result.verify")
 def verify_lab_result(test_id):
     data = request.get_json() or {}
     user = session.get("username", "pathologist")
@@ -105,7 +105,7 @@ def verify_lab_result(test_id):
 
 
 @lab_tests_bp.route("/lab-tests/<int:test_id>/release", methods=["POST"])
-@require_permission("diagnostics", "edit")
+@require_permission("diagnostics.result.release")
 def release_lab_result(test_id):
     data = request.get_json() or {}
     user = session.get("username", "pathologist")
@@ -141,7 +141,7 @@ def get_lab_test_history(test_id):
 
 
 @lab_tests_bp.route("/lab-tests/<int:test_id>/result", methods=["POST"])
-@require_permission("diagnostics", "edit")
+@require_permission("diagnostics.result.enter")
 def record_test_result(test_id):
     data = request.get_json() or {}
     user = session.get("username", "lab_technician")

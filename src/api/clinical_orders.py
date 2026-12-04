@@ -26,7 +26,7 @@ def get_orders():
 
 
 @clinical_orders_bp.route("/clinical-orders", methods=["POST"])
-@require_permission("clinical", "create")
+@require_permission("clinical.order.create")
 def place_order():
     data = request.get_json() or {}
     doctor_name = session.get("full_name", data.get("doctor_name", "Dr. Rajesh Sharma"))
@@ -53,7 +53,7 @@ def place_order():
 
 
 @clinical_orders_bp.route("/clinical-orders/<int:order_id>/acknowledge", methods=["POST"])
-@require_permission("clinical", "edit")
+@require_permission("clinical.order.acknowledge")
 def acknowledge_order(order_id):
     nurse_name = session.get("full_name", "Sister Sunita Patel")
     order_model.acknowledge_order(order_id, nurse_name=nurse_name)

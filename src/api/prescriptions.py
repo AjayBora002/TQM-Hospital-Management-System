@@ -10,7 +10,7 @@ prescriptions_bp = Blueprint("prescriptions", __name__)
 
 
 @prescriptions_bp.route("/prescriptions", methods=["GET"])
-@require_permission("clinical", "view")
+@require_permission("clinical.prescription.view")
 def list_prescriptions():
     patient_id = request.args.get("patient_id")
     active_only = request.args.get("active_only") in ["1", "true", "True"]
@@ -45,7 +45,7 @@ def print_prescription(prescription_id):
 
 
 @prescriptions_bp.route("/prescriptions", methods=["POST"])
-@require_permission("clinical", "create")
+@require_permission("clinical.prescription.create")
 def create_prescription():
     data = request.get_json() or {}
     user = session.get("username", "doctor_user")
