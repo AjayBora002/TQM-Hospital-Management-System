@@ -456,4 +456,24 @@
             </div>
         </section>
 
+        <!-- ================= MY ASSIGNMENTS TAB (NURSE) ================= -->
+        <section id="tab-my-assignments" class="tab-panel">
+            <div class="section-header">
+                <h2>My Shift &amp; Doctor Assignments</h2>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsLoadMyAssignments && window.hmsLoadMyAssignments()">Refresh</button>
+            </div>
+            <div class="card">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Doctor</th><th>Department</th><th>Ward</th><th>Shift</th><th>Effective From</th><th>Status</th></tr>
+                        </thead>
+                        <tbody id="myAssignmentsTableBody">
+                            <tr><td colspan="6" class="empty-state-cell">Loading my assignments...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
         <!-- ================= PHARMACY DISPENSING TAB ================= -->

@@ -287,6 +287,9 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'infection-control') window.hmsLoadInfectionControl && window.hmsLoadInfectionControl();
     if (tabId === 'patient-feedback') window.hmsLoadFeedback && window.hmsLoadFeedback();
     if (tabId === 'mm-reviews') window.hmsLoadMmReviews && window.hmsLoadMmReviews();
+    if (tabId === 'care-team') window.hmsLoadCareTeam && window.hmsLoadCareTeam();
+    if (tabId === 'my-assignments') window.hmsLoadMyAssignments && window.hmsLoadMyAssignments();
+    if (tabId === 'nurse-assignments') window.hmsLoadNurseAssignments && window.hmsLoadNurseAssignments();
 
     if (typeof syncModuleLayoutState === 'function') {
         const activePanel = document.getElementById(`tab-${tabId}`);
@@ -914,7 +917,7 @@ async function loadPatients(query = '') {
                         <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintWristband && window.hmsPrintWristband(${p.patient_id})" title="Inpatient Wristband Print">Band</button>
                         ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenConsentCertModal && window.hmsOpenConsentCertModal(${p.patient_id})" title="Consents &amp; Medical/Fitness Certificates">Docs</button>` : ''}
                         ${canEdit && p.room_id ? `<button type="button" class="btn btn-warning btn-sm" onclick="openDischargeModal(${p.patient_id})" title="Discharge patient and clear room">Discharge</button>` : ''}
-                        ${hasModulePermission(currentPermissions, 'front_office', 'delete') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeletePatient(${p.patient_id}, '${escapeHtml(p.full_name).replace(/'/g, "\\'")}')">Del</button>` : ''}
+                        ${hasFinePerm('front_office.patient.deactivate') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeactivatePatient(${p.patient_id}, '${escapeHtml(p.full_name).replace(/'/g, "\\'")}')">Deactivate</button>` : ''}
                     </div>
                 </td>
             </tr>
@@ -1060,17 +1063,25 @@ function resetPatientForm() {
     if (window.hmsUiPolish) window.hmsUiPolish.clearFormErrors('patient-form');
 }
 
-function confirmDeletePatient(id, name) {
-    openConfirmModal('Delete Patient Record', `Remove patient '${name}' (#${id})? Any allocated bed will be released.`, async () => {
-        const res = await fetch(`/api/patients/${id}`, { method: 'DELETE' });
+function confirmDeactivatePatient(id, name) {
+    const reason = (window.prompt(`Reason to deactivate patient '${name}' (#${id})?`) || '').trim();
+    if (!reason) {
+        showToast('Deactivation reason is required', true);
+        return;
+    }
+    openConfirmModal('Deactivate Patient Record', `Submit deactivation request for '${name}' (#${id})? Requires second-approver sign-off.`, async () => {
+        const res = await fetch(`/api/patients/${id}/deactivate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason })
+        });
+        const data = await res.json().catch(() => ({}));
         if (res.ok) {
-            showToast(`Patient '${name}' removed and room cleared`);
+            showToast(data.message || `Patient '${name}' deactivated`);
             loadPatients();
-            loadRooms();
-            loadRoomChoices();
             loadDashboardData();
         } else {
-            showToast('Failed to delete patient', true);
+            showToast(data.error || 'Failed to deactivate patient', true);
         }
     });
 }
@@ -1254,6 +1265,7 @@ async function loadAppointments() {
             <td>
                 <div style="display:inline-flex; gap:4px; align-items:center;">
                     ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick='editAppt(${JSON.stringify(a)})'>Edit</button>` : ''}
+                    ${(hasFinePerm('billing.consultation_fee.collect') && !isTerminal) ? `<button type="button" class="btn btn-primary btn-sm" onclick="collectConsultationFee(${a.appointment_id})">Collect fee</button>` : ''}
                     ${(canEdit && !isTerminal) ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteAppt(${a.appointment_id}, '${escapeHtml(a.patient).replace(/'/g, "\\'")}', '${escapeHtml(a.appt_time)}')">Cancel</button>` : ''}
                 </div>
             </td>
@@ -1436,7 +1448,9 @@ function confirmDeleteAppt(id, patientName = '', apptTime = '') {
             body: JSON.stringify({ status: 'Cancelled', reason: 'Cancelled by staff' })
         });
         if (!res.ok) {
-            await fetch(`/api/appointments/${id}`, { method: 'DELETE' });
+            const err = await res.json().catch(() => ({}));
+            showToast(err.error || 'Failed to cancel appointment', true);
+            return;
         }
         loadAppointments();
         loadDashboardData();
@@ -4942,11 +4956,20 @@ window.hmsRefreshPatientPortal = async function() {
         const bills = billRes.ok ? await billRes.json() : [];
         const apptsEl = document.getElementById('portalAppointmentsList');
         if (apptsEl) {
-            apptsEl.innerHTML = (!Array.isArray(appointments) || !appointments.length) ? 'No upcoming appointments.' : appointments.map(a => `
-                <div style="padding:6px 0; border-bottom:1px solid #e2e8f0;">
-                    <strong>${escapeHtml(a.appointment_date)} at ${escapeHtml(a.appointment_time)}</strong> - ${escapeHtml(a.doctor_name || 'Consulting Doctor')} (${escapeHtml(a.status)})
-                </div>
-            `).join('');
+            apptsEl.innerHTML = (!Array.isArray(appointments) || !appointments.length) ? 'No upcoming appointments.' : appointments.map(a => {
+                const aid = a.appt_id || a.appointment_id;
+                const d = a.appt_date || a.appointment_date || '';
+                const t = a.appt_time || a.appointment_time || '';
+                const active = a.status !== 'Cancelled' && a.status !== 'Completed';
+                return `
+                <div style="padding:6px 0; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <span><strong>${escapeHtml(d)} at ${escapeHtml(t)}</strong> - ${escapeHtml(a.doctor_name || 'Consulting Doctor')} (${escapeHtml(a.status)})</span>
+                    ${active ? `<span style="display:inline-flex; gap:4px;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPortalRescheduleAppt(${aid})">Reschedule</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="window.hmsPortalCancelAppt(${aid})">Cancel</button>
+                    </span>` : ''}
+                </div>`;
+            }).join('');
         }
         const rxEl = document.getElementById('portalPrescriptionsList');
         if (rxEl) {
@@ -4966,14 +4989,152 @@ window.hmsRefreshPatientPortal = async function() {
         }
         const billsEl = document.getElementById('portalBillsList');
         if (billsEl) {
-            billsEl.innerHTML = (!Array.isArray(bills) || !bills.length) ? 'No billing records.' : bills.map(b => `
-                <div style="padding:6px 0; border-bottom:1px solid #e2e8f0;">
-                    <strong>#BILL-${b.bill_id}</strong> - ₹${b.total_amount} (${escapeHtml(b.status)})
-                </div>
-            `).join('');
+            billsEl.innerHTML = (!Array.isArray(bills) || !bills.length) ? 'No billing records.' : bills.map(b => {
+                const st = b.payment_status || b.status || 'Pending';
+                return `
+                <div style="padding:6px 0; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <span><strong>#BILL-${b.bill_id}</strong> - ₹${b.total_amount} (${escapeHtml(st)})</span>
+                    ${st !== 'Paid' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsPortalPayBill(${b.bill_id})">Pay Now (Simulated)</button>` : ''}
+                </div>`;
+            }).join('');
         }
         showToast('Personal health portal records refreshed.');
     } catch(e) {}
+};
+
+window.collectConsultationFee = async function(apptId) {
+    const method = (window.prompt('Payment method (Cash / UPI / Card):', 'Cash') || 'Cash').trim();
+    const res = await fetch('/api/bills/consultation-fee', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appointment_id: apptId, payment_method: method })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast(data.already_collected ? 'Consultation fee already collected' : `Collected consultation fee ₹${data.amount || ''}`);
+        loadAppointments();
+    } else {
+        showToast(data.error || 'Failed to collect consultation fee', true);
+    }
+};
+
+window.hmsPortalCancelAppt = async function(apptId) {
+    const reason = (window.prompt('Cancellation reason:') || '').trim();
+    if (!reason) return;
+    const res = await fetch(`/api/patient-portal/appointments/${apptId}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Appointment cancelled');
+        window.hmsRefreshPatientPortal();
+    } else {
+        showToast(data.error || 'Failed to cancel', true);
+    }
+};
+
+window.hmsPortalRescheduleAppt = async function(apptId) {
+    const appt_date = (window.prompt('New date (YYYY-MM-DD):') || '').trim();
+    const appt_time = (window.prompt('New time (HH:MM):', '10:30') || '').trim();
+    if (!appt_date || !appt_time) return;
+    const res = await fetch(`/api/patient-portal/appointments/${apptId}/reschedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appt_date, appt_time })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Appointment rescheduled');
+        window.hmsRefreshPatientPortal();
+    } else {
+        showToast(data.error || 'Failed to reschedule', true);
+    }
+};
+
+window.hmsPortalPayBill = async function(billId) {
+    const res = await fetch(`/api/patient-portal/bills/${billId}/pay`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payment_method: 'Online (Simulated)' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Payment completed (simulated)');
+        window.hmsRefreshPatientPortal();
+    } else {
+        showToast(data.error || 'Payment failed', true);
+    }
+};
+
+window.hmsLoadCareTeam = async function() {
+    const tbody = document.getElementById('careTeamTableBody');
+    if (!tbody) return;
+    const res = await fetch('/api/care-team/mine');
+    const rows = res.ok ? await res.json() : [];
+    tbody.innerHTML = (!Array.isArray(rows) || !rows.length)
+        ? '<tr><td colspan="5" class="empty-state-cell">No nurses assigned yet.</td></tr>'
+        : rows.map(r => `<tr><td>${escapeHtml(r.nurse_name || r.nurse_username)}</td><td>${escapeHtml(r.shift)}</td><td>${escapeHtml(r.ward_name || '-')}</td><td>${escapeHtml(r.effective_from || '')}</td><td><span class="badge badge-success">Active</span></td></tr>`).join('');
+};
+
+window.hmsLoadMyAssignments = async function() {
+    const tbody = document.getElementById('myAssignmentsTableBody');
+    if (!tbody) return;
+    const res = await fetch('/api/nurse-assignments/mine');
+    const rows = res.ok ? await res.json() : [];
+    tbody.innerHTML = (!Array.isArray(rows) || !rows.length)
+        ? '<tr><td colspan="6" class="empty-state-cell">No active assignments.</td></tr>'
+        : rows.map(r => `<tr><td>${escapeHtml(r.doctor_name || '')}</td><td>${escapeHtml(r.department || '')}</td><td>${escapeHtml(r.ward_name || '-')}</td><td>${escapeHtml(r.shift)}</td><td>${escapeHtml(r.effective_from || '')}</td><td><span class="badge badge-info">Active</span></td></tr>`).join('');
+};
+
+window.hmsLoadNurseAssignments = async function() {
+    const tbody = document.getElementById('nurseAssignmentsTableBody');
+    if (!tbody) return;
+    const res = await fetch('/api/nurse-assignments');
+    const data = res.ok ? await res.json() : {};
+    const rows = data.assignments || (Array.isArray(data) ? data : []);
+    const warnEl = document.getElementById('naUncoveredWarning');
+    if (warnEl) {
+        const uncov = data.uncovered_shifts || [];
+        warnEl.textContent = uncov.length ? `Uncovered shifts: ${uncov.length}` : 'All active shifts covered.';
+    }
+    tbody.innerHTML = !rows.length
+        ? '<tr><td colspan="7" class="empty-state-cell">No nurse assignments found.</td></tr>'
+        : rows.map(r => `<tr><td>#${r.assignment_id}</td><td>${escapeHtml(r.nurse_name || r.nurse_username)}</td><td>${escapeHtml(r.doctor_name || '')}</td><td>${escapeHtml(r.shift)}</td><td>${escapeHtml(r.ward_name || '-')}</td><td>${r.is_active ? 'Active' : 'Ended'}</td><td>${r.is_active ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.hmsEndNurseAssignment(${r.assignment_id})">End</button>` : '-'}</td></tr>`).join('');
+};
+
+window.hmsCreateNurseAssignment = async function(e) {
+    e.preventDefault();
+    const nurse_user_id = Number(document.getElementById('naNurseId').value);
+    const doctor_id = Number(document.getElementById('naDoctorId').value);
+    const shift = document.getElementById('naShift').value;
+    const wardVal = document.getElementById('naWardId').value;
+    const payload = { nurse_user_id, doctor_id, shift };
+    if (wardVal) payload.ward_id = Number(wardVal);
+    const res = await fetch('/api/nurse-assignments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('Nurse assigned');
+        window.hmsLoadNurseAssignments();
+    } else {
+        showToast(data.error || 'Failed to assign nurse', true);
+    }
+};
+
+window.hmsEndNurseAssignment = async function(id) {
+    const res = await fetch(`/api/nurse-assignments/${id}/end`, { method: 'POST' });
+    if (res.ok) {
+        showToast('Assignment ended');
+        window.hmsLoadNurseAssignments();
+    } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || 'Failed to end assignment', true);
+    }
 };
 
 

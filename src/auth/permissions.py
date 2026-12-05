@@ -255,7 +255,7 @@ ROLE_FINE_PERMISSIONS = {
 # Core tasks per role (tab_id, required_fine_permission) from STAKEHOLDER_PLAN & permission matrix
 CORE_TASKS = {
     "System Administrator": [("users", "admin.users.manage"), ("approvals", "governance.approval.manage"), ("backup", "admin.backups.manage")],
-    "Hospital Administrator": [("approvals", "governance.approval.manage"), ("departments", "admin.masters.manage"), ("rosters", "people.shift.manage")],
+    "Hospital Administrator": [("approvals", "governance.approval.manage"), ("departments", "admin.masters.manage"), ("rosters", "people.shift.manage"), ("nurse-assignments", "people.nurse_assignment.manage")],
     "Hospital Manager": [("dashboard", "reports.operational.view"), ("bedboard", "inpatient.bed.view"), ("reports", "reports.operational.view")],
     "Hospital Owner": [("dashboard", "reports.l1_owner.view"), ("spc", "quality.spc_fmea.view"), ("reports", "reports.l1_owner.view")],
     "Quality Manager": [("capa", "quality.capa.manage"), ("audit", "quality.audit.manage"), ("safety-command", "quality.safety_net.manage")],
@@ -298,7 +298,7 @@ TAB_REQUIRED_FINE_PERMS = {
     "opd-desk": ["opd_desk.queue.view"],
     "visitors": ["front_office.visitor.manage"],
     "health-packages": ["billing.tariff.manage", "admin.masters.manage"],
-    "referrals": ["clinical.order.create"],
+    "referrals": ["clinical.referral.create"],
     "triage": ["clinical.triage.manage", "clinical.vitals.record"],
     "emr": ["clinical.soap_note.create", "clinical.soap_note.view", "clinical.consultation.manage"],
     "prescriptions": ["clinical.prescription.create", "clinical.prescription.view"],
@@ -357,6 +357,9 @@ TAB_REQUIRED_FINE_PERMS = {
     "formulary": ["admin.masters.manage", "clinical.prescription.view"],
     "backup": ["admin.backups.manage"],
     "portal": ["patient_portal.self.view"],
+    "care-team": ["clinical.care_team.view"],
+    "my-assignments": ["clinical.my_assignments.view"],
+    "nurse-assignments": ["people.nurse_assignment.manage"],
 }
 
 

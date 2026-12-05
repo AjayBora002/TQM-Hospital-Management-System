@@ -623,3 +623,23 @@
                 </div>
             </div>
         </section>
+
+        <!-- ================= MY CARE TEAM TAB (DOCTOR) ================= -->
+        <section id="tab-care-team" class="tab-panel">
+            <div class="section-header">
+                <h2>My Care Team</h2>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsLoadCareTeam && window.hmsLoadCareTeam()">Refresh</button>
+            </div>
+            <div class="card">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Nurse</th><th>Shift</th><th>Ward</th><th>Effective From</th><th>Status</th></tr>
+                        </thead>
+                        <tbody id="careTeamTableBody">
+                            <tr><td colspan="5" class="empty-state-cell">Loading care team...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
