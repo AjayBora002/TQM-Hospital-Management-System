@@ -36,7 +36,7 @@ def list_emergency_cases():
 
 
 @emergency_bp.route("/emergency", methods=["POST"])
-@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
+@require_permission("clinical.emergency.register")
 def intake_emergency_case():
     data = request.get_json() or {}
     patient_name = data.get("patient_name", "").strip()
@@ -73,7 +73,7 @@ def intake_emergency_case():
 
 
 @emergency_bp.route("/emergency/<int:emergency_id>/disposition", methods=["PUT"])
-@require_any_permission("clinical.soap_note.edit_own", "clinical.diagnosis.edit", "clinical.order.acknowledge", "clinical.mar.administer", "clinical.discharge.decide")
+@require_permission("clinical.diagnosis.edit")
 def update_emergency_disposition(emergency_id):
     data = request.get_json() or {}
     disposition = data.get("disposition", "").strip()

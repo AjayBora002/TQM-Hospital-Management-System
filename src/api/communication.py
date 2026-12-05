@@ -18,7 +18,7 @@ def get_messages():
 
 
 @communication_bp.route("/communication/messages", methods=["POST"])
-@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
+@require_permission("communication.send")
 def post_message():
     data = request.get_json() or {}
     sender_name = session.get("full_name", data.get("sender_name", "Staff Member"))
@@ -48,7 +48,7 @@ def mark_read(message_id):
 
 
 @communication_bp.route("/communication/broadcast-vitals-alert", methods=["POST"])
-@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
+@require_permission("clinical.alert.broadcast")
 def broadcast_alert():
     data = request.get_json() or {}
     pat_id = data.get("patient_id")

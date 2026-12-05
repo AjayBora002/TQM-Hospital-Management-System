@@ -42,7 +42,7 @@ def create_bill():
 
 
 @bills_bp.route("/bills/accrue-ipd", methods=["POST"])
-@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
+@require_any_permission("billing.invoice.create", "billing.payment.take", "billing.tariff.manage")
 def accrue_ipd_bed_charges():
     """Accrues daily IPD bed charges from active admissions using room rate_per_day."""
     from datetime import datetime
@@ -90,7 +90,7 @@ def accrue_ipd_bed_charges():
 
 
 @bills_bp.route("/bills/<int:bill_id>/discount-request", methods=["POST"])
-@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
+@require_any_permission("billing.invoice.create", "billing.payment.take", "billing.refund.request")
 def request_bill_discount(bill_id):
     from database.db_manager import get_connection
     from api.governance_sod_api import queue_pending_approval
@@ -124,7 +124,7 @@ def request_bill_discount(bill_id):
 
 
 @bills_bp.route("/bills/<int:bill_id>/refund-request", methods=["POST"])
-@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
+@require_any_permission("billing.refund.request", "billing.refund.approve")
 def request_bill_refund(bill_id):
     from database.db_manager import get_connection
     from api.governance_sod_api import queue_pending_approval
@@ -182,8 +182,18 @@ def get_simulated_upi_qr(bill_id):
         conn.close()
 
 
-@bills_bp.route("/bills/day-end", methods=["GET", "POST"])
+@bills_bp.route("/bills/day-end", methods=["GET"])
 @require_any_permission("billing.view", "insurance.view")
+def get_cashier_day_end():
+    return cashier_day_end()
+
+
+@bills_bp.route("/bills/day-end", methods=["POST"])
+@require_permission("billing.day_end.reconcile")
+def post_cashier_day_end():
+    return cashier_day_end()
+
+
 def cashier_day_end():
     from datetime import datetime
     from database.db_manager import get_connection, log_audit

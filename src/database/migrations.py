@@ -482,6 +482,46 @@ def _mig_012_dedup_doctors_and_masters(conn):
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_unique ON users(LOWER(TRIM(username)))")
 
 
+def _mig_013_patient_soft_delete_and_nurse_assignments(conn):
+    p_cols = _table_columns(conn, "patients")
+    if p_cols:
+        if "is_active" not in p_cols:
+            conn.execute("ALTER TABLE patients ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+        if "deactivated_at" not in p_cols:
+            conn.execute("ALTER TABLE patients ADD COLUMN deactivated_at TEXT DEFAULT ''")
+        if "deactivated_by" not in p_cols:
+            conn.execute("ALTER TABLE patients ADD COLUMN deactivated_by TEXT DEFAULT ''")
+        if "deactivate_reason" not in p_cols:
+            conn.execute("ALTER TABLE patients ADD COLUMN deactivate_reason TEXT DEFAULT ''")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS nurse_assignments (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            nurse_user_id   INTEGER NOT NULL,
+            department_id   INTEGER NOT NULL,
+            doctor_id       INTEGER,
+            shift           TEXT NOT NULL CHECK(shift IN ('Morning','Evening','Night')),
+            start_date      TEXT NOT NULL,
+            end_date        TEXT,
+            is_active       INTEGER NOT NULL DEFAULT 1,
+            created_by      TEXT NOT NULL DEFAULT 'system',
+            created_at      TEXT NOT NULL,
+            FOREIGN KEY (nurse_user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+            FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE CASCADE,
+            FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE SET NULL
+        )
+    """)
+
+    b_cols = _table_columns(conn, "bills")
+    if b_cols:
+        if "appointment_id" not in b_cols:
+            conn.execute("ALTER TABLE bills ADD COLUMN appointment_id INTEGER")
+        if "idempotency_key" not in b_cols:
+            conn.execute("ALTER TABLE bills ADD COLUMN idempotency_key TEXT DEFAULT ''")
+        if "collection_source" not in b_cols:
+            conn.execute("ALTER TABLE bills ADD COLUMN collection_source TEXT DEFAULT 'billing'")
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -495,6 +535,7 @@ MIGRATIONS = [
     (10, "010_phase5_real_hospital_features", _mig_010_phase5_real_hospital_features),
     (11, "011_safety_and_data_quality_net", _mig_011_safety_and_data_quality_net),
     (12, "012_dedup_doctors_and_masters", _mig_012_dedup_doctors_and_masters),
+    (13, "013_patient_soft_delete_and_nurse_assignments", _mig_013_patient_soft_delete_and_nurse_assignments),
 ]
 
 

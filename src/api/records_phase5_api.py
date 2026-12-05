@@ -153,7 +153,7 @@ def list_consents():
 
 
 @records_phase5_bp.route("/consents", methods=["POST"])
-@require_any_permission("front_office.patient.register", "front_office.appointment.book", "front_office.visitor.manage", "clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage", "inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage", "mrd.record.index", "mrd.certificate.issue")
+@require_permission("compliance.consent.record")
 def create_consent():
     data = request.get_json() or {}
     pid = data.get("patient_id")
@@ -206,7 +206,7 @@ def list_mlc_cases():
 
 
 @records_phase5_bp.route("/mlc", methods=["POST"])
-@require_any_permission("inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage", "clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage", "mrd.record.index", "mrd.certificate.issue")
+@require_any_permission("clinical.mlc.register", "mrd.record.index")
 def flag_mlc_admission():
     data = request.get_json() or {}
     adm_id = data.get("admission_id")
@@ -262,7 +262,7 @@ def list_certificates():
 
 
 @records_phase5_bp.route("/certificates", methods=["POST"])
-@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage", "mrd.record.index", "mrd.certificate.issue")
+@require_any_permission("clinical.certificate.issue", "mrd.certificate.issue")
 def issue_certificate():
     data = request.get_json() or {}
     pid = data.get("patient_id")

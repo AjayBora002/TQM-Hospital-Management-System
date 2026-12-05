@@ -30,7 +30,7 @@ def list_ot_schedules():
 
 
 @ot_bp.route("/ot/schedules", methods=["POST"])
-@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
+@require_any_permission("ot.schedule.manage", "clinical.surgery.request")
 def schedule_surgery():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -83,7 +83,7 @@ def schedule_surgery():
 
 
 @ot_bp.route("/ot/schedules/<int:ot_id>/checklist", methods=["PUT"])
-@require_any_permission("clinical.soap_note.edit_own", "clinical.diagnosis.edit", "clinical.order.acknowledge", "clinical.mar.administer", "clinical.discharge.decide")
+@require_any_permission("ot.checklist.manage", "ot.checklist.fill")
 def update_surgical_checklist(ot_id):
     data = request.get_json() or {}
     pre_op_ok = 1 if data.get("pre_op_checklist_ok") else 0

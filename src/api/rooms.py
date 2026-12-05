@@ -24,7 +24,7 @@ def get_room_choices():
 
 
 @rooms_bp.route("/rooms", methods=["POST"])
-@require_any_permission("inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage")
+@require_permission("admin.masters.manage")
 def create_room():
     data = request.json or {}
     new_id = room_model.add(
@@ -37,7 +37,7 @@ def create_room():
 
 
 @rooms_bp.route("/rooms/<int:room_id>", methods=["PUT"])
-@require_any_permission("inpatient.bed.transfer", "inpatient.bed.status_update", "clinical.mar.administer", "ot.checklist.manage")
+@require_permission("admin.masters.manage")
 def update_room(room_id):
     data = request.json or {}
     room_model.update(

@@ -3,7 +3,7 @@ safety_dqi_api.py -- REST API Blueprint for Phase 6 Safety Net & Data Quality In
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection
-from auth.permissions import require_any_permission
+from auth.permissions import require_permission, require_any_permission
 from models import safety_dqi as safety_model
 from utils.exception_handler import ValidationError
 from utils.masking import mask_abha, mask_pincode, mask_date, mask_amount
@@ -194,7 +194,7 @@ def list_patient_merges():
 
 
 @safety_dqi_bp.route("/dqi/merge-patients", methods=["POST"])
-@require_any_permission("quality.capa.manage", "quality.audit.manage", "quality.safety_net.manage", "admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
+@require_permission("quality.patient_merge.manage")
 def merge_patients_endpoint():
     data = request.get_json() or {}
     try:
@@ -208,7 +208,7 @@ def merge_patients_endpoint():
 
 
 @safety_dqi_bp.route("/dqi/merge-patients/<int:merge_id>/undo", methods=["POST"])
-@require_any_permission("quality.capa.manage", "quality.audit.manage", "quality.safety_net.manage", "admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
+@require_permission("quality.patient_merge.manage")
 def undo_merge_endpoint(merge_id):
     actor = session.get("username", "admin")
     res = safety_model.undo_patient_merge(merge_id, actor=actor)

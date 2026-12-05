@@ -32,7 +32,7 @@ def list_housekeeping_tasks():
 
 
 @support_bp.route("/support/housekeeping", methods=["POST"])
-@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
+@require_any_permission("support.housekeeping.manage", "support.housekeeping.request")
 def create_housekeeping_task():
     data = request.get_json() or {}
     room_id = data.get("room_id")
@@ -63,7 +63,7 @@ def create_housekeeping_task():
 
 
 @support_bp.route("/support/housekeeping/<int:task_id>/complete", methods=["PUT"])
-@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
+@require_permission("support.housekeeping.manage")
 def complete_housekeeping_task(task_id):
     data = request.get_json() or {}
     assigned_to = data.get("assigned_to", "Sanitation Team")
@@ -115,7 +115,7 @@ def list_diet_orders():
 
 
 @support_bp.route("/support/diet-orders", methods=["POST"])
-@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
+@require_any_permission("support.dietetics.manage", "clinical.diet.order", "support.diet.request")
 def prescribe_diet_order():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -134,10 +134,11 @@ def prescribe_diet_order():
     conn = get_connection()
     try:
         cursor = conn.cursor()
+        init_status = "Requested" if session.get("role") == "Nurse" else "Ordered"
         cursor.execute("""
             INSERT INTO diet_orders (patient_id, admission_id, diet_type, meal_type, allergies, calories_kcal, dietitian_notes, status, delivery_date)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'Ordered', ?)
-        """, (patient_id, admission_id, diet_type, meal_type, allergies, calories_kcal, dietitian_notes, delivery_date))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (patient_id, admission_id, diet_type, meal_type, allergies, calories_kcal, dietitian_notes, init_status, delivery_date))
         order_id = cursor.lastrowid
         log_audit(conn, "diet_orders", order_id, "INSERT", f"Prescribed diet plan: {diet_type} for patient {patient_id}", user)
         conn.commit()
@@ -159,7 +160,7 @@ def list_ambulance_trips():
 
 
 @support_bp.route("/support/ambulance-trips", methods=["POST"])
-@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
+@require_permission("support.ambulance.manage")
 def dispatch_ambulance():
     data = request.get_json() or {}
     vehicle_number = data.get("vehicle_number", "").strip()
@@ -213,7 +214,7 @@ def list_biomedical_equipment():
 
 
 @support_bp.route("/support/biomedical", methods=["POST"])
-@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
+@require_permission("support.biomedical.manage")
 def register_equipment():
     data = request.get_json() or {}
     equipment_name = data.get("equipment_name", "").strip()
@@ -263,7 +264,7 @@ def list_facility_tickets():
 
 
 @support_bp.route("/support/facility-tickets", methods=["POST"])
-@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
+@require_any_permission("support.facility_ticket.raise", "support.biomedical.manage", "support.housekeeping.manage")
 def create_facility_ticket():
     data = request.get_json() or {}
     location = data.get("location", "").strip()

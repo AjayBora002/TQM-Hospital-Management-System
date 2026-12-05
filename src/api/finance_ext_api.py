@@ -36,7 +36,7 @@ def list_advance_deposits():
 
 
 @finance_ext_bp.route("/finance/advance-deposits", methods=["POST"])
-@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
+@require_permission("billing.advance.manage")
 def collect_advance_deposit():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -87,7 +87,7 @@ def list_insurance_claims():
 
 
 @finance_ext_bp.route("/finance/insurance-claims", methods=["POST"])
-@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
+@require_permission("insurance.claims.manage")
 def submit_insurance_claim():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -123,7 +123,7 @@ def submit_insurance_claim():
 
 
 @finance_ext_bp.route("/finance/insurance-claims/<int:claim_id>/settle", methods=["PUT"])
-@require_any_permission("billing.payment.take", "billing.day_end.reconcile", "billing.tariff.manage", "insurance.claims.manage")
+@require_permission("insurance.claims.manage")
 def settle_claim(claim_id):
     data = request.get_json() or {}
     approved_amount = float(data.get("approved_amount", 0.0))

@@ -343,7 +343,7 @@ def set_department_incharge(dept_id):
 
 
 @governance_sod_bp.route("/wards/<int:ward_id>/incharge", methods=["POST", "PUT"])
-@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage", "inpatient.bed.transfer", "inpatient.bed.status_update", "clinical.mar.administer", "ot.checklist.manage", "people.staff.manage", "people.shift.manage", "people.leave.manage", "people.nurse_assignment.manage")
+@require_permission("admin.masters.manage")
 def set_ward_incharge(ward_id):
     data = request.get_json() or {}
     user_id = data.get("user_id")

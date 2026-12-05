@@ -44,7 +44,7 @@ def list_radiology_orders():
 
 
 @radiology_bp.route("/radiology/orders", methods=["POST"])
-@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
+@require_permission("diagnostics.radiology.order")
 def order_radiology_scan():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -82,7 +82,7 @@ def order_radiology_scan():
 
 
 @radiology_bp.route("/radiology/orders/<int:order_id>/report", methods=["PUT"])
-@require_any_permission("diagnostics.result.enter", "diagnostics.result.verify", "diagnostics.result.release", "diagnostics.radiology.report", "diagnostics.bloodbank.manage")
+@require_permission("diagnostics.radiology.report")
 def report_radiology_findings(order_id):
     data = request.get_json() or {}
     findings = data.get("findings", "").strip()

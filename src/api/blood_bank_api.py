@@ -53,7 +53,7 @@ def list_blood_donors():
 
 
 @blood_bank_bp.route("/blood-bank/donors", methods=["POST"])
-@require_any_permission("diagnostics.sample.collect", "diagnostics.radiology.order", "diagnostics.bloodbank.manage")
+@require_permission("diagnostics.bloodbank.manage")
 def register_donor():
     data = request.get_json() or {}
     full_name = data.get("full_name", "").strip()
@@ -128,7 +128,7 @@ def list_blood_requests():
 
 
 @blood_bank_bp.route("/blood-bank/requests", methods=["POST"])
-@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
+@require_any_permission("clinical.bloodrequest.create", "diagnostics.bloodbank.manage")
 def request_blood():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -163,7 +163,7 @@ def request_blood():
 
 
 @blood_bank_bp.route("/blood-bank/requests/<int:request_id>/crossmatch", methods=["PUT"])
-@require_any_permission("diagnostics.result.enter", "diagnostics.result.verify", "diagnostics.result.release", "diagnostics.radiology.report", "diagnostics.bloodbank.manage")
+@require_permission("diagnostics.bloodbank.manage")
 def crossmatch_and_issue_blood(request_id):
     data = request.get_json() or {}
     unit_id = data.get("unit_id")

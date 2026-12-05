@@ -157,11 +157,13 @@ def update_appointment(appointment_id):
 
 
 @appointments_bp.route("/appointments/<int:appointment_id>/status", methods=["PUT"])
-@require_any_permission("front_office.patient.edit", "front_office.appointment.edit")
+@require_any_permission("front_office.patient.edit", "front_office.appointment.edit", "opd_desk.checkin")
 def update_appointment_status(appointment_id):
     data = request.json or {}
     new_status = data.get("status")
-    reason = data.get("reason")
+    reason = (data.get("reason") or "").strip()
+    if new_status == "Cancelled" and not reason:
+        return jsonify({"error": "A cancellation reason is required"}), 400
     if not new_status:
         return jsonify({"error": "Missing 'status' in request body."}), 400
     try:
@@ -183,12 +185,6 @@ def get_appointment_history(appointment_id):
     history = appointment_model.get_status_history(appointment_id)
     return jsonify(history)
 
-
-@appointments_bp.route("/appointments/<int:appointment_id>", methods=["DELETE"])
-@require_permission("front_office.appointment.edit")
-def delete_appointment(appointment_id):
-    appointment_model.delete(appointment_id)
-    return jsonify({"status": "deleted"})
 
 
 @appointments_bp.route("/doctors/<int:doctor_id>/slots", methods=["GET"])

@@ -18,7 +18,7 @@ def list_admissions():
 
 
 @admissions_bp.route("/admissions", methods=["POST"])
-@require_any_permission("inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage")
+@require_permission("inpatient.admission.create")
 def admit_patient():
     data = request.get_json() or {}
     user = session.get("username", "front_desk_user")
@@ -38,7 +38,7 @@ def admit_patient():
 
 
 @admissions_bp.route("/admissions/<int:admission_id>/discharge", methods=["POST"])
-@require_any_permission("inpatient.bed.transfer", "inpatient.bed.status_update", "clinical.mar.administer", "ot.checklist.manage")
+@require_permission("inpatient.admission.discharge")
 def discharge_patient(admission_id):
     data = request.get_json() or {}
     user = session.get("username", "front_desk_user")

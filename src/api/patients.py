@@ -74,7 +74,7 @@ def autocomplete_patients():
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT patient_id, full_name, phone FROM patients WHERE full_name LIKE ? LIMIT 8",
+            "SELECT patient_id, full_name, phone FROM patients WHERE COALESCE(is_active, 1) = 1 AND full_name LIKE ? LIMIT 8",
             (f"{prefix}%",)
         ).fetchall()
         return jsonify([{"id": r["patient_id"], "label": f"{r['full_name']} ({r['phone']})"} for r in rows])
@@ -83,7 +83,7 @@ def autocomplete_patients():
 
 
 @patients_bp.route("/patients", methods=["POST"])
-@require_any_permission("front_office.patient.register", "front_office.appointment.book", "front_office.visitor.manage")
+@require_permission("front_office.patient.register")
 def create_patient():
     data = request.json or {}
     name = data.get("full_name", "").strip()
@@ -177,11 +177,38 @@ def update_patient(patient_id):
     return jsonify({"status": "updated"})
 
 
-@patients_bp.route("/patients/<int:patient_id>", methods=["DELETE"])
-@require_permission("front_office.appointment.edit")
-def delete_patient(patient_id):
-    patient_model.delete(patient_id)
-    return jsonify({"status": "deleted"})
+@patients_bp.route("/patients/<int:patient_id>/deactivate", methods=["POST"])
+@require_permission("front_office.patient.deactivate")
+def deactivate_patient(patient_id):
+    """Soft-delete a patient record with mandatory reason and Four-Eyes SoD approval log."""
+    from datetime import datetime
+    data = request.get_json() or {}
+    reason = (data.get("reason") or "").strip()
+    if not reason or len(reason) < 5:
+        return jsonify({"error": "A deactivation reason (>= 5 characters) is required"}), 400
+    actor = session.get("username", "admin")
+    actor_role = session.get("role", "System Administrator")
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    conn = get_connection()
+    try:
+        p = conn.execute("SELECT patient_id, full_name, COALESCE(is_active, 1) as is_active FROM patients WHERE patient_id = ?", (patient_id,)).fetchone()
+        if not p:
+            return jsonify({"error": "Patient not found"}), 404
+        conn.execute(
+            "UPDATE patients SET is_active = 0, deactivated_at = ?, deactivated_by = ?, deactivate_reason = ? WHERE patient_id = ?",
+            (now_iso, actor, reason, patient_id),
+        )
+        conn.execute(
+            "INSERT INTO pending_approvals (entity_type, entity_id, action_type, payload_json, requested_by, requested_role, reason, status, created_at) "
+            "VALUES ('patient', ?, 'deactivate', ?, ?, ?, ?, 'Pending', ?)",
+            (patient_id, f'{{"patient_id": {patient_id}}}', actor, actor_role, reason, now_iso),
+        )
+        from database.db_manager import log_audit
+        log_audit(conn, "patients", patient_id, "DEACTIVATE", f"Soft-deactivated patient '{p['full_name']}': {reason}", actor)
+        conn.commit()
+        return jsonify({"status": "deactivated", "patient_id": patient_id, "pending_second_approver": True}), 200
+    finally:
+        conn.close()
 
 
 @patients_bp.route("/patients/<int:patient_id>/discharge-summary", methods=["GET"])
@@ -319,7 +346,7 @@ def get_patient_timeline(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>/break-glass", methods=["POST"])
-@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
+@require_permission("admin.break_glass.use")
 def break_glass_access(patient_id):
     """Emergency break-glass access with mandatory justification and Compliance review queue logging."""
     from datetime import datetime, timedelta

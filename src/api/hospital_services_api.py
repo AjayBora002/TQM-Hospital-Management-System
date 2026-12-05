@@ -346,7 +346,7 @@ def list_health_packages():
 
 
 @hospital_services_bp.route("/health-packages", methods=["POST"])
-@require_any_permission("front_office.patient.register", "billing.tariff.manage", "admin.masters.manage")
+@require_any_permission("billing.tariff.manage", "admin.masters.manage")
 def create_health_package():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -416,7 +416,7 @@ def list_referrals():
 
 
 @hospital_services_bp.route("/referrals", methods=["POST"])
-@require_any_permission("clinical.order.create", "front_office.appointment.book")
+@require_permission("clinical.referral.create")
 def create_referral():
     data = request.get_json() or {}
     user = session.get("username", "admin")

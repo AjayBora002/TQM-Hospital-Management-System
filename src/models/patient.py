@@ -31,10 +31,10 @@ def list_all(name_filter=""):
     """
     if name_filter:
         like = f"%{name_filter}%"
-        query += " WHERE (p.full_name LIKE ? OR p.uhid LIKE ? OR p.phone LIKE ?) ORDER BY p.patient_id DESC"
+        query += " WHERE COALESCE(p.is_active, 1) = 1 AND (p.full_name LIKE ? OR p.uhid LIKE ? OR p.phone LIKE ?) ORDER BY p.patient_id DESC"
         rows = conn.execute(query, (like, like, like)).fetchall()
     else:
-        query += " ORDER BY p.patient_id DESC"
+        query += " WHERE COALESCE(p.is_active, 1) = 1 ORDER BY p.patient_id DESC"
         rows = conn.execute(query).fetchall()
     conn.close()
     return rows

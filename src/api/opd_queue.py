@@ -18,7 +18,7 @@ def get_today_queue():
 
 
 @opd_queue_bp.route("/opd-queue/token", methods=["POST"])
-@require_any_permission("front_office.patient.register", "front_office.appointment.book", "front_office.visitor.manage")
+@require_any_permission("front_office.patient.register", "opd_desk.token.issue")
 def issue_token():
     data = request.get_json() or {}
     pat_id = int(data.get("patient_id"))

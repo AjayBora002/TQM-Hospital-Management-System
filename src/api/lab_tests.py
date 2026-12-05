@@ -39,7 +39,7 @@ def get_lab_test(test_id):
 
 
 @lab_tests_bp.route("/lab-tests", methods=["POST"])
-@require_any_permission("diagnostics.sample.collect", "diagnostics.radiology.order", "diagnostics.bloodbank.manage")
+@require_permission("diagnostics.lab.order")
 def order_lab_test():
     data = request.get_json() or {}
     user = session.get("username", "doctor")
