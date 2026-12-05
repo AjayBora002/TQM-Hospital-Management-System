@@ -319,58 +319,61 @@ def _get_user_ward_ids(conn, user_id):
 
 
 def _build_welcome_links(role: str) -> dict:
-    from auth.permissions import get_user_permissions, get_user_fine_permissions, TAB_REQUIRED_FINE_PERMS
+    from auth.permissions import get_user_fine_permissions, TAB_REQUIRED_FINE_PERMS
     from config import get_role_landing_tab
 
-    module_nav = {
-        "front_office": ("Patients & Appointments", "patients"),
-        "clinical": ("Clinical EMR & Orders", "emr"),
-        "diagnostics": ("Lab & Diagnostics", "lab"),
-        "inpatient": ("Bed Board & Nursing", "bedboard"),
-        "opd_desk": ("OPD Token Desk", "opd-desk"),
-        "formulary": ("Drug Formulary", "formulary"),
-        "finance": ("Billing & Insurance", "billing"),
-        "support_services": ("Support Operations", "housekeeping"),
-        "people": ("Staff & Shifts", "staff"),
-        "quality": ("NABH Audits & Quality", "audit"),
-        "admin": ("System Admin & Users", "users"),
-        "mrd": ("Medical Records (MRD)", "mrd"),
-        "mortuary": ("Mortuary Register", "mortuary"),
-        "cssd": ("CSSD Sterilization", "cssd"),
-        "laundry": ("Laundry & Linen", "laundry"),
-        "infection_control": ("Infection Control", "infection-control"),
-        "dialysis": ("Dialysis Unit", "dialysis"),
-        "maternity": ("Maternity & Nursery", "maternity"),
-        "physiotherapy": ("Physiotherapy", "physiotherapy"),
-        "health_packages": ("Health Packages", "health-packages"),
-        "vaccination": ("Immunization", "vaccination"),
-        "referrals": ("Referrals Desk", "referrals"),
-        "feedback": ("Patient Feedback", "patient-feedback"),
-        "telemedicine": ("Telemedicine", "telemedicine"),
-        "security": ("Security Gate Log", "security-log"),
-        "mm_reviews": ("M&M Reviews", "mm-reviews"),
-        "safety_checklists": ("Facility Safety Checklists", "safety-checklists"),
-        "patient_portal": ("Patient Self-Service Portal", "portal"),
-    }
-    perms = get_user_permissions(role)
+    candidate_tabs = [
+        ("patients", "Patients & UHID", "front_office"),
+        ("appointments", "Appointments", "front_office"),
+        ("doctors", "Doctors Directory", "front_office"),
+        ("opd-desk", "OPD Token Desk", "opd_desk"),
+        ("visitors", "Visitor Passes", "front_office"),
+        ("emr", "Clinical EMR", "clinical"),
+        ("prescriptions", "Prescriptions", "clinical"),
+        ("orders", "Clinical Orders", "clinical"),
+        ("care-team", "My Care Team", "clinical"),
+        ("triage", "Triage & Vitals", "clinical"),
+        ("emergency", "Emergency & Trauma", "clinical"),
+        ("ot", "Operation Theatre", "ot"),
+        ("safety-checklists", "Safety Checklists", "safety_checklists"),
+        ("lab", "Laboratory (LIS)", "diagnostics"),
+        ("radiology", "Radiology & PACS", "diagnostics"),
+        ("bloodbank", "Blood Bank", "diagnostics"),
+        ("bedboard", "Bed Board Matrix", "inpatient"),
+        ("nursing", "Nursing & MAR", "inpatient"),
+        ("my-assignments", "My Assignments", "inpatient"),
+        ("billing", "Invoices & Billing", "finance"),
+        ("advances", "Advance Deposits", "finance"),
+        ("insurance", "Insurance / TPA", "finance"),
+        ("housekeeping", "Housekeeping", "support_services"),
+        ("dietetics", "Diet & Nutrition", "support_services"),
+        ("ambulance", "Ambulance Fleet", "support_services"),
+        ("biomedical", "Biomedical Assets", "support_services"),
+        ("facility", "Store & Facility", "support_services"),
+        ("cssd", "CSSD Sterilization", "cssd"),
+        ("laundry", "Laundry & Linen", "laundry"),
+        ("mortuary", "Mortuary Register", "mortuary"),
+        ("security-log", "Security Gate Log", "security"),
+        ("infection-control", "Infection Control", "infection_control"),
+        ("physiotherapy", "Physiotherapy", "physiotherapy"),
+        ("dialysis", "Dialysis Unit", "dialysis"),
+        ("maternity", "Maternity & Nursery", "maternity"),
+        ("telemedicine", "Telemedicine", "telemedicine"),
+        ("mrd", "Medical Records (MRD)", "mrd"),
+        ("staff", "Staff & Shifts", "people"),
+        ("nurse-assignments", "Nurse Assignments", "people"),
+        ("audit", "Audit & Compliance", "quality"),
+        ("capa", "Incidents & CAPA", "quality"),
+        ("users", "User Accounts", "admin"),
+        ("portal", "Patient Portal", "patient_portal"),
+    ]
     fine_set = set(get_user_fine_permissions(role) or [])
     links = []
-    seen_tabs = set()
-    for mod in perms:
-        if mod in module_nav:
-            label, tab = module_nav[mod]
-            reqs = TAB_REQUIRED_FINE_PERMS.get(tab, [])
-            if reqs and not any(p in fine_set for p in reqs):
-                continue
-            if tab not in seen_tabs:
-                seen_tabs.add(tab)
-                links.append({"module": mod, "label": label, "tab": tab})
-    if "ot" not in seen_tabs and any(p in fine_set for p in TAB_REQUIRED_FINE_PERMS.get("ot", [])):
-        seen_tabs.add("ot")
-        links.append({"module": "ot", "label": "Operation Theatre", "tab": "ot"})
-    if "safety-checklists" not in seen_tabs and any(p in fine_set for p in TAB_REQUIRED_FINE_PERMS.get("safety-checklists", [])):
-        seen_tabs.add("safety-checklists")
-        links.append({"module": "safety_checklists", "label": "Facility Safety Checklists", "tab": "safety-checklists"})
+    for tab, label, mod in candidate_tabs:
+        reqs = TAB_REQUIRED_FINE_PERMS.get(tab, [])
+        if reqs and not any(p in fine_set for p in reqs):
+            continue
+        links.append({"module": mod, "label": label, "tab": tab})
     return {
         "role": role,
         "landing_tab": get_role_landing_tab(role),
