@@ -2139,7 +2139,7 @@ const TAB_REQUIRED_FINE_PERMS = {
     'opd-desk': ['opd_desk.queue.view'],
     'visitors': ['front_office.visitor.manage'],
     'health-packages': ['billing.tariff.manage', 'admin.masters.manage'],
-    'referrals': ['clinical.order.create'],
+    'referrals': ['clinical.referral.create'],
     'triage': ['clinical.triage.manage', 'clinical.vitals.record'],
     'emr': ['clinical.soap_note.create', 'clinical.soap_note.view', 'clinical.consultation.manage'],
     'prescriptions': ['clinical.prescription.create', 'clinical.prescription.view'],
@@ -2166,7 +2166,7 @@ const TAB_REQUIRED_FINE_PERMS = {
     'billing': ['billing.view', 'patient_portal.self.pay'],
     'advances': ['billing.advance.manage'],
     'insurance': ['insurance.view', 'insurance.claims.manage'],
-    'housekeeping': ['support.housekeeping.manage'],
+    'housekeeping': ['support.housekeeping.manage', 'support.housekeeping.request'],
     'dietetics': ['support.dietetics.manage'],
     'ambulance': ['support.ambulance.manage'],
     'biomedical': ['support.biomedical.manage'],
@@ -2197,7 +2197,10 @@ const TAB_REQUIRED_FINE_PERMS = {
     'tariffs': ['billing.tariff.manage', 'admin.masters.manage'],
     'formulary': ['admin.masters.manage', 'clinical.prescription.view'],
     'backup': ['admin.backups.manage'],
-    'portal': ['patient_portal.self.view']
+    'portal': ['patient_portal.self.view'],
+    'care-team': ['clinical.care_team.view'],
+    'my-assignments': ['clinical.my_assignments.view'],
+    'nurse-assignments': ['people.nurse_assignment.manage']
 };
 
 function isTabPermittedByFinePerms(tab) {
