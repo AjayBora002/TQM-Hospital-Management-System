@@ -319,7 +319,7 @@ def _get_user_ward_ids(conn, user_id):
 
 
 def _build_welcome_links(role: str) -> dict:
-    from auth.permissions import get_user_permissions
+    from auth.permissions import get_user_permissions, get_user_fine_permissions, TAB_REQUIRED_FINE_PERMS
     from config import get_role_landing_tab
 
     module_nav = {
@@ -353,14 +353,24 @@ def _build_welcome_links(role: str) -> dict:
         "patient_portal": ("Patient Self-Service Portal", "portal"),
     }
     perms = get_user_permissions(role)
+    fine_set = set(get_user_fine_permissions(role) or [])
     links = []
     seen_tabs = set()
     for mod in perms:
         if mod in module_nav:
             label, tab = module_nav[mod]
+            reqs = TAB_REQUIRED_FINE_PERMS.get(tab, [])
+            if reqs and not any(p in fine_set for p in reqs):
+                continue
             if tab not in seen_tabs:
                 seen_tabs.add(tab)
                 links.append({"module": mod, "label": label, "tab": tab})
+    if "ot" not in seen_tabs and any(p in fine_set for p in TAB_REQUIRED_FINE_PERMS.get("ot", [])):
+        seen_tabs.add("ot")
+        links.append({"module": "ot", "label": "Operation Theatre", "tab": "ot"})
+    if "safety-checklists" not in seen_tabs and any(p in fine_set for p in TAB_REQUIRED_FINE_PERMS.get("safety-checklists", [])):
+        seen_tabs.add("safety-checklists")
+        links.append({"module": "safety_checklists", "label": "Facility Safety Checklists", "tab": "safety-checklists"})
     return {
         "role": role,
         "landing_tab": get_role_landing_tab(role),

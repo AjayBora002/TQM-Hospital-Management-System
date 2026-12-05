@@ -511,6 +511,43 @@ def _mig_013_patient_soft_delete_and_nurse_assignments(conn):
             FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE SET NULL
         )
     """)
+    na_cols = _table_columns(conn, "nurse_assignments")
+    canonical_na = {"id", "nurse_user_id", "department_id", "doctor_id", "shift", "start_date", "end_date", "is_active", "created_by", "created_at"}
+    if na_cols and not canonical_na.issubset(na_cols):
+        conn.execute("DROP TABLE IF EXISTS nurse_assignments_new")
+        conn.execute("""
+            CREATE TABLE nurse_assignments_new (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                nurse_user_id   INTEGER NOT NULL,
+                department_id   INTEGER NOT NULL,
+                doctor_id       INTEGER,
+                shift           TEXT NOT NULL CHECK(shift IN ('Morning','Evening','Night')),
+                start_date      TEXT NOT NULL,
+                end_date        TEXT,
+                is_active       INTEGER NOT NULL DEFAULT 1,
+                created_by      TEXT NOT NULL DEFAULT 'system',
+                created_at      TEXT NOT NULL,
+                FOREIGN KEY (nurse_user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+                FOREIGN KEY (department_id) REFERENCES departments(department_id) ON DELETE CASCADE,
+                FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE SET NULL
+            )
+        """)
+        id_expr = "id" if "id" in na_cols else ("assignment_id" if "assignment_id" in na_cols else "rowid")
+        dept_expr = "COALESCE(department_id, 1)" if "department_id" in na_cols else "COALESCE((SELECT department_id FROM departments LIMIT 1), 1)"
+        doc_expr = "doctor_id" if "doctor_id" in na_cols else "NULL"
+        shift_expr = "CASE WHEN shift = 'Day' THEN 'Morning' WHEN shift IN ('Morning','Evening','Night') THEN shift ELSE 'Morning' END" if "shift" in na_cols else "'Morning'"
+        start_expr = "COALESCE(start_date, date('now'))" if "start_date" in na_cols else ("COALESCE(effective_from, date('now'))" if "effective_from" in na_cols else "date('now')")
+        end_expr = "end_date" if "end_date" in na_cols else ("effective_to" if "effective_to" in na_cols else "NULL")
+        active_expr = "COALESCE(is_active, 1)" if "is_active" in na_cols else "1"
+        cby_expr = "COALESCE(created_by, 'system')" if "created_by" in na_cols else ("COALESCE(CAST(assigned_by AS TEXT), 'system')" if "assigned_by" in na_cols else "'system'")
+        cat_expr = "COALESCE(created_at, datetime('now'))" if "created_at" in na_cols else "datetime('now')"
+        conn.execute(f"""
+            INSERT INTO nurse_assignments_new (id, nurse_user_id, department_id, doctor_id, shift, start_date, end_date, is_active, created_by, created_at)
+            SELECT {id_expr}, nurse_user_id, {dept_expr}, {doc_expr}, {shift_expr}, {start_expr}, {end_expr}, {active_expr}, {cby_expr}, {cat_expr}
+            FROM nurse_assignments
+        """)
+        conn.execute("DROP TABLE nurse_assignments")
+        conn.execute("ALTER TABLE nurse_assignments_new RENAME TO nurse_assignments")
 
     b_cols = _table_columns(conn, "bills")
     if b_cols:

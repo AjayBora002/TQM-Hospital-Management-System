@@ -140,6 +140,7 @@ def main():
     args = ap.parse_args()
 
     from database import db_manager
+    db_manager._hash_pw = lambda pw: "audit-hash"
     db_manager.init_db()
     import web_app
     app = getattr(web_app, "app", None) or web_app.create_app()

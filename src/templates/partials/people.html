@@ -135,9 +135,9 @@
             <div class="card" style="margin-bottom:14px;">
                 <form id="nurseAssignForm" onsubmit="window.hmsCreateNurseAssignment && window.hmsCreateNurseAssignment(event)" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
                     <div><label>Nurse User ID</label><input type="number" id="naNurseId" min="1" required placeholder="e.g. 5" /></div>
-                    <div><label>Doctor ID</label><input type="number" id="naDoctorId" min="1" required placeholder="e.g. 1" /></div>
-                    <div><label>Shift</label><select id="naShift"><option value="Day">Day</option><option value="Evening">Evening</option><option value="Night">Night</option></select></div>
-                    <div><label>Ward ID (opt)</label><input type="number" id="naWardId" min="1" placeholder="Optional" /></div>
+                    <div><label>Department ID</label><input type="number" id="naDeptId" min="1" required placeholder="e.g. 1" /></div>
+                    <div><label>Doctor ID (opt)</label><input type="number" id="naDoctorId" min="1" placeholder="Optional" /></div>
+                    <div><label>Shift</label><select id="naShift"><option value="Morning">Morning</option><option value="Evening">Evening</option><option value="Night">Night</option></select></div>
                     <button type="submit" class="btn btn-primary btn-sm">Assign Nurse</button>
                 </form>
                 <div id="naUncoveredWarning" style="margin-top:8px; font-size:0.85rem; color:var(--text-muted);"></div>
@@ -146,7 +146,7 @@
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr><th>ID</th><th>Nurse</th><th>Doctor</th><th>Shift</th><th>Ward</th><th>Status</th><th>Action</th></tr>
+                            <tr><th>ID</th><th>Nurse</th><th>Department</th><th>Doctor</th><th>Shift</th><th>Status</th><th>Action</th></tr>
                         </thead>
                         <tbody id="nurseAssignmentsTableBody">
                             <tr><td colspan="7" class="empty-state-cell">Loading nurse assignments...</td></tr>

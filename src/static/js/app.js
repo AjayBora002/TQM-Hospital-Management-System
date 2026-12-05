@@ -830,7 +830,7 @@ function renderRoleSpecificDashboard(container, stats) {
         ], rep.items || [], 'View All Reports', 'portal'));
     } else {
         const wm = w.welcome_modules || { permitted_modules: [] };
-        const links = wm.permitted_modules || [];
+        const links = (wm.permitted_modules || []).filter(m => !m.tab || isTabPermittedByFinePerms(m.tab));
         const cardsHtml = links.map(m => `
             <button type="button" class="welcome-module-card" onclick="switchTab('${escapeHtml(m.tab)}')">
                 <div style="font-size:0.75rem; color:var(--color-primary); font-weight:700; text-transform:uppercase;">Permitted Module</div>
@@ -5075,7 +5075,7 @@ window.hmsLoadCareTeam = async function() {
     const rows = res.ok ? await res.json() : [];
     tbody.innerHTML = (!Array.isArray(rows) || !rows.length)
         ? '<tr><td colspan="5" class="empty-state-cell">No nurses assigned yet.</td></tr>'
-        : rows.map(r => `<tr><td>${escapeHtml(r.nurse_name || r.nurse_username)}</td><td>${escapeHtml(r.shift)}</td><td>${escapeHtml(r.ward_name || '-')}</td><td>${escapeHtml(r.effective_from || '')}</td><td><span class="badge badge-success">Active</span></td></tr>`).join('');
+        : rows.map(r => `<tr><td>${escapeHtml(r.nurse_name || r.nurse_username)}</td><td>${escapeHtml(r.shift)}</td><td>${escapeHtml(r.department_name || '-')}</td><td>${escapeHtml(r.start_date || '')}</td><td><span class="badge ${r.on_leave ? 'badge-warning' : 'badge-success'}">${r.on_leave ? 'On Leave' : 'Active'}</span></td></tr>`).join('');
 };
 
 window.hmsLoadMyAssignments = async function() {
@@ -5084,8 +5084,8 @@ window.hmsLoadMyAssignments = async function() {
     const res = await fetch('/api/nurse-assignments/mine');
     const rows = res.ok ? await res.json() : [];
     tbody.innerHTML = (!Array.isArray(rows) || !rows.length)
-        ? '<tr><td colspan="6" class="empty-state-cell">No active assignments.</td></tr>'
-        : rows.map(r => `<tr><td>${escapeHtml(r.doctor_name || '')}</td><td>${escapeHtml(r.department || '')}</td><td>${escapeHtml(r.ward_name || '-')}</td><td>${escapeHtml(r.shift)}</td><td>${escapeHtml(r.effective_from || '')}</td><td><span class="badge badge-info">Active</span></td></tr>`).join('');
+        ? '<tr><td colspan="5" class="empty-state-cell">No active assignments.</td></tr>'
+        : rows.map(r => `<tr><td>${escapeHtml(r.doctor_name || '-')}</td><td>${escapeHtml(r.department_name || '-')}</td><td>${escapeHtml(r.shift)}</td><td>${escapeHtml(r.start_date || '')}</td><td><span class="badge badge-info">Active</span></td></tr>`).join('');
 };
 
 window.hmsLoadNurseAssignments = async function() {
@@ -5101,17 +5101,17 @@ window.hmsLoadNurseAssignments = async function() {
     }
     tbody.innerHTML = !rows.length
         ? '<tr><td colspan="7" class="empty-state-cell">No nurse assignments found.</td></tr>'
-        : rows.map(r => `<tr><td>#${r.assignment_id}</td><td>${escapeHtml(r.nurse_name || r.nurse_username)}</td><td>${escapeHtml(r.doctor_name || '')}</td><td>${escapeHtml(r.shift)}</td><td>${escapeHtml(r.ward_name || '-')}</td><td>${r.is_active ? 'Active' : 'Ended'}</td><td>${r.is_active ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.hmsEndNurseAssignment(${r.assignment_id})">End</button>` : '-'}</td></tr>`).join('');
+        : rows.map(r => `<tr><td>#${r.id}</td><td>${escapeHtml(r.nurse_name || r.nurse_username)}</td><td>${escapeHtml(r.department_name || '-')}</td><td>${escapeHtml(r.doctor_name || '-')}</td><td>${escapeHtml(r.shift)}</td><td>${r.is_active ? 'Active' : 'Ended'}</td><td>${r.is_active ? `<button type="button" class="btn btn-danger btn-sm" onclick="window.hmsEndNurseAssignment(${r.id})">End</button>` : '-'}</td></tr>`).join('');
 };
 
 window.hmsCreateNurseAssignment = async function(e) {
     e.preventDefault();
     const nurse_user_id = Number(document.getElementById('naNurseId').value);
-    const doctor_id = Number(document.getElementById('naDoctorId').value);
+    const department_id = Number(document.getElementById('naDeptId').value);
+    const docVal = document.getElementById('naDoctorId').value;
     const shift = document.getElementById('naShift').value;
-    const wardVal = document.getElementById('naWardId').value;
-    const payload = { nurse_user_id, doctor_id, shift };
-    if (wardVal) payload.ward_id = Number(wardVal);
+    const payload = { nurse_user_id, department_id, shift };
+    if (docVal) payload.doctor_id = Number(docVal);
     const res = await fetch('/api/nurse-assignments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -5235,6 +5235,27 @@ function renderRoleWorkspace(user) {
                 ['portal', 'Health Records', 'My Records', 'Review diagnosis, tests, prescriptions →'],
                 ['appointments', 'Appointments', 'View Schedule', 'Check consultation bookings →'],
                 ['billing', 'Billing & Receipts', 'Invoices', 'View statement and payment history →']
+            ]
+        },
+        'OT Manager': {
+            title: `OT Suite Command · ${user.full_name || user.username}`,
+            sub: 'Theatre Scheduling · WHO Surgical Checklists · Scoped Patient Summary',
+            status: 'OT Coordinator',
+            tone: 'badge-info',
+            cards: [
+                ['ot', 'Operation Theatre', 'OT Schedule', 'Manage theatre slots and surgical status →'],
+                ['safety-checklists', 'Safety Checklists', 'WHO Checklists', 'Sign-In, Time-Out & Sign-Out compliance →'],
+                ['patients', 'OT Patients', 'Scoped Patients', 'Review OT-scheduled patient records →']
+            ]
+        },
+        'Physiotherapist': {
+            title: `Physiotherapy & Rehab · ${user.full_name || user.username}`,
+            sub: 'Rehabilitation Sessions · Mobility Assessments · Scoped Patients',
+            status: 'Rehab Active',
+            tone: 'badge-info',
+            cards: [
+                ['physiotherapy', 'Physiotherapy', 'Rehab Sessions', 'Manage physiotherapy & rehab plans →'],
+                ['patients', 'Patients', 'Scoped Patients', 'View assigned rehab patients →']
             ]
         }
     };

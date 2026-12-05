@@ -115,3 +115,62 @@ def update_surgical_checklist(ot_id):
     finally:
         conn.close()
 
+
+@ot_bp.route("/ot/schedules/<int:ot_id>/status", methods=["PUT"])
+@require_permission("ot.schedule.manage")
+def update_ot_schedule_status(ot_id):
+    data = request.get_json() or {}
+    new_status = (data.get("status") or "").strip()
+    ot_room = (data.get("ot_room") or "").strip()
+    scheduled_start = (data.get("scheduled_start") or "").strip()
+    scheduled_end = (data.get("scheduled_end") or "").strip()
+    reason = (data.get("reason") or "").strip()
+    user = session.get("username", "ot_manager")
+
+    allowed_statuses = ("Scheduled", "In Progress", "Completed", "Cancelled", "Delayed")
+    if new_status and new_status not in allowed_statuses:
+        raise ValidationError(f"Invalid OT status '{new_status}'", field="status")
+    if new_status == "Cancelled" and not reason:
+        raise ValidationError("Cancellation reason is required", field="reason")
+
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM ot_schedules WHERE ot_id = ?", (ot_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "OT schedule not found"}), 404
+
+        target_room = ot_room or row["ot_room"]
+        target_start = scheduled_start or row["scheduled_start"]
+        target_end = scheduled_end or row["scheduled_end"]
+        target_status = new_status or row["status"]
+
+        if target_status != "Cancelled" and (ot_room or scheduled_start or scheduled_end):
+            conflict = conn.execute(
+                """
+                SELECT ot_id FROM ot_schedules
+                WHERE ot_room = ? AND status != 'Cancelled' AND ot_id != ?
+                  AND NOT (scheduled_end <= ? OR scheduled_start >= ?)
+                """,
+                (target_room, ot_id, target_start, target_end),
+            ).fetchone()
+            if conflict:
+                raise ValidationError(f"OT Suite '{target_room}' already has a scheduled surgical procedure during this time slot.", field="ot_room")
+
+        notes = row["notes"] or ""
+        if reason:
+            notes = (notes + f" [{target_status}: {reason}]").strip()
+
+        conn.execute(
+            """
+            UPDATE ot_schedules
+            SET ot_room = ?, scheduled_start = ?, scheduled_end = ?, status = ?, notes = ?
+            WHERE ot_id = ?
+            """,
+            (target_room, target_start, target_end, target_status, notes, ot_id),
+        )
+        log_audit(conn, "ot_schedules", ot_id, "UPDATE", f"OT #{ot_id} updated to {target_status} ({target_room} {target_start}-{target_end})", user)
+        conn.commit()
+        return jsonify({"ot_id": ot_id, "status": target_status, "ot_room": target_room, "scheduled_start": target_start, "scheduled_end": target_end}), 200
+    finally:
+        conn.close()
+

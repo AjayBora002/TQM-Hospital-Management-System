@@ -2465,26 +2465,48 @@ def seed_demo_sample_data():
                     (uname, nurse_pw, urole, ufull, uemail, now_str),
                 )
 
-        na_count = conn.execute("SELECT COUNT(*) AS c FROM nurse_assignments").fetchone()["c"]
-        if na_count == 0:
-            nurse_rows = conn.execute(
-                "SELECT user_id, username FROM users WHERE username IN ('nurse', 'nurse_2', 'nurse_3', 'nurse_4')"
-            ).fetchall()
-            nmap = {r["username"]: r["user_id"] for r in nurse_rows}
-            admin_row = conn.execute("SELECT user_id FROM users WHERE username = 'admin' LIMIT 1").fetchone()
-            assigned_by = admin_row["user_id"] if admin_row else None
-            seed_na = [
-                (nmap.get("nurse"), d1, None, "Day", now_str, assigned_by),
-                (nmap.get("nurse_2"), d1, None, "Night", now_str, assigned_by),
-                (nmap.get("nurse_3"), d2, None, "Day", now_str, assigned_by),
-                (nmap.get("nurse_4"), d2, None, "Evening", now_str, assigned_by),
-            ]
-            for nid, doc_id, wid, sh, eff, aby in seed_na:
-                if nid and doc_id:
+        nurse_rows = conn.execute(
+            "SELECT user_id, username FROM users WHERE username IN ('nurse', 'nurse_2', 'nurse_3', 'nurse_4')"
+        ).fetchall()
+        nmap = {r["username"]: r["user_id"] for r in nurse_rows}
+
+        def _doc_dept_id(doc_id):
+            if not doc_id:
+                return None
+            row = conn.execute(
+                """
+                SELECT dp.department_id
+                FROM doctors doc
+                JOIN departments dp ON LOWER(TRIM(dp.name)) = LOWER(TRIM(doc.department))
+                WHERE doc.doctor_id = ?
+                LIMIT 1
+                """,
+                (doc_id,),
+            ).fetchone()
+            if row:
+                return row["department_id"]
+            fallback = conn.execute("SELECT department_id FROM departments ORDER BY department_id LIMIT 1").fetchone()
+            return fallback["department_id"] if fallback else None
+
+        dept1 = _doc_dept_id(d1)
+        dept2 = _doc_dept_id(d2) or dept1
+        seed_na = [
+            (nmap.get("nurse"), dept1, d1, "Morning"),
+            (nmap.get("nurse_2"), dept1, d1, "Night"),
+            (nmap.get("nurse_3"), dept2, d2, "Morning"),
+            (nmap.get("nurse_4"), dept2, d2, "Evening"),
+        ]
+        for nid, dep_id, doc_id, sh in seed_na:
+            if nid and dep_id and doc_id:
+                exists_na = conn.execute(
+                    "SELECT 1 FROM nurse_assignments WHERE nurse_user_id = ? AND department_id = ? AND shift = ? AND COALESCE(is_active, 1) = 1 LIMIT 1",
+                    (nid, dep_id, sh),
+                ).fetchone()
+                if not exists_na:
                     conn.execute(
-                        "INSERT INTO nurse_assignments (nurse_user_id, doctor_id, ward_id, shift, effective_from, assigned_by, is_active, created_at) "
-                        "VALUES (?,?,?,?,?,?,1,?)",
-                        (nid, doc_id, wid, sh, eff, aby, now_str),
+                        "INSERT INTO nurse_assignments (nurse_user_id, department_id, doctor_id, shift, start_date, end_date, is_active, created_by, created_at) "
+                        "VALUES (?,?,?,?,?,NULL,1,'system',?)",
+                        (nid, dep_id, doc_id, sh, today_str, now_str),
                     )
 
         conn.commit()
