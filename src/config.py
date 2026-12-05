@@ -126,6 +126,7 @@ VITALS_RANGES = {
 # ---- Authentication & Role Management --------------------------------------
 USER_ROLES = [
     "System Administrator",
+    "Hospital Administrator",
     "Hospital Manager",
     "Hospital Owner",
     "Finance Admin",
@@ -200,6 +201,7 @@ def is_demo_mode() -> bool:
 ROLE_LANDING = {
     "System Administrator": "dashboard",
     "Admin": "dashboard",
+    "Hospital Administrator": "approvals",
     "Hospital Manager": "dashboard",
     "Hospital Owner": "dashboard",
     "Finance Admin": "billing",
@@ -294,6 +296,16 @@ DASHBOARD_WIDGETS = {
         "open_capa",
         "defect_pareto",
     ],
+    "Hospital Administrator": [
+        "total_patients",
+        "total_doctors",
+        "scheduled_appts",
+        "available_rooms",
+        "opd_queue_waiting",
+        "bed_occupancy",
+        "appointment_status_breakdown",
+        "room_status_breakdown",
+    ],
     "Hospital Manager": [
         "total_patients",
         "total_doctors",
@@ -378,6 +390,7 @@ DASHBOARD_TITLES = {
     "Lab Technician": "Lab Overview",
     "Cashier": "Billing & Collections Overview",
     "Quality Manager": "Quality & TQM Overview",
+    "Hospital Administrator": "Hospital Administration & Approvals Overview",
     "Hospital Manager": "Hospital Operations Overview",
     "System Administrator": "System Administration & Security Overview",
     "Hospital Owner": "Executive Summary (Non-PII Level 1)",
@@ -564,6 +577,11 @@ ROLE_UI_METADATA = {
         "group": "Administration",
         "icon": "shield",
         "description": "Manage users, roles, technical configuration, backups, and security logs (clinical PII masked).",
+    },
+    "Hospital Administrator": {
+        "group": "Administration",
+        "icon": "building",
+        "description": "Department setup, staff rosters, nurse assignments, and operational approvals.",
     },
     "Hospital Manager": {
         "group": "Administration",

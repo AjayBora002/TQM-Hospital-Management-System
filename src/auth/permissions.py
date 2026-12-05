@@ -46,6 +46,7 @@ ALL_ROLES = [
     "Mortuary Attendant",
     "CSSD Technician",
     "Infection Control Nurse",
+    "Quality Manager",
     "Patient",
 ]
 
