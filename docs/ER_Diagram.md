@@ -186,4 +186,19 @@ erDiagram
         string status
         datetime logged_at
     }
+
+    NURSE_ASSIGNMENTS {
+        int assignment_id PK
+        int nurse_user_id FK
+        int doctor_id FK
+        int ward_id FK
+        string shift
+        datetime effective_from
+        datetime effective_to
+        int assigned_by FK
+        int is_active
+    }
 ```
+
+> **Patient Soft-Delete Columns (`PATIENTS`):** `is_active` (default 1), `deactivated_at`, `deactivated_by`, `deactivate_reason`.  
+> **Consultation Fee Columns (`BILLS`):** `appointment_id`, `idempotency_key`, `collection_source`.

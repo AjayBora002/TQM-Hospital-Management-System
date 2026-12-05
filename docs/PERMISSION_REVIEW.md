@@ -46,3 +46,13 @@
 | **Receptionist** | Restored `opd_desk.checkin` & `opd_desk.queue.view`; trimmed `health-packages` & `referrals` from sidebar; My Tasks set to `Register patient`, `Book appointment`, `Issue visitor pass` |
 | **System Administrator** | Added `admin.masters.manage` alignment on `/api/health-packages`; removed unfiltered fallback quick-links |
 | **All 34 Roles** | Added `CORE_TASKS` + `validate_role_core_tasks()` startup check (`0` errors) and filtered `renderRoleWorkspace()` quick-links via `isTabPermittedByFinePerms()` |
+
+## RBAC Hardening Audit (`scripts/rbac_audit.py`)
+
+| Metric | Before Hardening | After Hardening |
+|---|---|---|
+| Total Roles Audited | 34 | 34 |
+| API Routes with Permission Gate | 297 | 306 |
+| Undeclared Routes | 0 | 0 |
+| `scripts/rbac_audit.py` Failures | 159 | 0 |
+| Key Controls Added | Legacy `@require_permission` module-level fallback; hard-delete routes; fail-open scope | Pure fine-grained decorators; read-only runtime guard; soft-deactivate SoD; domain-split support & clinical keys; `nurse_assignments`; front-desk fee collection; patient portal self-service |

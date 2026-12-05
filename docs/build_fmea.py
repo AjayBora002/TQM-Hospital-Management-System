@@ -123,6 +123,31 @@ rows = [
     [20, "Authorship & Master Data Integrity", "Duplicate doctors, test records in demo DB, or wrong prescriber recorded", "Corrupted attribution, cluttered booking dropdowns, and leaked test artifacts",
      "Client-supplied doctor_id trusted, non-idempotent doctor seeding, Playwright tests writing to live hms.db", "Server-side session authorship (403 on mismatch), _mig_012 dedup + UNIQUE indexes, HMS_DB_PATH temp isolation & --reset-demo",
      9, 5, 6, None, 9, 1, 1, None, None],
+
+    # 21. Patient Hard Delete
+    [21, "Data Retention & SoD", "Hard deletion of patient master or appointment history", "Permanent loss of medico-legal/billing trail and orphaned clinical records",
+     "DELETE /api/patients/<id> and DELETE /api/appointments/<id> endpoints", "Removed hard-delete routes; added SoD-approved soft deactivate (is_active=0) & mandatory-reason cancellation",
+     10, 4, 5, None, 10, 1, 1, None, None],
+
+    # 22. Support-Domain Bleed
+    [22, "Support Domain Isolation", "Cross-domain mutation across housekeeping, dietetics, biomedical, ambulance, and store", "Unauthorized operational dispatch or inventory manipulation",
+     "Shared support_services bundle granted to multiple support roles", "Domain-specific keys (support.ambulance.manage, support.biomedical.manage, support.dietetics.manage, support.housekeeping.manage, support.store.manage)",
+     8, 5, 5, None, 8, 1, 1, None, None],
+
+    # 23. Nurse Acting as Admin
+    [23, "Clinical-Admin Separation", "Nurse creating inpatient admissions or managing ward masters", "Unordered inpatient admissions and unauthorized master configuration",
+     "Coarse inpatient:create permission shared across Nurse and Admin", "Split inpatient.admission.create (Doctor/Ward Manager/Hospital Admin) and admin.masters.manage from Nurse",
+     9, 4, 5, None, 9, 1, 1, None, None],
+
+    # 24. OT Manager Blocked from Scheduling
+    [24, "OT Workflow Continuity", "OT Manager blocked from scheduling surgeries or managing WHO checklists", "Delayed surgical theatre allocation and safety checklist sign-off",
+     "OT routes gated solely by clinical:create instead of OT domain keys", "Granted ot.schedule.manage and ot.checklist.manage to OT Manager while keeping clinical.surgery.request for Doctor",
+     8, 5, 4, None, 8, 1, 1, None, None],
+
+    # 25. Fail-Open Record Scope
+    [25, "Record-Level Scope Fail-Closed", "Unlisted role or unassigned nurse falls through scope check", "Unauthorized patient chart access when ward or assignment is absent",
+     "get_user_scope / enforce_patient_scope defaulted to allow on unlisted roles", "Fail-closed default (return False) for unlisted roles and unassigned nurses; nurse_assignments shift gating",
+     10, 4, 6, None, 10, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")

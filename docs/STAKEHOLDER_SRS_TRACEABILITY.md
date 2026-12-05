@@ -175,3 +175,4 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 - **Total Functional Requirements Specified:** 24
 - **Total Automated Test Cases Verifying Requirements:** 147 Unit Tests (100% Pass Rate)
 - **Traceability Density:** 100% (Zero orphaned code, zero unsubstantiated requirements).
+- **RBAC Hardening Traceability (`scripts/rbac_audit.py`):** 34 roles, 306 permission-gated API routes, 0 failures (`SR-RBAC-01`..`SR-RBAC-04`).

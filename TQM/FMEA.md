@@ -52,6 +52,11 @@ Formula-driven metrics: $\text{Pre-RPN} = S \times O \times D$, $\text{Post-RPN}
 | 14 | Delayed acknowledgement of critical lab/imaging finding | 200 | High |
 | 15 | Invalid BP/SpO2 recorded | 160 | Medium |
 | 16 | Irreversible duplicate merge or ignored low rating | 160 | Medium |
+| 21 | Hard deletion of patient or appointment record | 200 | High |
+| 22 | Support-domain bleed across operational roles | 200 | High |
+| 23 | Nurse creating admissions or editing masters | 180 | High |
+| 24 | OT Manager blocked from OT scheduling/checklists | 160 | Medium |
+| 25 | Fail-open record scope for unlisted/unassigned roles | 240 | High |
 
 ## Post-Mitigation Summary
 

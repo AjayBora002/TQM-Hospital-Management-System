@@ -98,3 +98,9 @@ The five required quality-goal features are:
 3. Auto-Complete
 4. Confirmation Modals
 5. Audit Logs
+
+### 3.6 RBAC Hardening, Nurse Assignments & Self-Service Controls
+- **SR-RBAC-01**: All API routes enforce fine-grained `resource.action` permissions (`ROLE_FINE_PERMISSIONS`) with read-only runtime guard for `Demo Evaluator` and `Hospital Owner`.
+- **SR-RBAC-02**: Patient records use SoD-approved soft deactivation (`POST /api/patients/<id>/deactivate`, `is_active=0`); appointment cancellations require a reason.
+- **SR-RBAC-03**: `nurse_assignments` maps Nurses to Doctors/Wards per shift with overlap/leave conflict checks (`409`), feeding Doctor Care Team and Nurse My Assignments views and NEWS2/critical alert routing.
+- **SR-RBAC-04**: Front-desk Receptionist collects consultation fees (`POST /api/bills/consultation-fee`) idempotently per appointment; Patient Portal supports self-service cancel, reschedule, and simulated payment.

@@ -36,3 +36,6 @@ date,module,error_category,count,remarks
 2026-12-04,Dashboard & Search UI,Unauthorized Cross-Links,1,Global Patient Search and Dashboard Audit/Backup cards were visible to roles lacking patient or log permissions
 2026-12-04,Receptionist Role Scope,Over-Trimmed Permissions,1,Receptionist lacked opd_desk.checkin and opd_desk.queue.view while health-packages/referrals leaked into sidebar and My Tasks lacked Issue visitor pass
 2026-12-04,Dashboard Quick-Links,Unfiltered Workspace Links,1,renderRoleWorkspace rendered role quick-link cards without filtering against ROLE_FINE_PERMISSIONS
+2026-12-05,RBAC Enforcement,Legacy Module-Level Bypass,159,Legacy @require_permission decorators and coarse ROLE_FINE_PERMISSIONS allowed cross-domain mutations (159 audit failures reduced to 0)
+2026-12-05,Patient & Appointment Deletion,Hard Delete Exposure,2,DELETE /patients/<id> and DELETE /appointments/<id> bypassed SoD soft-deactivation and mandatory cancellation reason
+2026-12-05,Scope Enforcement,Fail-Open Default,1,get_user_scope and Nurse patient scope allowed fallback access when ward/assignment was absent
