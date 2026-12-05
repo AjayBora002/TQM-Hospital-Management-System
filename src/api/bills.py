@@ -208,7 +208,16 @@ def cashier_day_end():
                 "FROM bills WHERE payment_status = 'Paid' AND substr(created_at, 1, 10) = ? GROUP BY payment_method",
                 (today_str,),
             ).fetchall()
-            summary = {"Cash": 0.0, "Card": 0.0, "UPI": 0.0, "Insurance": 0.0, "bill_count": 0}
+            fd_row = conn.execute(
+                "SELECT COALESCE(SUM(total_amount), 0) AS amt, COUNT(*) AS cnt "
+                "FROM bills WHERE payment_status = 'Paid' AND collection_source = 'front_desk' AND substr(created_at, 1, 10) = ?",
+                (today_str,),
+            ).fetchone()
+            summary = {
+                "Cash": 0.0, "Card": 0.0, "UPI": 0.0, "Insurance": 0.0, "bill_count": 0,
+                "front_desk_collections": round(float(fd_row["amt"] or 0), 2) if fd_row else 0.0,
+                "front_desk_count": int(fd_row["cnt"] or 0) if fd_row else 0,
+            }
             for r in paid_today:
                 m = r["payment_method"]
                 summary[m] = round(float(r["amt"] or 0), 2)
@@ -216,7 +225,7 @@ def cashier_day_end():
             summary["total_collected"] = round(summary["Cash"] + summary["Card"] + summary["UPI"] + summary["Insurance"], 2)
             return jsonify({"today": summary, "history": [dict(c) for c in closings]}), 200
 
-        if not has_permission(session.get("role", ""), "finance", "create"):
+        if not has_permission(session.get("role", ""), "billing.day_end.reconcile"):
             return jsonify({"error": "Permission denied for closing cashier register"}), 403
         data = request.get_json() or {}
         closing_date = (data.get("closing_date") or today_str).strip()
@@ -243,6 +252,65 @@ def cashier_day_end():
         log_audit(conn, "cashier_day_end", cid, "INSERT", f"Day-end register closed for {closing_date}: Rs.{tot:.2f} ({bcnt} paid bills)", user)
         conn.commit()
         return jsonify({"message": "Cashier day-end register closed", "closing_id": cid, "total_collected": tot, "bill_count": bcnt}), 201
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/bills/consultation-fee", methods=["POST"])
+@require_permission("billing.consultation_fee.collect")
+def collect_consultation_fee():
+    """Front-desk or cashier atomic consultation-fee collection (server-computed fee, idempotent per appointment)."""
+    from datetime import datetime
+    from database.db_manager import get_connection, log_audit
+    data = request.get_json() or {}
+    appt_id = data.get("appointment_id")
+    payment_mode = (data.get("payment_mode") or "Cash").strip()
+    ref = (data.get("reference") or "").strip()
+    if not appt_id:
+        return jsonify({"error": "appointment_id is required"}), 400
+    if payment_mode not in ("Cash", "Card", "UPI", "Insurance"):
+        return jsonify({"error": "Invalid payment_mode"}), 400
+
+    actor = session.get("username", "receptionist")
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    conn = get_connection()
+    try:
+        appt = conn.execute(
+            """
+            SELECT a.appointment_id, a.patient_id, a.doctor_id, d.full_name as doctor_name,
+                   COALESCE(dp.consultation_fee, 500.0) as consultation_fee
+            FROM appointments a
+            JOIN doctors d ON a.doctor_id = d.doctor_id
+            LEFT JOIN doctor_profiles dp ON dp.doctor_id = d.doctor_id
+            WHERE a.appointment_id = ?
+            """,
+            (int(appt_id),),
+        ).fetchone()
+        if not appt:
+            return jsonify({"error": "Appointment not found"}), 404
+
+        existing = conn.execute(
+            "SELECT bill_id, invoice_no FROM bills WHERE appointment_id = ? AND payment_status = 'Paid' LIMIT 1",
+            (int(appt_id),),
+        ).fetchone()
+        if existing:
+            return jsonify({"error": "Consultation fee already paid for this appointment", "bill_id": existing["bill_id"], "invoice_no": existing["invoice_no"]}), 409
+
+        fee = round(float(appt["consultation_fee"] or 500.0), 2)
+        cnt = conn.execute("SELECT COUNT(*) as c FROM bills").fetchone()["c"] + 1
+        inv_no = f"INV-{datetime.now().year}-{cnt:05d}"
+        cur = conn.execute(
+            """
+            INSERT INTO bills (patient_id, appointment_id, invoice_no, consultation_fee, medicine_cost, room_charges, lab_charges,
+                               total_amount, payment_status, payment_method, collection_source, notes, created_at)
+            VALUES (?, ?, ?, ?, 0, 0, 0, ?, 'Paid', ?, 'front_desk', ?, ?)
+            """,
+            (appt["patient_id"], int(appt_id), inv_no, fee, fee, payment_mode, f"OPD Consultation - {appt['doctor_name']} {ref}".strip(), now_iso),
+        )
+        bid = cur.lastrowid
+        log_audit(conn, "bills", bid, "INSERT", f"Front-desk consultation fee {inv_no}: Rs.{fee:.2f} via {payment_mode} (Appt #{appt_id})", actor)
+        conn.commit()
+        return jsonify({"message": "Consultation fee collected", "bill_id": bid, "invoice_no": inv_no, "amount": fee, "receipt_ready": True}), 201
     finally:
         conn.close()
 

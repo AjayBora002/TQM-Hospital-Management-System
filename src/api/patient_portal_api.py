@@ -4,7 +4,7 @@ Strict row-level security: Patients can only view their own appointments, bills,
 prescriptions, and released lab reports.
 """
 from flask import Blueprint, request, jsonify, session
-from database.db_manager import get_connection
+from database.db_manager import get_connection, log_audit
 from auth.permissions import require_permission
 
 patient_portal_bp = Blueprint("patient_portal", __name__)
@@ -145,6 +145,108 @@ def get_my_lab_reports():
             ORDER BY l.test_id DESC
         """, (pid,)).fetchall()
         return jsonify([dict(r) for r in rows]), 200
+    finally:
+        conn.close()
+
+
+@patient_portal_bp.route("/patient-portal/appointments/<int:appt_id>/cancel", methods=["POST"])
+@require_permission("patient_portal.self.book")
+def cancel_my_appointment(appt_id):
+    pid = _resolve_current_patient_id()
+    if not pid:
+        return jsonify({"error": "Patient profile not found"}), 404
+    data = request.get_json(silent=True) or {}
+    reason = (data.get("reason") or "").strip()
+    if not reason:
+        return jsonify({"error": "Cancellation reason is required"}), 400
+
+    conn = get_connection()
+    try:
+        appt = conn.execute("SELECT * FROM appointments WHERE appt_id = ?", (appt_id,)).fetchone()
+        if not appt or appt["patient_id"] != pid:
+            return jsonify({"error": "Appointment not found"}), 404
+        if appt["status"] in ("Cancelled", "Completed"):
+            return jsonify({"error": f"Cannot cancel appointment with status {appt['status']}"}), 409
+
+        note_suffix = f" [Patient Cancelled: {reason}]"
+        conn.execute(
+            "UPDATE appointments SET status = 'Cancelled', notes = COALESCE(notes, '') || ? WHERE appt_id = ?",
+            (note_suffix, appt_id),
+        )
+        conn.commit()
+        log_audit("CANCEL_SELF", "appointments", appt_id, f"Patient {pid} cancelled: {reason}")
+        return jsonify({"appt_id": appt_id, "status": "Cancelled", "reason": reason}), 200
+    finally:
+        conn.close()
+
+
+@patient_portal_bp.route("/patient-portal/appointments/<int:appt_id>/reschedule", methods=["POST"])
+@require_permission("patient_portal.self.book")
+def reschedule_my_appointment(appt_id):
+    pid = _resolve_current_patient_id()
+    if not pid:
+        return jsonify({"error": "Patient profile not found"}), 404
+    data = request.get_json(silent=True) or {}
+    new_date = (data.get("appt_date") or "").strip()
+    new_time = (data.get("appt_time") or "").strip()
+    if not new_date or not new_time:
+        return jsonify({"error": "appt_date and appt_time are required"}), 400
+
+    conn = get_connection()
+    try:
+        appt = conn.execute("SELECT * FROM appointments WHERE appt_id = ?", (appt_id,)).fetchone()
+        if not appt or appt["patient_id"] != pid:
+            return jsonify({"error": "Appointment not found"}), 404
+        if appt["status"] in ("Cancelled", "Completed"):
+            return jsonify({"error": f"Cannot reschedule appointment with status {appt['status']}"}), 409
+
+        conflict = conn.execute(
+            """
+            SELECT appt_id FROM appointments
+            WHERE doctor_id = ? AND appt_date = ? AND appt_time = ?
+              AND status NOT IN ('Cancelled', 'No-Show', 'Completed')
+              AND appt_id != ?
+            """,
+            (appt["doctor_id"], new_date, new_time, appt_id),
+        ).fetchone()
+        if conflict:
+            return jsonify({"error": "Selected slot is already booked"}), 409
+
+        conn.execute(
+            "UPDATE appointments SET appt_date = ?, appt_time = ?, status = 'Scheduled' WHERE appt_id = ?",
+            (new_date, new_time, appt_id),
+        )
+        conn.commit()
+        log_audit("RESCHEDULE_SELF", "appointments", appt_id, f"Patient {pid} rescheduled to {new_date} {new_time}")
+        return jsonify({"appt_id": appt_id, "appt_date": new_date, "appt_time": new_time, "status": "Scheduled"}), 200
+    finally:
+        conn.close()
+
+
+@patient_portal_bp.route("/patient-portal/bills/<int:bill_id>/pay", methods=["POST"])
+@require_permission("patient_portal.self.pay")
+def pay_my_bill(bill_id):
+    pid = _resolve_current_patient_id()
+    if not pid:
+        return jsonify({"error": "Patient profile not found"}), 404
+    data = request.get_json(silent=True) or {}
+    method = (data.get("payment_method") or "Online (Simulated)").strip()
+
+    conn = get_connection()
+    try:
+        bill = conn.execute("SELECT * FROM bills WHERE bill_id = ?", (bill_id,)).fetchone()
+        if not bill or bill["patient_id"] != pid:
+            return jsonify({"error": "Bill not found"}), 404
+        if bill["payment_status"] == "Paid":
+            return jsonify({"bill_id": bill_id, "payment_status": "Paid", "already_paid": True}), 200
+
+        conn.execute(
+            "UPDATE bills SET payment_status = 'Paid', payment_method = ? WHERE bill_id = ?",
+            (method, bill_id),
+        )
+        conn.commit()
+        log_audit("PAY_SELF", "bills", bill_id, f"Patient {pid} simulated payment via {method}")
+        return jsonify({"bill_id": bill_id, "payment_status": "Paid", "payment_method": method}), 200
     finally:
         conn.close()
 
