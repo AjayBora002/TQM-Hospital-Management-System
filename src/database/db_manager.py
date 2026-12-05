@@ -2451,6 +2451,42 @@ def seed_demo_sample_data():
                 (exp_iso, now_str),
             )
 
+        # 5c. Synthetic pool nurses (hidden from demo login cards) + nurse_assignments
+        extra_nurses = [
+            ("nurse_2", "nurse123", "Nurse", "Nurse Kavita Joshi (Night Pool)", "nurse2@hospital.local"),
+            ("nurse_3", "nurse123", "Nurse", "Nurse Ramesh Nair (Day Pool)", "nurse3@hospital.local"),
+            ("nurse_4", "nurse123", "Nurse", "Nurse Deepa Menon (Evening Pool)", "nurse4@hospital.local"),
+        ]
+        nurse_pw = _hash_pw("nurse123")
+        for uname, _pw, urole, ufull, uemail in extra_nurses:
+            if not conn.execute("SELECT 1 FROM users WHERE username = ?", (uname,)).fetchone():
+                conn.execute(
+                    "INSERT INTO users (username, password_hash, role, full_name, email, created_at) VALUES (?,?,?,?,?,?)",
+                    (uname, nurse_pw, urole, ufull, uemail, now_str),
+                )
+
+        na_count = conn.execute("SELECT COUNT(*) AS c FROM nurse_assignments").fetchone()["c"]
+        if na_count == 0:
+            nurse_rows = conn.execute(
+                "SELECT user_id, username FROM users WHERE username IN ('nurse', 'nurse_2', 'nurse_3', 'nurse_4')"
+            ).fetchall()
+            nmap = {r["username"]: r["user_id"] for r in nurse_rows}
+            admin_row = conn.execute("SELECT user_id FROM users WHERE username = 'admin' LIMIT 1").fetchone()
+            assigned_by = admin_row["user_id"] if admin_row else None
+            seed_na = [
+                (nmap.get("nurse"), d1, None, "Day", now_str, assigned_by),
+                (nmap.get("nurse_2"), d1, None, "Night", now_str, assigned_by),
+                (nmap.get("nurse_3"), d2, None, "Day", now_str, assigned_by),
+                (nmap.get("nurse_4"), d2, None, "Evening", now_str, assigned_by),
+            ]
+            for nid, doc_id, wid, sh, eff, aby in seed_na:
+                if nid and doc_id:
+                    conn.execute(
+                        "INSERT INTO nurse_assignments (nurse_user_id, doctor_id, ward_id, shift, effective_from, assigned_by, is_active, created_at) "
+                        "VALUES (?,?,?,?,?,?,1,?)",
+                        (nid, doc_id, wid, sh, eff, aby, now_str),
+                    )
+
         conn.commit()
         return {"seeded": True}
     finally:

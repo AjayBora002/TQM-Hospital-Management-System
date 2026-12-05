@@ -140,6 +140,26 @@ def create_safety_alert(conn, alert_type: str, patient_id: int, summary: str,
     now_dt = _now_dt()
     now_iso = now_dt.isoformat(timespec="seconds")
     due_iso = (now_dt + timedelta(minutes=max(1, int(sla_minutes)))).isoformat(timespec="seconds")
+    if alert_type in ("NEWS2", "CRITICAL_LAB", "CRITICAL_RADIOLOGY"):
+        target_role = "Nurse"
+        try:
+            assigned = conn.execute(
+                """
+                SELECT na.nurse_user_id FROM nurse_assignments na
+                JOIN appointments a ON a.doctor_id = na.doctor_id
+                WHERE a.patient_id = ? AND COALESCE(na.is_active, 1) = 1
+                ORDER BY a.appt_id DESC LIMIT 1
+                """,
+                (patient_id,),
+            ).fetchone()
+            if assigned:
+                conn.execute(
+                    "INSERT INTO notifications (user_id, role, title, message, type, is_read, link, created_at) "
+                    "VALUES (?, 'Nurse', ?, ?, 'CRITICAL', 0, '#safety-command', ?)",
+                    (assigned["nurse_user_id"], f"{alert_type} Alert (Patient #{patient_id})", summary, now_iso),
+                )
+        except Exception:
+            pass
     cur = conn.execute(
         """
         INSERT INTO safety_alerts
@@ -162,7 +182,7 @@ def refresh_sla_escalations(conn) -> int:
     ).fetchall()
     for r in rows:
         conn.execute(
-            "UPDATE safety_alerts SET status = 'Escalated', escalated = 1, escalated_at = ? WHERE alert_id = ?",
+            "UPDATE safety_alerts SET status = 'Escalated', escalated = 1, escalated_at = ?, target_role = 'Doctor' WHERE alert_id = ?",
             (now_iso, r["alert_id"]),
         )
         log_audit(conn, "safety_alerts", r["alert_id"], "UPDATE", f"SLA breached: auto-escalated {r['alert_type']} alert #{r['alert_id']}", "safety_net")

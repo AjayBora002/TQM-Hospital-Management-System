@@ -91,6 +91,8 @@ def get_demo_cards_from_db():
         cards = []
         # Preserve canonical seed order from SEEDED_DEMO_USERS
         for username, _pw, seed_role, _seed_name, _email in SEEDED_DEMO_USERS:
+            if username in ("nurse_2", "nurse_3", "nurse_4"):
+                continue
             r = row_by_username.get(username)
             if not r:
                 continue
