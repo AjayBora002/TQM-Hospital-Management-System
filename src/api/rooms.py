@@ -10,7 +10,7 @@ rooms_bp = Blueprint("rooms", __name__)
 
 
 @rooms_bp.route("/rooms", methods=["GET"])
-@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view")
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view", "admin.masters.manage")
 def get_rooms():
     return jsonify(rows_to_list(room_model.list_all()))
 

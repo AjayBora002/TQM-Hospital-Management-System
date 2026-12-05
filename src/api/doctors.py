@@ -1,10 +1,10 @@
 """
 doctors.py -- Doctor directory, profiles, and choices REST API endpoints with RBAC.
 """
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 import models.doctor as doctor_model
 import models.doctor_profile as doc_profile_model
-from auth.permissions import require_permission, require_any_permission
+from auth.permissions import require_permission, require_any_permission, get_user_scope
 from .helpers import rows_to_list
 
 doctors_bp = Blueprint("doctors", __name__)
@@ -24,7 +24,19 @@ _DOCTOR_READ_PERMS = (
 @doctors_bp.route("/doctors", methods=["GET"])
 @require_any_permission(*_DOCTOR_READ_PERMS)
 def get_doctors():
-    return jsonify(rows_to_list(doctor_model.list_all()))
+    docs = rows_to_list(doctor_model.list_all())
+    if session.get("role") == "Nurse":
+        from database.db_manager import get_connection
+        conn = get_connection()
+        try:
+            scope = get_user_scope(conn, session.get("username", ""), "Nurse")
+        finally:
+            conn.close()
+        depts = {d.lower() for d in (scope.get("departments") or set())}
+        if not depts:
+            return jsonify([])
+        docs = [d for d in docs if (d.get("department") or "").strip().lower() in depts]
+    return jsonify(docs)
 
 
 @doctors_bp.route("/doctors/specialized", methods=["GET"])
@@ -90,6 +102,16 @@ def create_doctor():
             room_number=data.get("room_number", "OPD-101"),
             max_daily_patients=int(data.get("max_daily_patients", 30))
         )
+    try:
+        from database.db_manager import get_connection, ensure_doctor_user_account
+        conn = get_connection()
+        try:
+            ensure_doctor_user_account(conn, new_id, data.get("full_name"), data.get("department"))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        pass
     return jsonify({"doctor_id": new_id, "status": "created"}), 201
 
 

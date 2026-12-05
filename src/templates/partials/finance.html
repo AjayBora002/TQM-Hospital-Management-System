@@ -5,9 +5,9 @@
                     <p class="module-subtitle">Create invoices, record payments, and print receipts</p>
                 </div>
                 <div class="page-header-actions">
-                    <button type="button" class="btn btn-primary" data-create-perm="finance:create" onclick="window.hmsFocusTabForm('billing','bill-patient-name','resetBillForm')">+ New bill</button>
-                    <button type="button" class="btn btn-secondary btn-sm" data-create-perm="finance:create" onclick="window.hmsAccrueIpdBeds && window.hmsAccrueIpdBeds()">Accrue IPD Beds</button>
-                    <button type="button" class="btn btn-secondary btn-sm" data-create-perm="finance:create" onclick="window.hmsOpenDayEndClosing && window.hmsOpenDayEndClosing()">Day-End Close</button>
+                    <button type="button" class="btn btn-primary" data-fine-perm="billing.invoice.create" onclick="window.hmsFocusTabForm('billing','bill-patient-name','resetBillForm')">+ New bill</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-fine-perm="billing.ipd.accrue,billing.invoice.create" onclick="window.hmsAccrueIpdBeds && window.hmsAccrueIpdBeds()">Accrue IPD Beds</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-fine-perm="billing.day_end.reconcile" onclick="window.hmsOpenDayEndClosing && window.hmsOpenDayEndClosing()">Day-End Close</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More billing actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">

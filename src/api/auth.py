@@ -113,6 +113,20 @@ def get_demo_cards_from_db():
                 "landing_tab": get_role_landing_tab(role),
                 "landing_route": get_role_landing_route(role),
             })
+            if username == "doctor" and "doctor_ortho" in row_by_username:
+                r2 = row_by_username["doctor_ortho"]
+                depts2 = user_depts.get(r2["user_id"], [])
+                cards.append({
+                    "username": r2["username"],
+                    "role": r2["role"],
+                    "full_name": r2["full_name"],
+                    "group": meta.get("group", "Clinical"),
+                    "icon": meta.get("icon", "user"),
+                    "description": _describe_role_capabilities(r2["role"], dept_names=[d["name"] for d in depts2]),
+                    "departments": depts2,
+                    "landing_tab": get_role_landing_tab(r2["role"]),
+                    "landing_route": get_role_landing_route(r2["role"]),
+                })
         return cards
     finally:
         conn.close()

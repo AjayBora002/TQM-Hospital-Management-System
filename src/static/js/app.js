@@ -899,7 +899,7 @@ async function loadPatients(query = '') {
             tbody.innerHTML = `<tr><td colspan="9">${msg}</td></tr>`;
             return;
         }
-        const canEdit = hasModulePermission(currentPermissions, 'front_office', 'edit') || hasModulePermission(currentPermissions, 'front_office', 'create');
+        const canEdit = hasFinePerm('front_office.patient.edit') || hasFinePerm('front_office.patient.register');
         tbody.innerHTML = data.map(p => `
             <tr data-record-type="patient" data-record-id="${p.patient_id}" data-record-name="${escapeHtml(p.full_name)}">
                 <td><span class="mono-num" style="font-weight:600;">#${p.patient_id}</span></td>
@@ -1091,7 +1091,7 @@ async function loadDoctors() {
     const res = await fetch('/api/doctors');
     const data = await res.json();
     const tbody = document.getElementById('doctors-table-body');
-    const canManageDoctors = hasModulePermission(currentPermissions, 'people', 'create');
+    const canManageDoctors = hasFinePerm('admin.masters.manage');
     tbody.innerHTML = data.map(d => {
         const active = d.is_active === undefined || d.is_active === null || Number(d.is_active) === 1;
         return `
@@ -1249,7 +1249,7 @@ async function loadAppointments() {
         tbody.innerHTML = `<tr><td colspan="7">${msg}</td></tr>`;
         return;
     }
-    const canEdit = hasModulePermission(currentPermissions, 'front_office', 'edit') || hasModulePermission(currentPermissions, 'front_office', 'create');
+    const canEdit = hasFinePerm('front_office.appointment.book') || hasFinePerm('front_office.appointment.manage');
     window._hmsApptsCache = window._hmsApptsCache || {};
     data.forEach(a => { window._hmsApptsCache[a.appointment_id] = a; });
     tbody.innerHTML = data.map(a => {
@@ -1748,7 +1748,7 @@ async function loadBills() {
         tbody.innerHTML = `<tr><td colspan="9">${msg}</td></tr>`;
         return;
     }
-    const canEdit = hasModulePermission(currentPermissions, 'finance', 'edit') || hasModulePermission(currentPermissions, 'finance', 'create');
+    const canEdit = hasFinePerm('billing.payment.take') || hasFinePerm('billing.invoice.create');
     tbody.innerHTML = data.map(b => `
         <tr data-record-type="bill" data-record-id="${b.bill_id}" data-record-name="${escapeHtml(b.invoice_no || `Bill #${b.bill_id}`)} · ${escapeHtml(b.patient_name)}" data-status="${escapeHtml(b.payment_status)}">
             <td><span class="mono-num" style="font-weight:600;">${escapeHtml(b.invoice_no || `#${b.bill_id}`)}</span></td>
@@ -1766,7 +1766,7 @@ async function loadBills() {
                     <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsShowUpiQr && window.hmsShowUpiQr(${b.bill_id})">UPI QR</button>
                     ${canEdit && b.payment_status !== 'Paid' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsRequestBillDiscount && window.hmsRequestBillDiscount(${b.bill_id})">Disc Req</button>` : ''}
                     ${canEdit && b.payment_status === 'Paid' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsRequestBillRefund && window.hmsRequestBillRefund(${b.bill_id})">Refund Req</button>` : ''}
-                    ${hasModulePermission(currentPermissions, 'finance', 'delete') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteBill(${b.bill_id}, '${escapeHtml(b.patient_name).replace(/'/g, "\\'")}')">Del</button>` : ''}
+                    ${hasFinePerm('billing.refund.approve') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteBill(${b.bill_id}, '${escapeHtml(b.patient_name).replace(/'/g, "\\'")}')">Del</button>` : ''}
                 </div>
             </td>
         </tr>
@@ -2135,7 +2135,7 @@ const TAB_REQUIRED_FINE_PERMS = {
     'dashboard': [],
     'doctors': ['front_office.patient.view', 'people.roster.view', 'opd_desk.queue.view', 'admin.masters.manage'],
     'patients': ['front_office.patient.register', 'front_office.patient.edit', 'clinical.summary.view', 'billing.invoice.create', 'opd_desk.checkin', 'mrd.record.index'],
-    'appointments': ['front_office.appointment.view', 'patient_portal.self.book'],
+    'appointments': ['front_office.appointment.view'],
     'opd-desk': ['opd_desk.queue.view'],
     'visitors': ['front_office.visitor.manage'],
     'health-packages': ['billing.tariff.manage', 'admin.masters.manage'],
@@ -2146,13 +2146,13 @@ const TAB_REQUIRED_FINE_PERMS = {
     'orders': ['clinical.order.create'],
     'emergency': ['clinical.triage.manage'],
     'mrd': ['mrd.record.index', 'mrd.clinical_doc.view'],
-    'icu': ['inpatient.bed.view', 'clinical.summary.view'],
-    'ot': ['ot.view', 'ot.schedule.manage'],
+    'icu': ['inpatient.bed.view', 'clinical.vitals.record', 'clinical.consultation.manage'],
+    'ot': ['ot.view', 'ot.schedule.manage', 'clinical.surgery.request'],
     'telemedicine': ['clinical.telemedicine.consult'],
-    'dialysis': ['clinical.consultation.manage', 'clinical.nursing_note.create'],
-    'maternity': ['clinical.consultation.manage', 'clinical.nursing_note.create'],
+    'dialysis': ['clinical.consultation.manage'],
+    'maternity': ['clinical.consultation.manage'],
     'physiotherapy': ['support.physiotherapy.manage'],
-    'vaccination': ['clinical.consultation.manage', 'clinical.nursing_note.create'],
+    'vaccination': ['clinical.consultation.manage'],
     'lab': ['diagnostics.lab.view'],
     'radiology': ['diagnostics.radiology.view'],
     'bloodbank': ['diagnostics.bloodbank.view'],
@@ -2163,7 +2163,7 @@ const TAB_REQUIRED_FINE_PERMS = {
     'comms': ['clinical.handover.manage', 'clinical.consultation.manage'],
     'handover': ['clinical.handover.manage'],
     'discharge': ['clinical.discharge.decide'],
-    'billing': ['billing.view', 'patient_portal.self.pay'],
+    'billing': ['billing.view'],
     'advances': ['billing.advance.manage'],
     'insurance': ['insurance.view', 'insurance.claims.manage'],
     'housekeeping': ['support.housekeeping.manage', 'support.housekeeping.request'],
@@ -2321,7 +2321,7 @@ function renderMyTasksSidebar(role, permissions) {
         'OT Manager': [
             { tab: 'ot', label: 'OT schedule', hint: 'Cases', action: () => switchTab('ot') },
             { tab: 'safety-checklists', label: 'WHO checklist', hint: 'Safe', action: () => switchTab('safety-checklists') },
-            { tab: 'dashboard', label: 'Theatre overview', hint: 'KPI', action: () => switchTab('dashboard') }
+            { tab: 'ot', label: 'Theatre overview', hint: 'KPI', action: () => { switchTab('ot'); const kpi = document.getElementById('otOverviewKpiBar'); if (kpi) kpi.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
         ],
         'Lab Technician': [
             { tab: 'lab', label: 'Process lab queue', hint: 'Queue', action: () => switchTab('lab') },
@@ -2408,8 +2408,8 @@ function renderMyTasksSidebar(role, permissions) {
         'CSSD Technician': [{ tab: 'cssd', label: 'Sterilization queue', hint: 'CSSD', action: () => switchTab('cssd') }],
         'Patient': [
             { tab: 'portal', label: 'My health summary', hint: 'Home', action: () => switchTab('portal') },
-            { tab: 'appointments', label: 'Book appointment', hint: 'Slot', action: () => switchTab('appointments') },
-            { tab: 'billing', label: 'My bills', hint: 'Pay', action: () => switchTab('billing') }
+            { tab: 'portal', label: 'My appointments', hint: 'Slot', action: () => switchTab('portal') },
+            { tab: 'portal', label: 'My bills', hint: 'Pay', action: () => switchTab('portal') }
         ]
     };
     const normRole = role === 'Admin' ? 'System Administrator' : (role === 'HR Manager' ? 'HR Admin' : (role === 'Insurance/TPA' ? 'Insurance/TPA Desk' : (role === 'Radiology Technician' ? 'Radiologist' : role)));
@@ -2553,8 +2553,9 @@ function applyRolePermissions(role, permissions) {
         if (!hasModulePermission(permissions, mod, action)) el.remove();
     });
     document.querySelectorAll('[data-fine-perm]').forEach(el => {
-        const p = el.getAttribute('data-fine-perm') || '';
-        if (p && !(window.hasFinePerm && window.hasFinePerm(p))) el.remove();
+        const raw = el.getAttribute('data-fine-perm') || '';
+        const list = raw.split(',').map(s => s.trim()).filter(Boolean);
+        if (list.length && !list.some(p => window.hasFinePerm && window.hasFinePerm(p))) el.remove();
     });
 
     syncModuleLayoutState();
@@ -2728,7 +2729,7 @@ async function loadAdmissions() {
                 <td>
                     ${a.is_mlc ? `<span class="badge badge-danger" title="Medico-Legal Case">${escapeHtml(a.mlc_number || 'MLC')}</span>` : ''}
                     ${a.status === 'Admitted' ? `<button class="btn btn-warning btn-sm" onclick="openDischargeModal(${a.patient_id})" title="Discharge and clear bed"><svg class="inline-svg-ic" width="13" height="13"><use href="#ic-bed"/></svg> Discharge</button>` : '<span style="color:var(--text-muted); font-size:0.8rem;">Discharged</span>'}
-                    ${!a.is_mlc && hasModulePermission(currentPermissions, 'inpatient', 'create') ? `<button class="btn btn-secondary btn-sm" onclick="window.hmsFlagMlc && window.hmsFlagMlc(${a.admission_id})">MLC</button>` : ''}
+                    ${!a.is_mlc && (hasFinePerm('clinical.mlc.register') || hasFinePerm('mrd.record.index')) ? `<button class="btn btn-secondary btn-sm" onclick="window.hmsFlagMlc && window.hmsFlagMlc(${a.admission_id})">MLC</button>` : ''}
                 </td>
             </tr>
         `).join('');
@@ -3281,7 +3282,7 @@ function bannerAction(action) {
         switchTab('emr');
         window.hmsLoadPatientTimeline(p.patient_id);
         const card = document.getElementById('consultationComposerCard');
-        if (card && hasModulePermission(currentPermissions, 'clinical', 'create') && activeUserRole !== 'Demo Evaluator') {
+        if (card && (hasFinePerm('clinical.soap_note.create') || hasFinePerm('clinical.consultation.manage')) && activeUserRole !== 'Demo Evaluator') {
             card.hidden = false;
         }
     } else if (action === 'prescribe') {
@@ -3881,10 +3882,28 @@ window.hmsLoadOt = async function() {
         const tbody = document.getElementById('otTableBody');
         if (!tbody || !res.ok) return;
         const list = await res.json();
+        const kpiBar = document.getElementById('otOverviewKpiBar');
+        if (kpiBar) {
+            const rows = Array.isArray(list) ? list : [];
+            const sched = rows.filter(r => r.status === 'Scheduled').length;
+            const prog = rows.filter(r => r.status === 'In Progress').length;
+            const done = rows.filter(r => r.status === 'Completed').length;
+            const verified = rows.filter(r => Number(r.pre_op_checklist_ok) === 1).length;
+            const pct = rows.length ? Math.round((verified / rows.length) * 100) : 0;
+            kpiBar.innerHTML = `
+                <div class="stat-card"><span class="stat-label">Total OT Cases</span><span class="stat-value">${rows.length}</span></div>
+                <div class="stat-card amber"><span class="stat-label">Scheduled</span><span class="stat-value">${sched}</span></div>
+                <div class="stat-card teal"><span class="stat-label">In Progress</span><span class="stat-value">${prog}</span></div>
+                <div class="stat-card green"><span class="stat-label">Completed</span><span class="stat-value">${done}</span></div>
+                <div class="stat-card"><span class="stat-label">WHO Checklist</span><span class="stat-value">${pct}%</span></div>
+            `;
+        }
         if (!Array.isArray(list) || !list.length) {
             renderTableEmptyRow(tbody, 9, 'No surgical procedures scheduled today', 'Scheduled OT theatre cases and WHO safety checklists appear here.');
             return;
         }
+        const canManageOt = hasFinePerm('ot.schedule.manage');
+        const canChecklist = hasFinePerm('ot.checklist.manage') || hasFinePerm('ot.checklist.fill');
         tbody.innerHTML = list.map(o => `
             <tr>
                 <td><strong style="color:#0f766e;">${escapeHtml(o.theatre_name || o.ot_room || 'OT-1')}</strong></td>
@@ -3893,14 +3912,41 @@ window.hmsLoadOt = async function() {
                 <td><strong>${escapeHtml(o.procedure_name)}</strong></td>
                 <td>${escapeHtml(o.surgeon_name || 'Lead Surgeon')}</td>
                 <td>${escapeHtml(o.anaesthetist_name || o.anesthetist_name || 'Anaesthetist')}</td>
-                <td><span class="badge badge-success">✓ Sign In Verified</span></td>
-                <td><span class="badge badge-info">${escapeHtml(o.status)}</span></td>
+                <td><span class="badge ${o.pre_op_checklist_ok ? 'badge-success' : 'badge-warning'}">${o.pre_op_checklist_ok ? '✓ Sign In Verified' : 'Pending'}</span></td>
+                <td><span class="badge ${hmsStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
                 <td>
-                    <button class="btn btn-sm btn-secondary" onclick="showToast('WHO Safety Checklist: Pre-op Time Out confirmed.')">Checklist</button>
+                    <div style="display:inline-flex; gap:4px; flex-wrap:wrap;">
+                        ${canChecklist ? `<button type="button" class="btn btn-sm btn-secondary" onclick="showToast('WHO Safety Checklist: Pre-op Time Out confirmed.')">Checklist</button>` : ''}
+                        ${canManageOt && o.status !== 'Completed' && o.status !== 'Cancelled' ? `
+                            <button type="button" class="btn btn-sm btn-primary" onclick="window.hmsUpdateOtStatus(${o.ot_id}, 'In Progress')">Start</button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsUpdateOtStatus(${o.ot_id}, 'Completed')">Complete</button>
+                            <button type="button" class="btn btn-sm btn-danger" onclick="window.hmsUpdateOtStatus(${o.ot_id}, 'Cancelled')">Cancel</button>
+                        ` : ''}
+                    </div>
                 </td>
             </tr>
         `).join('');
     } catch(e) {}
+};
+
+window.hmsUpdateOtStatus = async function(otId, newStatus) {
+    let reason = '';
+    if (newStatus === 'Cancelled') {
+        reason = (window.prompt('Cancellation reason:') || '').trim();
+        if (!reason) return;
+    }
+    const res = await fetch(`/api/ot/schedules/${otId}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus, reason })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast(`OT #${otId} marked ${newStatus}`);
+        window.hmsLoadOt();
+    } else {
+        showToast(data.error || 'Failed to update OT schedule', true);
+    }
 };
 
 window.hmsLoadRadiology = async function() {
@@ -3960,7 +4006,7 @@ window.hmsLoadLab = async function() {
             tbody.innerHTML = `<tr><td colspan="9">${msg}</td></tr>`;
             return;
         }
-        const canEditLab = hasModulePermission(currentPermissions, 'diagnostics', 'edit');
+        const canEditLab = hasFinePerm('diagnostics.sample.collect') || hasFinePerm('diagnostics.result.enter') || hasFinePerm('diagnostics.result.verify') || hasFinePerm('diagnostics.result.release');
         tbody.innerHTML = list.map(l => {
             const st = l.status || 'Ordered';
             let actionBtn = `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintLabReport ? window.hmsPrintLabReport(${l.test_id}) : showToast('Report opened for #LAB-${l.test_id}')">Report</button>`;
@@ -5087,8 +5133,11 @@ window.hmsLoadMyAssignments = async function() {
     const res = await fetch('/api/nurse-assignments/mine');
     const rows = res.ok ? await res.json() : [];
     tbody.innerHTML = (!Array.isArray(rows) || !rows.length)
-        ? '<tr><td colspan="5" class="empty-state-cell">No active assignments.</td></tr>'
-        : rows.map(r => `<tr><td>${escapeHtml(r.doctor_name || '-')}</td><td>${escapeHtml(r.department_name || '-')}</td><td>${escapeHtml(r.shift)}</td><td>${escapeHtml(r.start_date || '')}</td><td><span class="badge badge-info">Active</span></td></tr>`).join('');
+        ? '<tr><td colspan="6" class="empty-state-cell">No active assignments.</td></tr>'
+        : rows.map(r => {
+            const dates = r.end_date ? `${r.start_date || ''} → ${r.end_date}` : `${r.start_date || ''} (Ongoing)`;
+            return `<tr><td>${escapeHtml(r.doctor_name || '-')}</td><td>${escapeHtml(r.department_name || '-')}</td><td>${escapeHtml(r.shift)} <small style="color:var(--text-muted);">(${escapeHtml(r.schedule_type || '8h Shift')})</small></td><td><span class="mono-num">${escapeHtml(r.shift_window || '07:00 – 15:00')}</span></td><td><span class="mono-num">${escapeHtml(dates)}</span></td><td><span class="badge badge-info">Active</span></td></tr>`;
+        }).join('');
 };
 
 window.hmsLoadNurseAssignments = async function() {
@@ -5158,6 +5207,7 @@ function renderRoleWorkspace(user) {
                 ['queue', 'My OPD Queue', 'Consultation', 'View waiting patient tokens →'],
                 ['prescriptions', 'Prescriptions', 'e-Prescribe', 'Issue allergy-checked prescriptions →'],
                 ['orders', 'Clinical Orders', 'STAT Orders', 'Order Lab, Radiology, Blood Bank →'],
+                ['care-team', 'My Care Team', 'Assigned Nurses', 'View nurses assigned to your team →'],
                 ['comms', 'Doctor-Nurse Comms', 'Clinical Alert', 'Direct ward nurse communication →']
             ]
         },
@@ -5236,8 +5286,8 @@ function renderRoleWorkspace(user) {
             tone: 'badge-info',
             cards: [
                 ['portal', 'Health Records', 'My Records', 'Review diagnosis, tests, prescriptions →'],
-                ['appointments', 'Appointments', 'View Schedule', 'Check consultation bookings →'],
-                ['billing', 'Billing & Receipts', 'Invoices', 'View statement and payment history →']
+                ['portal', 'Appointments', 'My Schedule', 'View, reschedule, or cancel bookings →'],
+                ['portal', 'Billing & Receipts', 'My Bills', 'View statements and pay online →']
             ]
         },
         'OT Manager': {
@@ -5259,6 +5309,151 @@ function renderRoleWorkspace(user) {
             cards: [
                 ['physiotherapy', 'Physiotherapy', 'Rehab Sessions', 'Manage physiotherapy & rehab plans →'],
                 ['patients', 'Patients', 'Scoped Patients', 'View assigned rehab patients →']
+            ]
+        },
+        'Hospital Administrator': {
+            title: `Hospital Administration · ${user.full_name || user.username}`,
+            sub: 'Approvals · Departments & Masters · Nurse Shift Coverage',
+            status: 'Hospital Admin',
+            tone: 'badge-info',
+            cards: [
+                ['approvals', 'Approvals Queue', 'SoD Sign-offs', 'Review pending approvals →'],
+                ['departments', 'Departments', 'Masters', 'Manage hospital departments →'],
+                ['nurse-assignments', 'Nurse Assignments', 'Shift Matrix', 'Assign nurses to doctors & shifts →'],
+                ['staff', 'Staff Directory', 'HR & Rosters', 'View staff and shift schedules →']
+            ]
+        },
+        'MRD Officer': {
+            title: `Medical Records (MRD) · ${user.full_name || user.username}`,
+            sub: 'ICD-10 Coding · Chart Archival · MLC & Certificates',
+            status: 'MRD Desk',
+            tone: 'badge-info',
+            cards: [
+                ['mrd', 'MRD Archives', 'Chart Indexing', 'Code ICD-10 and manage chart custody →'],
+                ['patients', 'Patients', 'UHID Lookup', 'View patient medical record index →']
+            ]
+        },
+        'Dietitian': {
+            title: `Clinical Dietetics · ${user.full_name || user.username}`,
+            sub: 'Therapeutic Diet Orders · Inpatient Meal Plans',
+            status: 'Nutrition Active',
+            tone: 'badge-info',
+            cards: [
+                ['dietetics', 'Diet & Nutrition', 'Meal Plans', 'Review and fulfill inpatient diet orders →'],
+                ['bedboard', 'Bed Board', 'IPD Census', 'Check admitted ward patients →']
+            ]
+        },
+        'Ambulance Dispatcher': {
+            title: `Ambulance Dispatch · ${user.full_name || user.username}`,
+            sub: 'ALS / BLS Fleet · Emergency Dispatch Log',
+            status: 'Fleet Active',
+            tone: 'badge-info',
+            cards: [['ambulance', 'Ambulance Fleet', 'Dispatch Queue', 'Manage emergency ambulance trips →']]
+        },
+        'Biomedical Engineer': {
+            title: `Biomedical Engineering · ${user.full_name || user.username}`,
+            sub: 'Medical Equipment · Preventive Maintenance & Calibration',
+            status: 'Biomedical Active',
+            tone: 'badge-info',
+            cards: [['biomedical', 'Biomedical Assets', 'Equipment Log', 'Track calibration and repair tickets →']]
+        },
+        'Store/Inventory Manager': {
+            title: `Central Store & Inventory · ${user.full_name || user.username}`,
+            sub: 'Consumables Stock · Ward Issues & Reorder Alerts',
+            status: 'Store Active',
+            tone: 'badge-info',
+            cards: [['facility', 'Store & Inventory', 'Stock & Issues', 'Manage store items and ward issues →']]
+        },
+        'CSSD Technician': {
+            title: `CSSD Sterilization · ${user.full_name || user.username}`,
+            sub: 'Autoclave Loads · Sterile Tray Dispatch',
+            status: 'CSSD Active',
+            tone: 'badge-info',
+            cards: [['cssd', 'CSSD Sterilization', 'Sterile Trays', 'Log sterilization cycles and tray issues →']]
+        },
+        'Mortuary Attendant': {
+            title: `Mortuary Register · ${user.full_name || user.username}`,
+            sub: 'Cold Storage Chambers · Release Documentation',
+            status: 'Mortuary Desk',
+            tone: 'badge-neutral',
+            cards: [['mortuary', 'Mortuary Register', 'Chamber Log', 'Manage mortuary custody and releases →']]
+        },
+        'Security Officer': {
+            title: `Hospital Security · ${user.full_name || user.username}`,
+            sub: 'Gate Log · Incident & Visitor Oversight',
+            status: 'Security On Duty',
+            tone: 'badge-info',
+            cards: [['security-log', 'Security Gate Log', 'Gate Entries', 'Record security incidents and gate logs →']]
+        },
+        'Infection Control Nurse': {
+            title: `Infection Control · ${user.full_name || user.username}`,
+            sub: 'HAI Surveillance · Isolation & Terminal Cleaning',
+            status: 'ICN Active',
+            tone: 'badge-warning',
+            cards: [
+                ['infection-control', 'Infection Control', 'Surveillance', 'Monitor HAI alerts and isolation beds →'],
+                ['housekeeping', 'Housekeeping', 'Terminal Clean', 'Request terminal bed sanitization →'],
+                ['audit', 'Quality Audits', 'Compliance', 'Review infection control audits →']
+            ]
+        },
+        'Blood Bank Technician': {
+            title: `Blood Bank · ${user.full_name || user.username}`,
+            sub: 'Component Inventory · Cross-Match & Issue Safety',
+            status: 'Blood Bank Active',
+            tone: 'badge-danger',
+            cards: [['bloodbank', 'Blood Bank', 'Cross-Match', 'Manage blood units and cross-match requests →']]
+        },
+        'Housekeeping Supervisor': {
+            title: `Housekeeping & Turnaround · ${user.full_name || user.username}`,
+            sub: 'Bed Turnaround · Terminal Cleaning · Laundry',
+            status: 'Housekeeping Lead',
+            tone: 'badge-info',
+            cards: [
+                ['housekeeping', 'Housekeeping', 'Cleaning Queue', 'Complete bed sanitization requests →'],
+                ['laundry', 'Laundry & Linen', 'Linen Cycle', 'Track hospital linen batches →']
+            ]
+        },
+        'Insurance/TPA Desk': {
+            title: `Insurance & TPA Desk · ${user.full_name || user.username}`,
+            sub: 'Pre-Authorizations · Claims Submission & Settlement',
+            status: 'TPA Desk',
+            tone: 'badge-info',
+            cards: [
+                ['insurance', 'Insurance / TPA', 'Claims Queue', 'Submit and settle insurance claims →'],
+                ['billing', 'Billing Ledger', 'Invoices', 'Review patient billing summaries →']
+            ]
+        },
+        'Compliance Officer': {
+            title: `Compliance & Governance · ${user.full_name || user.username}`,
+            sub: 'Break-Glass Reviews · Immutable Audit Trail',
+            status: 'Compliance Lead',
+            tone: 'badge-warning',
+            cards: [
+                ['approvals', 'Break-Glass & SoD', 'Reviews', 'Review emergency access and SoD items →'],
+                ['audit', 'Audit Trail', 'Immutable Logs', 'Inspect system-wide audit logs →']
+            ]
+        },
+        'Finance Admin': {
+            title: `Finance Administration · ${user.full_name || user.username}`,
+            sub: 'Tariffs · Refunds & Discounts · Day-End Reconciliation',
+            status: 'Finance Lead',
+            tone: 'badge-success',
+            cards: [
+                ['billing', 'Invoices & Billing', 'Day-End Close', 'Manage billing and day-end close →'],
+                ['approvals', 'Refund & Discount', 'Approvals', 'Approve pending financial waivers →'],
+                ['tariffs', 'Service Tariffs', 'Pricing', 'Manage hospital tariff master →']
+            ]
+        },
+        'HR Admin': {
+            title: `Human Resources · ${user.full_name || user.username}`,
+            sub: 'Staff Directory · Shift Rosters · Leaves & Payroll',
+            status: 'HR Admin',
+            tone: 'badge-info',
+            cards: [
+                ['staff', 'Staff Directory', 'Employees', 'Manage hospital staff records →'],
+                ['rosters', 'Shift Rosters', 'Scheduling', 'Manage department shift rosters →'],
+                ['nurse-assignments', 'Nurse Assignments', 'Coverage', 'Assign nurses to doctors & shifts →'],
+                ['payroll', 'Payroll', 'Compensation', 'Process monthly staff payroll →']
             ]
         }
     };
@@ -6806,4 +7001,450 @@ window.hmsRenderSafetyPareto = function(pareto) {
             }).join('')}
         </svg>
     `;
+};
+
+/* ================= REUSABLE ACTION MODAL & MISSING HANDLERS ================= */
+window.hmsOpenQuickFormModal = function({ title, subtitle = '', fields = [], submitLabel = 'Save', url, method = 'POST', onSuccess }) {
+    let overlay = document.getElementById('hmsQuickFormModalOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'hmsQuickFormModalOverlay';
+        overlay.className = 'modal-overlay';
+        overlay.innerHTML = `<div class="modal-card"><div class="modal-header"><div><div class="modal-title" id="hqfTitle"></div><div class="modal-subtitle" id="hqfSub"></div></div></div><div class="modal-body"><form id="hqfForm"></form></div></div>`;
+        overlay.addEventListener('click', (ev) => { if (ev.target === overlay) overlay.style.display = 'none'; });
+        document.body.appendChild(overlay);
+    }
+    document.getElementById('hqfTitle').textContent = title;
+    document.getElementById('hqfSub').textContent = subtitle;
+    const form = document.getElementById('hqfForm');
+    form.innerHTML = fields.map(f => {
+        const req = f.required ? 'required' : '';
+        const val = f.value !== undefined ? `value="${escapeHtml(String(f.value))}"` : '';
+        if (f.type === 'select') {
+            const opts = (f.options || []).map(o => typeof o === 'object' ? `<option value="${escapeHtml(String(o.value))}">${escapeHtml(o.label)}</option>` : `<option value="${escapeHtml(String(o))}">${escapeHtml(String(o))}</option>`).join('');
+            return `<div class="form-group"><label>${escapeHtml(f.label)}</label><select class="form-control" name="${f.name}" ${req}>${opts}</select></div>`;
+        }
+        if (f.type === 'textarea') {
+            return `<div class="form-group"><label>${escapeHtml(f.label)}</label><textarea class="form-control" name="${f.name}" rows="2" placeholder="${escapeHtml(f.placeholder || '')}" ${req}>${escapeHtml(f.value || '')}</textarea></div>`;
+        }
+        return `<div class="form-group"><label>${escapeHtml(f.label)}</label><input type="${f.type || 'text'}" class="form-control" name="${f.name}" placeholder="${escapeHtml(f.placeholder || '')}" ${val} ${req}></div>`;
+    }).join('') + `<div class="modal-actions"><button type="button" class="btn btn-secondary" onclick="document.getElementById('hmsQuickFormModalOverlay').style.display='none'">Cancel</button><button type="submit" class="btn btn-primary">${escapeHtml(submitLabel)}</button></div>`;
+    form.onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const payload = {};
+        for (const f of fields) {
+            let v = fd.get(f.name);
+            if (f.type === 'number' && v !== '' && v !== null) v = Number(v);
+            if (v !== '' && v !== null) payload[f.name] = v;
+        }
+        const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+            overlay.style.display = 'none';
+            showToast(data.message || `${title} saved`);
+            if (typeof onSuccess === 'function') onSuccess(data);
+        } else {
+            showToast(data.error || `Failed: ${title}`, true);
+        }
+    };
+    overlay.style.display = 'flex';
+};
+
+async function _hmsFetchPatientOptions() {
+    try {
+        const r = await fetch('/api/patients');
+        const pts = r.ok ? await r.json() : [];
+        return (Array.isArray(pts) ? pts : []).map(p => ({ value: p.patient_id, label: `${p.full_name} (${p.uhid || '#' + p.patient_id})` }));
+    } catch (_) { return []; }
+}
+async function _hmsFetchDoctorOptions() {
+    try {
+        const r = await fetch('/api/doctors/choices');
+        const docs = r.ok ? await r.json() : [];
+        return (Array.isArray(docs) ? docs : []).map(d => ({ value: d.doctor_id, label: d.label || d.full_name }));
+    } catch (_) { return []; }
+}
+
+window.hmsOpenOtScheduleModal = async function() {
+    const [pts, docs] = await Promise.all([_hmsFetchPatientOptions(), _hmsFetchDoctorOptions()]);
+    const today = new Date().toISOString().slice(0, 10);
+    window.hmsOpenQuickFormModal({
+        title: 'Schedule Surgery (OT)',
+        subtitle: 'Allocate OT suite, surgical team & time slot',
+        url: '/api/ot/schedules',
+        submitLabel: 'Schedule Surgery',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'procedure_name', label: 'Surgical Procedure *', required: true, placeholder: 'e.g. Laparoscopic Cholecystectomy' },
+            { name: 'surgeon_id', label: 'Lead Surgeon *', type: 'select', options: docs, required: true },
+            { name: 'anesthetist_name', label: 'Anaesthetist *', required: true, value: 'Dr. Ananya Verma' },
+            { name: 'ot_room', label: 'OT Room *', type: 'select', options: ['OT-1 (General)', 'OT-2 (Cardiac)', 'OT-3 (Ortho)', 'OT-4 (Emergency)'], required: true },
+            { name: 'scheduled_start', label: 'Start (YYYY-MM-DDTHH:MM) *', required: true, value: `${today}T10:00` },
+            { name: 'scheduled_end', label: 'End (YYYY-MM-DDTHH:MM) *', required: true, value: `${today}T12:00` },
+            { name: 'anesthesia_type', label: 'Anaesthesia Type', type: 'select', options: ['General', 'Spinal', 'Epidural', 'Local'] },
+            { name: 'notes', label: 'Pre-op Notes', type: 'textarea' }
+        ],
+        onSuccess: () => window.hmsLoadOt && window.hmsLoadOt()
+    });
+};
+
+window.hmsOpenLabOrderModal = async function() {
+    const [pts, docs] = await Promise.all([_hmsFetchPatientOptions(), _hmsFetchDoctorOptions()]);
+    window.hmsOpenQuickFormModal({
+        title: 'Order Lab Test',
+        url: '/api/lab-tests',
+        submitLabel: 'Submit Lab Order',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'doctor_id', label: 'Ordering Doctor *', type: 'select', options: docs, required: true },
+            { name: 'test_name', label: 'Test Name *', required: true, placeholder: 'e.g. Complete Blood Count (CBC)' },
+            { name: 'category', label: 'Category', type: 'select', options: ['Hematology', 'Biochemistry', 'Microbiology', 'Serology', 'Pathology'] },
+            { name: 'notes', label: 'Clinical Notes', type: 'textarea' }
+        ],
+        onSuccess: () => window.hmsLoadLabTests && window.hmsLoadLabTests()
+    });
+};
+
+window.hmsOpenRadiologyOrderModal = async function() {
+    const [pts, docs] = await Promise.all([_hmsFetchPatientOptions(), _hmsFetchDoctorOptions()]);
+    window.hmsOpenQuickFormModal({
+        title: 'Order Radiology / Imaging',
+        url: '/api/radiology/orders',
+        submitLabel: 'Submit Imaging Order',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'doctor_id', label: 'Ordering Doctor *', type: 'select', options: docs, required: true },
+            { name: 'modality', label: 'Modality *', type: 'select', options: ['X-Ray', 'CT', 'MRI', 'Ultrasound', 'ECG'], required: true },
+            { name: 'body_part', label: 'Study / Body Part *', required: true, placeholder: 'e.g. Chest PA View' },
+            { name: 'clinical_indication', label: 'Clinical Indication', type: 'textarea' }
+        ],
+        onSuccess: () => window.hmsLoadRadiology && window.hmsLoadRadiology()
+    });
+};
+
+window.hmsOpenDonorModal = function() {
+    window.hmsOpenQuickFormModal({
+        title: 'Register Blood Donor',
+        url: '/api/blood-bank/donors',
+        submitLabel: 'Register Donor',
+        fields: [
+            { name: 'donor_name', label: 'Donor Full Name *', required: true },
+            { name: 'blood_group', label: 'Blood Group *', type: 'select', options: ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'], required: true },
+            { name: 'phone', label: 'Phone *', required: true },
+            { name: 'units', label: 'Units Collected', type: 'number', value: 1 }
+        ],
+        onSuccess: () => window.hmsLoadBloodBank && window.hmsLoadBloodBank()
+    });
+};
+
+window.hmsOpenBloodRequestModal = async function() {
+    const pts = await _hmsFetchPatientOptions();
+    window.hmsOpenQuickFormModal({
+        title: 'Create Blood Cross-Match Request',
+        url: '/api/blood-bank/requests',
+        submitLabel: 'Request Blood',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'blood_group', label: 'Blood Group *', type: 'select', options: ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'], required: true },
+            { name: 'component', label: 'Component', type: 'select', options: ['Packed RBC', 'Whole Blood', 'FFP', 'Platelets'] },
+            { name: 'units_requested', label: 'Units *', type: 'number', value: 1, required: true },
+            { name: 'urgency', label: 'Urgency', type: 'select', options: ['Routine', 'Urgent', 'Emergency'] }
+        ],
+        onSuccess: () => window.hmsLoadBloodBank && window.hmsLoadBloodBank()
+    });
+};
+
+window.hmsOpenAdvanceModal = async function() {
+    const pts = await _hmsFetchPatientOptions();
+    window.hmsOpenQuickFormModal({
+        title: 'Collect IPD Advance Deposit',
+        url: '/api/finance/advance-deposits',
+        submitLabel: 'Record Deposit',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'amount', label: 'Amount (₹) *', type: 'number', required: true },
+            { name: 'payment_method', label: 'Payment Method', type: 'select', options: ['Cash', 'UPI', 'Card', 'NEFT'] },
+            { name: 'notes', label: 'Remarks', type: 'textarea' }
+        ],
+        onSuccess: () => window.hmsLoadAdvances && window.hmsLoadAdvances()
+    });
+};
+
+window.hmsOpenClaimModal = async function() {
+    const pts = await _hmsFetchPatientOptions();
+    window.hmsOpenQuickFormModal({
+        title: 'Submit Insurance / TPA Claim',
+        url: '/api/finance/insurance-claims',
+        submitLabel: 'Submit Claim',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'insurer_name', label: 'Insurer / TPA *', required: true, placeholder: 'e.g. Star Health TPA' },
+            { name: 'policy_number', label: 'Policy Number *', required: true },
+            { name: 'claimed_amount', label: 'Claimed Amount (₹) *', type: 'number', required: true }
+        ],
+        onSuccess: () => window.hmsLoadInsurance && window.hmsLoadInsurance()
+    });
+};
+
+window.hmsOpenEmergencyIntakeModal = async function() {
+    const pts = await _hmsFetchPatientOptions();
+    window.hmsOpenQuickFormModal({
+        title: 'Emergency / Casualty Intake',
+        url: '/api/emergency',
+        submitLabel: 'Register ER Case',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'chief_complaint', label: 'Chief Complaint *', required: true },
+            { name: 'triage_level', label: 'ESI Triage Level', type: 'select', options: ['ESI-1 (Resuscitation)', 'ESI-2 (Emergent)', 'ESI-3 (Urgent)', 'ESI-4 (Less Urgent)'] },
+            { name: 'arrival_mode', label: 'Arrival Mode', type: 'select', options: ['Ambulance', 'Walk-in', 'Police / MLC'] }
+        ],
+        onSuccess: () => window.hmsLoadEmergency && window.hmsLoadEmergency()
+    });
+};
+
+window.hmsOpenIcuLogModal = async function() {
+    const pts = await _hmsFetchPatientOptions();
+    window.hmsOpenQuickFormModal({
+        title: 'Record ICU Flowsheet Log',
+        url: '/api/icu',
+        submitLabel: 'Save ICU Log',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'ventilator_mode', label: 'Ventilator Mode', type: 'select', options: ['Room Air', 'SIMV', 'AC/VC', 'CPAP', 'BiPAP'] },
+            { name: 'fio2', label: 'FiO2 (%)', type: 'number', value: 40 },
+            { name: 'peep', label: 'PEEP', type: 'number', value: 5 },
+            { name: 'gcs_score', label: 'GCS Score (3-15)', type: 'number', value: 15 },
+            { name: 'urine_output_ml', label: 'Urine Output (ml)', type: 'number', value: 100 },
+            { name: 'infusion_rates', label: 'Inotropes / Infusions' }
+        ],
+        onSuccess: () => window.hmsLoadIcu && window.hmsLoadIcu()
+    });
+};
+
+window.hmsOpenBedTransferModal = async function() {
+    const pts = await _hmsFetchPatientOptions();
+    window.hmsOpenQuickFormModal({
+        title: 'Transfer Inpatient Bed',
+        url: '/api/transfers',
+        submitLabel: 'Complete Transfer',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'from_room_id', label: 'From Room ID *', type: 'number', required: true },
+            { name: 'to_room_id', label: 'To Room ID *', type: 'number', required: true },
+            { name: 'transfer_reason', label: 'Transfer Reason *', required: true }
+        ],
+        onSuccess: () => { window.hmsLoadTransfers && window.hmsLoadTransfers(); loadRooms && loadRooms(); }
+    });
+};
+
+window.hmsOpenRosterModal = function() {
+    window.hmsOpenQuickFormModal({
+        title: 'Assign Staff Shift Roster',
+        url: '/api/people/shifts',
+        submitLabel: 'Save Shift',
+        fields: [
+            { name: 'staff_name', label: 'Staff Name *', required: true },
+            { name: 'department', label: 'Department *', required: true, value: 'Cardiology' },
+            { name: 'shift_date', label: 'Date *', type: 'date', required: true, value: new Date().toISOString().slice(0, 10) },
+            { name: 'shift_type', label: 'Shift', type: 'select', options: ['Morning', 'Evening', 'Night'] }
+        ],
+        onSuccess: () => window.hmsLoadRosters && window.hmsLoadRosters()
+    });
+};
+
+window.hmsOpenLeaveModal = function() {
+    window.hmsOpenQuickFormModal({
+        title: 'Submit Staff Leave Request',
+        url: '/api/people/leaves',
+        submitLabel: 'Submit Leave',
+        fields: [
+            { name: 'staff_id', label: 'Staff ID *', type: 'number', required: true, value: 1 },
+            { name: 'leave_type', label: 'Leave Type', type: 'select', options: ['Casual', 'Sick', 'Earned', 'Emergency'] },
+            { name: 'start_date', label: 'Start Date *', type: 'date', required: true, value: new Date().toISOString().slice(0, 10) },
+            { name: 'end_date', label: 'End Date *', type: 'date', required: true, value: new Date().toISOString().slice(0, 10) },
+            { name: 'reason', label: 'Reason *', type: 'textarea', required: true }
+        ],
+        onSuccess: () => window.hmsLoadLeaves && window.hmsLoadLeaves()
+    });
+};
+
+window.hmsOpenIncidentModal = function() {
+    window.hmsOpenQuickFormModal({
+        title: 'Report Clinical / Safety Incident',
+        url: '/api/governance/incidents',
+        submitLabel: 'Log Incident',
+        fields: [
+            { name: 'title', label: 'Incident Title *', required: true },
+            { name: 'category', label: 'Category', type: 'select', options: ['Medication Error', 'Patient Fall', 'Surgical Safety', 'Lab Delay', 'Equipment Failure', 'Infection'] },
+            { name: 'severity', label: 'Severity', type: 'select', options: ['Low', 'Medium', 'High', 'Critical'] },
+            { name: 'description', label: 'Description *', type: 'textarea', required: true }
+        ],
+        onSuccess: () => window.hmsLoadCapa && window.hmsLoadCapa()
+    });
+};
+
+window.hmsOpenHousekeepingModal = function() {
+    window.hmsOpenQuickFormModal({
+        title: 'Request Housekeeping / Terminal Cleaning',
+        url: '/api/support/housekeeping',
+        submitLabel: 'Create Request',
+        fields: [
+            { name: 'location', label: 'Ward / Room / OT *', required: true, placeholder: 'e.g. ICU Bed-04' },
+            { name: 'task_type', label: 'Task Type', type: 'select', options: ['Terminal Clean', 'Spill Sanitization', 'Routine Cleaning', 'Linen Change'] },
+            { name: 'priority', label: 'Priority', type: 'select', options: ['Normal', 'Urgent', 'STAT'] }
+        ],
+        onSuccess: () => window.hmsLoadHousekeeping && window.hmsLoadHousekeeping()
+    });
+};
+
+window.hmsOpenDietOrderModal = async function() {
+    const pts = await _hmsFetchPatientOptions();
+    window.hmsOpenQuickFormModal({
+        title: 'Create Therapeutic Diet Order',
+        url: '/api/support/diet-orders',
+        submitLabel: 'Submit Diet Order',
+        fields: [
+            { name: 'patient_id', label: 'Patient *', type: 'select', options: pts, required: true },
+            { name: 'diet_type', label: 'Diet Type *', type: 'select', options: ['Normal', 'Diabetic', 'Low Sodium / Cardiac', 'Renal', 'Liquid / Soft', 'NPO'], required: true },
+            { name: 'instructions', label: 'Special Instructions', type: 'textarea' }
+        ],
+        onSuccess: () => window.hmsLoadDietetics && window.hmsLoadDietetics()
+    });
+};
+
+window.hmsOpenAmbulanceModal = function() {
+    window.hmsOpenQuickFormModal({
+        title: 'Dispatch Ambulance',
+        url: '/api/support/ambulance-trips',
+        submitLabel: 'Dispatch',
+        fields: [
+            { name: 'vehicle_no', label: 'Vehicle No *', required: true, value: 'AMB-ALS-01' },
+            { name: 'trip_type', label: 'Unit Type', type: 'select', options: ['ALS', 'BLS', 'Transfer'] },
+            { name: 'pickup_location', label: 'Pickup Location *', required: true },
+            { name: 'patient_name', label: 'Patient Name' }
+        ],
+        onSuccess: () => window.hmsLoadAmbulance && window.hmsLoadAmbulance()
+    });
+};
+
+window.hmsOpenBiomedicalModal = function() {
+    window.hmsOpenQuickFormModal({
+        title: 'Register Biomedical Asset / Calibration',
+        url: '/api/support/biomedical',
+        submitLabel: 'Save Asset',
+        fields: [
+            { name: 'equipment_name', label: 'Equipment Name *', required: true, placeholder: 'e.g. Multiparameter Monitor' },
+            { name: 'serial_no', label: 'Serial No *', required: true },
+            { name: 'department', label: 'Department *', required: true, value: 'ICU' },
+            { name: 'status', label: 'Status', type: 'select', options: ['Operational', 'Calibration Due', 'Under Repair'] }
+        ],
+        onSuccess: () => window.hmsLoadBiomedical && window.hmsLoadBiomedical()
+    });
+};
+
+window.hmsOpenFacilityTicketModal = function() {
+    window.hmsOpenQuickFormModal({
+        title: 'Raise Facility Maintenance Ticket',
+        url: '/api/support/facility-tickets',
+        submitLabel: 'Raise Ticket',
+        fields: [
+            { name: 'title', label: 'Issue Summary *', required: true },
+            { name: 'location', label: 'Location *', required: true },
+            { name: 'priority', label: 'Priority', type: 'select', options: ['Normal', 'High', 'Urgent'] },
+            { name: 'description', label: 'Details', type: 'textarea' }
+        ],
+        onSuccess: () => window.hmsLoadFacility && window.hmsLoadFacility()
+    });
+};
+
+window.openDoctorOrderModal = async function() {
+    const m = document.getElementById('doctorOrderModal');
+    if (!m) return;
+    const sel = document.getElementById('do-patient-select');
+    if (sel && sel.options.length <= 1) {
+        const pts = await _hmsFetchPatientOptions();
+        sel.innerHTML = '<option value="">Select Inpatient / Case...</option>' + pts.map(p => `<option value="${p.value}">${escapeHtml(p.label)}</option>`).join('');
+    }
+    m.style.display = 'flex';
+};
+window.closeDoctorOrderModal = function() { const m = document.getElementById('doctorOrderModal'); if (m) m.style.display = 'none'; };
+window.handleDoctorOrderSubmit = async function(e) {
+    e.preventDefault();
+    const payload = {
+        patient_id: Number(document.getElementById('do-patient-select').value),
+        order_type: document.getElementById('do-order-type').value,
+        urgency: document.getElementById('do-urgency').value,
+        order_text: document.getElementById('do-order-text').value.trim()
+    };
+    const res = await fetch('/api/clinical-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { window.closeDoctorOrderModal(); showToast('Order dispatched to nurse'); window.hmsLoadOrders && window.hmsLoadOrders(); }
+    else showToast(data.error || 'Failed to dispatch order', true);
+};
+
+window.openHandoverModal = function() { const m = document.getElementById('shiftHandoverModal'); if (m) m.style.display = 'flex'; };
+window.closeHandoverModal = function() { const m = document.getElementById('shiftHandoverModal'); if (m) m.style.display = 'none'; };
+window.handleShiftHandoverSubmit = async function(e) {
+    e.preventDefault();
+    const payload = {
+        ward_id: Number(document.getElementById('sh-ward-select').value),
+        from_shift: document.getElementById('sh-from').value,
+        to_shift: document.getElementById('sh-to').value,
+        incoming_nurse: document.getElementById('sh-incoming-nurse').value.trim(),
+        critical_patients: document.getElementById('sh-critical').value.trim(),
+        pending_tasks: document.getElementById('sh-pending').value.trim()
+    };
+    const res = await fetch('/api/shift-handover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { window.closeHandoverModal(); showToast('Shift handover signed'); window.hmsLoadHandovers && window.hmsLoadHandovers(); }
+    else showToast(data.error || 'Failed to save handover', true);
+};
+
+window.closeLoginModal = function() { const m = document.getElementById('loginModal'); if (m) m.style.display = 'none'; };
+window.handleTokenIssueSubmit = async function(e) {
+    e.preventDefault();
+    const form = e.target;
+    const pid = form.querySelector('[name="patient_id"], #tokenPatientId')?.value;
+    const did = form.querySelector('[name="doctor_id"], #tokenDoctorId')?.value;
+    const res = await fetch('/api/opd-queue/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ patient_id: Number(pid), doctor_id: Number(did) }) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast(`Token issued: ${data.token_display || ''}`); window.hmsRefreshOpdQueue && window.hmsRefreshOpdQueue(); }
+    else showToast(data.error || 'Failed to issue token', true);
+};
+window.handleDepartmentSubmit = async function(e) {
+    e.preventDefault();
+    const form = e.target;
+    const name = form.querySelector('[name="name"], #deptName')?.value?.trim();
+    const code = form.querySelector('[name="code"], #deptCode')?.value?.trim();
+    const res = await fetch('/api/departments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, code }) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast('Department saved'); form.reset(); loadDepartments && loadDepartments(); }
+    else showToast(data.error || 'Failed to save department', true);
+};
+window.triggerBroadcastCodeRedModal = function() {
+    window.hmsOpenQuickFormModal({
+        title: 'Broadcast Clinical / Code Red Alert',
+        url: '/api/communication/messages',
+        submitLabel: 'Broadcast Alert',
+        fields: [
+            { name: 'recipient_role', label: 'Target Role', type: 'select', options: ['All', 'Doctor', 'Nurse', 'Ward Manager'] },
+            { name: 'subject', label: 'Subject *', required: true, value: 'CODE RED / Urgent Clinical Alert' },
+            { name: 'body', label: 'Message *', type: 'textarea', required: true },
+            { name: 'priority', label: 'Priority', type: 'select', options: ['Urgent', 'STAT', 'Normal'] }
+        ]
+    });
+};
+window.handleCommsMessageSubmit = async function(e) {
+    e.preventDefault();
+    const form = e.target;
+    const payload = {
+        recipient_role: form.querySelector('[name="recipient_role"], #commsRecipientRole')?.value || 'All',
+        subject: form.querySelector('[name="subject"], #commsSubject')?.value?.trim() || 'Clinical Message',
+        body: form.querySelector('[name="body"], #commsBody')?.value?.trim() || ''
+    };
+    const res = await fetch('/api/communication/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast('Message sent'); form.reset(); }
+    else showToast(data.error || 'Failed to send message', true);
 };

@@ -3,7 +3,7 @@ clinical_orders.py -- REST API Blueprint for Doctor Clinical Orders to Nursing S
 """
 from flask import Blueprint, request, jsonify, session
 from models import clinical_order as order_model
-from auth.permissions import require_permission, require_any_permission
+from auth.permissions import require_permission, require_any_permission, enforce_patient_scope
 
 clinical_orders_bp = Blueprint("clinical_orders_api", __name__)
 
@@ -22,6 +22,14 @@ def get_orders():
         status=status,
         urgency=urgency
     )
+    if session.get("role") == "Nurse":
+        from database.db_manager import get_connection
+        conn = get_connection()
+        try:
+            uname = session.get("username", "")
+            orders = [o for o in orders if o.get("patient_id") and enforce_patient_scope(conn, o["patient_id"], "Nurse", uname)]
+        finally:
+            conn.close()
     return jsonify(orders), 200
 
 

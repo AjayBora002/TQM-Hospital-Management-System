@@ -6,7 +6,7 @@
                     <p class="module-subtitle">Check in arrivals, issue department tokens, and call the next patient</p>
                 </div>
                 <div class="page-header-actions">
-                    <button type="button" class="btn btn-primary" data-create-perm="opd_desk:edit" onclick="window.hmsCallNextPatient(this)">Call next patient</button>
+                    <button type="button" class="btn btn-primary" data-fine-perm="opd_desk.queue.manage,opd_desk.checkin" onclick="window.hmsCallNextPatient(this)">Call next patient</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More desk actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">

@@ -5,7 +5,7 @@
                     <p class="module-subtitle">Write medication orders with automatic drug allergy safety checks</p>
                 </div>
                 <div class="page-header-actions">
-                    <button type="button" class="btn btn-primary" data-create-perm="clinical:create" onclick="window.hmsFocusTabForm('prescriptions','rx-patient-name','resetRxForm')">+ New prescription</button>
+                    <button type="button" class="btn btn-primary" data-fine-perm="clinical.prescription.create" onclick="window.hmsFocusTabForm('prescriptions','rx-patient-name','resetRxForm')">+ New prescription</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More prescription actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">
@@ -194,9 +194,9 @@
             </div>
             <div style="margin-bottom:16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
                 <input type="text" id="emrSearchPatientInput" aria-label="Search patient EMR" class="form-control" placeholder="Search patient name or UHID (or pick from / Recent)..." style="max-width:420px;">
-                <button type="button" class="btn btn-secondary btn-sm" id="toggleConsultationComposerBtn" data-create-perm="clinical:create" onclick="window.hmsToggleConsultationComposer && window.hmsToggleConsultationComposer()">+ Record Specialty / SOAP Consultation</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="toggleConsultationComposerBtn" data-fine-perm="clinical.soap_note.create,clinical.consultation.manage" onclick="window.hmsToggleConsultationComposer && window.hmsToggleConsultationComposer()">+ Record Specialty / SOAP Consultation</button>
             </div>
-            <div class="form-card" id="consultationComposerCard" data-create-perm="clinical:create" hidden style="margin-bottom:18px;">
+            <div class="form-card" id="consultationComposerCard" data-fine-perm="clinical.soap_note.create,clinical.consultation.manage" hidden style="margin-bottom:18px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                     <h3 style="margin:0;">Record Consultation Note (Specialty &amp; SOAP)</h3>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('consultationComposerCard').hidden = true">Close</button>
@@ -262,7 +262,7 @@
                     <p class="module-subtitle">Create STAT, urgent, or routine clinical instructions for nursing and diagnostics</p>
                 </div>
                 <div class="page-header-actions">
-                    <button type="button" class="btn btn-primary" data-create-perm="clinical:create" onclick="openDoctorOrderModal()">+ New order</button>
+                    <button type="button" class="btn btn-primary" data-fine-perm="clinical.order.create" onclick="openDoctorOrderModal()">+ New order</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More order actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">

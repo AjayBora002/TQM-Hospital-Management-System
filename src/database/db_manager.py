@@ -2496,6 +2496,23 @@ def seed_demo_sample_data():
             (nmap.get("nurse_3"), dept2, d2, "Morning"),
             (nmap.get("nurse_4"), dept2, d2, "Evening"),
         ]
+        # Ensure nurse_5..nurse_6 exist before assigning 3rd distinct shift nurse per featured doctor
+        extra_early_nurses = [
+            ("nurse_5", nurse_pw, "Nurse", "Nurse Anjali Verma (Evening Pool)", "nurse5@hospital.local"),
+            ("nurse_6", nurse_pw, "Nurse", "Nurse Pooja Singh (Night Pool)", "nurse6@hospital.local"),
+        ]
+        for uname, upw, urole, ufull, uemail in extra_early_nurses:
+            if not conn.execute("SELECT 1 FROM users WHERE username = ?", (uname,)).fetchone():
+                conn.execute(
+                    "INSERT INTO users (username, password_hash, role, full_name, email, created_at) VALUES (?,?,?,?,?,?)",
+                    (uname, upw, urole, ufull, uemail, now_str),
+                )
+        n5_row = conn.execute("SELECT user_id FROM users WHERE username = 'nurse_5'").fetchone()
+        n6_row = conn.execute("SELECT user_id FROM users WHERE username = 'nurse_6'").fetchone()
+        if n5_row:
+            seed_na.append((n5_row["user_id"], dept1, d1, "Evening"))
+        if n6_row:
+            seed_na.append((n6_row["user_id"], dept2, d2, "Night"))
         for nid, dep_id, doc_id, sh in seed_na:
             if nid and dep_id and doc_id:
                 exists_na = conn.execute(
@@ -2509,7 +2526,133 @@ def seed_demo_sample_data():
                         (nid, dep_id, doc_id, sh, today_str, now_str),
                     )
 
+        # 5d. Demo OT schedules (only seed if empty)
+        ot_count = conn.execute("SELECT COUNT(*) AS c FROM ot_schedules").fetchone()["c"]
+        if ot_count == 0 and p1 and d1:
+            ot_rows = [
+                (p1, "[SYNTHETIC DEMO] Coronary Angiography & Stent", d1, "Dr. Ananya Verma", "OT-2 (Cardiac)", f"{today_str}T10:00", f"{today_str}T12:00", 1, 0, "General", "Scheduled", "[SYNTHETIC DEMO] Pre-op checklist verified"),
+                (p2 or p1, "[SYNTHETIC DEMO] Diagnostic Laparoscopy", d2 or d1, "Dr. Rohan Kapoor", "OT-1 (General)", f"{today_str}T14:00", f"{today_str}T15:30", 0, 0, "General", "Scheduled", "[SYNTHETIC DEMO] Afternoon surgical slot"),
+            ]
+            conn.executemany(
+                "INSERT INTO ot_schedules (patient_id, procedure_name, surgeon_id, anesthetist_name, ot_room, scheduled_start, scheduled_end, pre_op_checklist_ok, post_op_checklist_ok, anesthesia_type, status, notes) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                ot_rows,
+            )
+
+        # 5e. Auto-provision real user accounts + user_departments for all doctors in directory
+        doc_pw = _hash_pw("doctor123")
+        all_docs = conn.execute("SELECT doctor_id, full_name, department FROM doctors ORDER BY doctor_id").fetchall()
+        for doc_row in all_docs:
+            ensure_doctor_user_account(
+                conn,
+                doc_row["doctor_id"],
+                doc_row["full_name"],
+                doc_row["department"],
+                pw_hash=doc_pw,
+                username_override="doctor_ortho" if "Preeti Deshmukh" in (doc_row["full_name"] or "") else None,
+            )
+
+        # 5f. Expand nurse pool (nurse_5..nurse_12) & assign across departments/shifts + cleaning/mortuary pool
+        extra_staff_users = [
+            (f"nurse_{i}", nurse_pw, "Nurse", f"Nurse Staff Pool {i} (RN)", f"nurse{i}@hospital.local")
+            for i in range(5, 13)
+        ] + [
+            ("housekeeper_2", _hash_pw("hk123"), "Housekeeping Supervisor", "Raju Verma (OT Cleaning Lead)", "hk2@hospital.local"),
+            ("housekeeper_3", _hash_pw("hk123"), "Housekeeping Supervisor", "Meena Devi (Ward Sanitization)", "hk3@hospital.local"),
+            ("mortuary_2", _hash_pw("mort123"), "Mortuary Attendant", "Suresh Patil (Night Mortuary)", "mort2@hospital.local"),
+        ]
+        for uname, upw, urole, ufull, uemail in extra_staff_users:
+            if not conn.execute("SELECT 1 FROM users WHERE username = ?", (uname,)).fetchone():
+                conn.execute(
+                    "INSERT INTO users (username, password_hash, role, full_name, email, created_at) VALUES (?,?,?,?,?,?)",
+                    (uname, upw, urole, ufull, uemail, now_str),
+                )
+
+        # Ensure multi-department shift coverage for nurses
+        pool_nurses = [r["user_id"] for r in conn.execute("SELECT user_id FROM users WHERE role = 'Nurse' ORDER BY user_id").fetchall()]
+        active_depts = [r["department_id"] for r in conn.execute("SELECT department_id FROM departments WHERE COALESCE(has_opd, 1) = 1 ORDER BY department_id LIMIT 6").fetchall()]
+        if pool_nurses and active_depts:
+            shifts = ("Morning", "Evening", "Night")
+            idx_n = 0
+            for dep_id in active_depts:
+                for sh in shifts:
+                    nid = pool_nurses[idx_n % len(pool_nurses)]
+                    idx_n += 1
+                    has_cov = conn.execute(
+                        "SELECT 1 FROM nurse_assignments WHERE department_id = ? AND shift = ? AND COALESCE(is_active, 1) = 1 LIMIT 1",
+                        (dep_id, sh),
+                    ).fetchone()
+                    if not has_cov:
+                        has_nurse_sh = conn.execute(
+                            "SELECT 1 FROM nurse_assignments WHERE nurse_user_id = ? AND shift = ? AND COALESCE(is_active, 1) = 1 LIMIT 1",
+                            (nid, sh),
+                        ).fetchone()
+                        if not has_nurse_sh:
+                            conn.execute(
+                                "INSERT INTO nurse_assignments (nurse_user_id, department_id, doctor_id, shift, start_date, end_date, is_active, created_by, created_at) "
+                                "VALUES (?,?,?,?,?,NULL,1,'system',?)",
+                                (nid, dep_id, d1 if dep_id == dept1 else None, sh, today_str, now_str),
+                            )
+
         conn.commit()
         return {"seeded": True}
     finally:
         conn.close()
+
+
+def ensure_doctor_user_account(conn, doctor_id: int, full_name: str, department: str, raw_pw: str = "doctor123", pw_hash: str = None, username_override: str = None):
+    """Ensures a Doctor user account and user_departments mapping exist for the given doctor."""
+    base_name = (full_name or "").split("(")[0].strip()
+    if not base_name:
+        return None
+    existing = conn.execute(
+        "SELECT user_id FROM users WHERE role IN ('Doctor','Telemedicine Doctor') AND (LOWER(TRIM(full_name)) = LOWER(?) OR LOWER(full_name) LIKE LOWER(?)) LIMIT 1",
+        (base_name, f"{base_name} (%"),
+    ).fetchone()
+    if existing:
+        uid = existing["user_id"]
+    else:
+        slug = "".join(ch for ch in base_name.lower().replace("dr.", "").strip() if ch.isalnum() or ch == " ").strip().replace(" ", "_")
+        uname = username_override or f"dr_{slug[:18]}_{doctor_id}"
+        if conn.execute("SELECT 1 FROM users WHERE username = ?", (uname,)).fetchone():
+            uname = f"dr_{doctor_id}"
+        ph = pw_hash or _hash_pw(raw_pw)
+        now_iso = datetime.now().isoformat(timespec="seconds")
+        cur = conn.execute(
+            "INSERT INTO users (username, password_hash, role, full_name, email, created_at) VALUES (?,?,?,?,?,?)",
+            (uname, ph, "Doctor", f"{base_name} ({department})", f"{uname}@hospital.local", now_iso),
+        )
+        uid = cur.lastrowid
+
+    dept_row = conn.execute(
+        "SELECT department_id FROM departments WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1",
+        (department or "",),
+    ).fetchone()
+    if dept_row:
+        if not conn.execute("SELECT 1 FROM user_departments WHERE user_id = ? AND department_id = ?", (uid, dept_row["department_id"])).fetchone():
+            conn.execute(
+                "INSERT INTO user_departments (user_id, department_id, is_incharge) VALUES (?, ?, 0)",
+                (uid, dept_row["department_id"]),
+            )
+    return uid
+
+
+def notify_doctor_by_id(conn, doctor_id: int, title: str, message: str, link: str = "#appointments", notif_type: str = "INFO"):
+    """Creates an in-app notification for the user account linked to doctor_id."""
+    if not doctor_id:
+        return
+    doc = conn.execute("SELECT full_name FROM doctors WHERE doctor_id = ?", (int(doctor_id),)).fetchone()
+    if not doc:
+        return
+    base_name = (doc["full_name"] or "").split("(")[0].strip()
+    u = conn.execute(
+        "SELECT user_id, role FROM users WHERE role IN ('Doctor','Telemedicine Doctor') AND (LOWER(TRIM(full_name)) = LOWER(?) OR LOWER(full_name) LIKE LOWER(?)) LIMIT 1",
+        (base_name, f"{base_name}%"),
+    ).fetchone()
+    if not u:
+        return
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    conn.execute(
+        "INSERT INTO notifications (user_id, role, title, message, type, is_read, link, created_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
+        (u["user_id"], u["role"], title, message, notif_type, link, now_iso),
+    )

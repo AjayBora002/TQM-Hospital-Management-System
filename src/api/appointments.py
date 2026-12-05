@@ -3,7 +3,7 @@ appointments.py -- Appointment scheduling REST API endpoints with Clinical Poka-
 and server-side RBAC enforcement.
 """
 import sqlite3
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, session
 import models.appointment as appointment_model
 from auth.permissions import require_permission, require_any_permission
 from utils.validators import validate_appointment_payload
@@ -16,7 +16,12 @@ appointments_bp = Blueprint("appointments", __name__)
 @appointments_bp.route("/appointments", methods=["GET"])
 @require_any_permission("front_office.appointment.view", "patient_portal.self.book")
 def get_appointments():
-    return jsonify(rows_to_list(appointment_model.list_all()))
+    appts = rows_to_list(appointment_model.list_all())
+    if session.get("role") == "Patient":
+        from api.patient_portal_api import _resolve_current_patient_id
+        pid = _resolve_current_patient_id()
+        appts = [a for a in appts if a.get("patient_id") == pid]
+    return jsonify(appts)
 
 
 @appointments_bp.route("/appointments", methods=["POST"])
@@ -108,6 +113,18 @@ def create_appointment():
             changed_by="web_user",
             reason=data.get("notes") or "Web appointment booking"
         )
+        try:
+            from database.db_manager import get_connection, notify_doctor_by_id
+            nc = get_connection()
+            try:
+                p_row = nc.execute("SELECT full_name FROM patients WHERE patient_id = ?", (patient_id,)).fetchone()
+                pname = p_row["full_name"] if p_row else f"Patient #{patient_id}"
+                notify_doctor_by_id(nc, doctor_id, "New Appointment Scheduled", f"{pname} scheduled for {appt_date} at {appt_time}", link="#appointments")
+                nc.commit()
+            finally:
+                nc.close()
+        except Exception:
+            pass
         return jsonify({"appointment_id": new_id, "status": "created"}), 201
     except sqlite3.IntegrityError as e:
         return jsonify({

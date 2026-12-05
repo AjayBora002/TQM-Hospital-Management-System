@@ -167,7 +167,7 @@
                     <p class="module-subtitle">Monitor ward patients, record vitals, and complete pending doctor orders</p>
                 </div>
                 <div class="page-header-actions">
-                    <button type="button" class="btn btn-primary" data-create-perm="inpatient:create" onclick="window.hmsSwitchSubtab('nursing','vitals'); window.hmsFocusTabForm('nursing','nv-patient-select')">+ Record vitals</button>
+                    <button type="button" class="btn btn-primary" data-fine-perm="clinical.vitals.record" onclick="window.hmsSwitchSubtab('nursing','vitals'); window.hmsFocusTabForm('nursing','nv-patient-select')">+ Record vitals</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More nursing actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">
@@ -382,7 +382,14 @@
                     <h2 class="module-title">Operation Theatre (OT) Schedules &amp; Surgical Checklists</h2>
                     <p class="module-subtitle">Theatre allocation, surgical team roster, and WHO Surgical Safety Checklist (Sign In, Time Out, Sign Out).</p>
                 </div>
-                <button class="btn btn-primary" onclick="window.hmsOpenOtScheduleModal()">+ Schedule Surgery</button>
+                <button class="btn btn-primary" data-fine-perm="ot.schedule.manage,clinical.surgery.request" onclick="window.hmsOpenOtScheduleModal()">+ Schedule Surgery</button>
+            </div>
+            <div id="otOverviewKpiBar" class="grid-dashboard" style="margin-bottom:14px; grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">
+                <div class="stat-card"><span class="stat-label">Total OT Cases</span><span class="stat-value">0</span></div>
+                <div class="stat-card amber"><span class="stat-label">Scheduled</span><span class="stat-value">0</span></div>
+                <div class="stat-card teal"><span class="stat-label">In Progress</span><span class="stat-value">0</span></div>
+                <div class="stat-card green"><span class="stat-label">Completed</span><span class="stat-value">0</span></div>
+                <div class="stat-card"><span class="stat-label">WHO Checklist</span><span class="stat-value">0%</span></div>
             </div>
             <div class="table-card">
                 <div class="table-responsive">
@@ -466,10 +473,10 @@
                 <div class="table-wrap">
                     <table>
                         <thead>
-                            <tr><th>Doctor</th><th>Department</th><th>Shift</th><th>Start Date</th><th>Status</th></tr>
+                            <tr><th>Doctor</th><th>Department</th><th>Shift</th><th>Timing (In – Out)</th><th>Duty Dates</th><th>Status</th></tr>
                         </thead>
                         <tbody id="myAssignmentsTableBody">
-                            <tr><td colspan="5" class="empty-state-cell">Loading my assignments...</td></tr>
+                            <tr><td colspan="6" class="empty-state-cell">Loading my assignments...</td></tr>
                         </tbody>
                     </table>
                 </div>

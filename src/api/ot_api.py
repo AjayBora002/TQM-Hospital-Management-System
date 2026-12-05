@@ -3,7 +3,7 @@ ot_api.py -- REST API Blueprint for Operation Theatre (OT) Scheduling & Surgical
 Enforces WHO Surgical Safety Checklist (Sign-In, Time-Out, Sign-Out).
 """
 from flask import Blueprint, request, jsonify, session
-from database.db_manager import get_connection, log_audit
+from database.db_manager import get_connection, log_audit, notify_doctor_by_id
 from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 
@@ -16,14 +16,25 @@ ot_bp = Blueprint("ot", __name__)
 def list_ot_schedules():
     conn = get_connection()
     try:
-        rows = conn.execute("""
+        where_clause = ""
+        params = []
+        if session.get("role") == "Doctor" and session.get("user_id"):
+            u = conn.execute("SELECT full_name FROM users WHERE user_id = ?", (session.get("user_id"),)).fetchone()
+            base = (u["full_name"] if u else "").split("(")[0].strip()
+            if base:
+                doc = conn.execute("SELECT doctor_id FROM doctors WHERE LOWER(TRIM(full_name)) = LOWER(?) OR LOWER(full_name) LIKE LOWER(?) LIMIT 1", (base, f"{base}%")).fetchone()
+                if doc:
+                    where_clause = " WHERE o.surgeon_id = ? "
+                    params.append(doc["doctor_id"])
+        rows = conn.execute(f"""
             SELECT o.*, p.full_name as patient_name, p.gender, p.blood_group, p.allergies,
                    d.full_name as surgeon_name, d.department
             FROM ot_schedules o
             JOIN patients p ON o.patient_id = p.patient_id
             JOIN doctors d ON o.surgeon_id = d.doctor_id
+            {where_clause}
             ORDER BY o.scheduled_start ASC
-        """).fetchall()
+        """, tuple(params)).fetchall()
         return jsonify([dict(r) for r in rows]), 200
     finally:
         conn.close()
@@ -76,6 +87,7 @@ def schedule_surgery():
         """, (patient_id, procedure_name, surgeon_id, anesthetist_name, ot_room, scheduled_start, scheduled_end, anesthesia_type, notes))
         ot_id = cursor.lastrowid
         log_audit(conn, "ot_schedules", ot_id, "INSERT", f"Scheduled surgery '{procedure_name}' in {ot_room}", user)
+        notify_doctor_by_id(conn, surgeon_id, "OT Surgery Scheduled", f"'{procedure_name}' scheduled in {ot_room} ({scheduled_start})", link="#ot", notif_type="URGENT")
         conn.commit()
         return jsonify({"message": "Surgery scheduled successfully", "ot_id": ot_id}), 201
     finally:
@@ -169,6 +181,7 @@ def update_ot_schedule_status(ot_id):
             (target_room, target_start, target_end, target_status, notes, ot_id),
         )
         log_audit(conn, "ot_schedules", ot_id, "UPDATE", f"OT #{ot_id} updated to {target_status} ({target_room} {target_start}-{target_end})", user)
+        notify_doctor_by_id(conn, row["surgeon_id"], f"OT Surgery {target_status}", f"{row['procedure_name']} in {target_room} is now {target_status}", link="#ot")
         conn.commit()
         return jsonify({"ot_id": ot_id, "status": target_status, "ot_room": target_room, "scheduled_start": target_start, "scheduled_end": target_end}), 200
     finally:

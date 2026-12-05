@@ -13,7 +13,7 @@ support_bp = Blueprint("support_services", __name__)
 
 # ---------------- HOUSEKEEPING ----------------
 @support_bp.route("/support/housekeeping", methods=["GET"])
-@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
+@require_any_permission("support.housekeeping.manage", "support.housekeeping.request", "support.infection_control.manage")
 def list_housekeeping_tasks():
     conn = get_connection()
     try:

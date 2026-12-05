@@ -223,6 +223,14 @@ def create_nurse_assignment():
         )
         aid = cur.lastrowid
         log_audit(conn, "nurse_assignments", aid, "INSERT", f"Assigned nurse #{nurse_user_id} to dept #{department_id} ({shift})", actor)
+        conn.execute(
+            "INSERT INTO notifications (user_id, role, title, message, type, is_read, link, created_at) VALUES (?, 'Nurse', ?, ?, 'INFO', 0, '#my-assignments', ?)",
+            (int(nurse_user_id), "New Shift Assignment", f"Assigned to department #{department_id} ({shift} shift, from {start_date})", now_iso),
+        )
+        if doctor_id:
+            from database.db_manager import notify_doctor_by_id
+            n_label = (u_row["full_name"] if u_row else f"Nurse #{nurse_user_id}")
+            notify_doctor_by_id(conn, int(doctor_id), "Nurse Assigned to Care Team", f"{n_label} assigned for {shift} shift (from {start_date})", link="#care-team")
         conn.commit()
         return jsonify({"message": "Nurse assignment created", "id": aid}), 201
     finally:
@@ -266,7 +274,21 @@ def get_my_nurse_assignments():
             """,
             (uid,),
         ).fetchall()
-        return jsonify([dict(r) for r in rows]), 200
+        shift_windows = {
+            "Morning": ("07:00", "15:00"),
+            "Evening": ("15:00", "23:00"),
+            "Night": ("23:00", "07:00"),
+        }
+        out = []
+        for r in rows:
+            d = dict(r)
+            st, et = shift_windows.get(d.get("shift"), ("07:00", "15:00"))
+            d["login_time"] = st
+            d["logout_time"] = et
+            d["shift_window"] = f"{st} – {et}"
+            d["schedule_type"] = "8h Rotating Shift"
+            out.append(d)
+        return jsonify(out), 200
     finally:
         conn.close()
 

@@ -14,6 +14,10 @@ bills_bp = Blueprint("bills", __name__)
 def get_bills():
     bills_list = rows_to_list(bill_model.list_all())
     user_role = session.get("role", "")
+    if user_role == "Patient":
+        from api.patient_portal_api import _resolve_current_patient_id
+        pid = _resolve_current_patient_id()
+        bills_list = [b for b in bills_list if b.get("patient_id") == pid]
     # Field-level security: Cashiers and front desk cannot access clinical data
     if user_role in ("Cashier", "Receptionist"):
         for b in bills_list:

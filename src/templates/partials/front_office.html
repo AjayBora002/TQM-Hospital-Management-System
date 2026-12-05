@@ -5,7 +5,7 @@
                     <p class="module-subtitle">Register patients, manage contact info, and track allergies</p>
                 </div>
                 <div class="page-header-actions">
-                    <button type="button" class="btn btn-primary" data-create-perm="front_office:create" onclick="window.hmsFocusTabForm('patients','patient-name','resetPatientForm')">+ New patient</button>
+                    <button type="button" class="btn btn-primary" data-fine-perm="front_office.patient.register" onclick="window.hmsFocusTabForm('patients','patient-name','resetPatientForm')">+ New patient</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More patient actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">
@@ -130,7 +130,7 @@
                     <p class="module-subtitle">Browse specialists, clinical departments, and consultation phone directory</p>
                 </div>
                 <div class="page-header-actions">
-                    <button type="button" class="btn btn-primary" data-create-perm="people:create" onclick="window.hmsFocusTabForm('doctors','doctor-name','resetDoctorForm')">+ New doctor</button>
+                    <button type="button" class="btn btn-primary" data-fine-perm="admin.masters.manage" onclick="window.hmsFocusTabForm('doctors','doctor-name','resetDoctorForm')">+ New doctor</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More doctor actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">
@@ -217,7 +217,7 @@
                     <p class="module-subtitle">Schedule visits against doctor free slots and manage visit statuses</p>
                 </div>
                 <div class="page-header-actions">
-                    <button type="button" class="btn btn-primary" data-create-perm="front_office:create" onclick="window.hmsFocusTabForm('appointments','appt-patient-name','resetApptForm')">+ Book appointment</button>
+                    <button type="button" class="btn btn-primary" data-fine-perm="front_office.appointment.book" onclick="window.hmsFocusTabForm('appointments','appt-patient-name','resetApptForm')">+ Book appointment</button>
                     <div class="overflow-menu-wrap">
                         <button type="button" class="btn btn-secondary btn-sm overflow-trigger" aria-label="More appointment actions" aria-haspopup="true" onclick="window.toggleOverflowMenu(this, event)">...</button>
                         <div class="overflow-dropdown" role="menu">
