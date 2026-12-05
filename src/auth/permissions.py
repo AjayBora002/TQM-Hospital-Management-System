@@ -560,19 +560,49 @@ def get_user_scope(conn, username: str, role: str) -> dict:
         for r in conn.execute("SELECT ward_id FROM user_wards WHERE user_id = ?", (u["user_id"],)).fetchall():
             scope["ward_ids"].add(r["ward_id"])
         try:
-            for r in conn.execute("SELECT patient_id, ward_id FROM nurse_assignments WHERE nurse_username = ? OR nurse_user_id = ?", (username, u["user_id"])).fetchall():
-                if r["patient_id"]:
-                    scope["assigned_patient_ids"].add(r["patient_id"])
-                if r["ward_id"]:
-                    scope["ward_ids"].add(r["ward_id"])
+            for r in conn.execute(
+                """
+                SELECT na.department_id, na.doctor_id, d.name as department
+                FROM nurse_assignments na
+                LEFT JOIN departments d ON d.department_id = na.department_id
+                WHERE na.nurse_user_id = ? AND COALESCE(na.is_active, 1) = 1
+                """,
+                (u["user_id"],),
+            ).fetchall():
+                if r["department"]:
+                    scope["departments"].add(r["department"])
+                if r["doctor_id"]:
+                    scope.setdefault("assigned_doctor_ids", set()).add(r["doctor_id"])
         except Exception:
             pass
 
-    if norm_role == "Doctor" and not scope["department"] and u:
-        doc = conn.execute("SELECT department FROM doctors WHERE full_name = ? LIMIT 1", (u["full_name"],)).fetchone()
-        if doc and doc["department"]:
-            scope["department"] = doc["department"]
-            scope["departments"].add(doc["department"])
+        try:
+            for r in conn.execute(
+                """
+                SELECT d.name as department
+                FROM opd_desk_users odu
+                JOIN opd_desk_departments odd ON odd.desk_id = odu.desk_id
+                JOIN departments d ON d.department_id = odd.department_id
+                WHERE odu.user_id = ?
+                """,
+                (u["user_id"],),
+            ).fetchall():
+                if r["department"]:
+                    scope["departments"].add(r["department"])
+        except Exception:
+            pass
+
+    if norm_role == "Doctor" and u:
+        base_name = (u["full_name"] or "").split("(")[0].strip()
+        doc = conn.execute(
+            "SELECT doctor_id, department FROM doctors WHERE LOWER(TRIM(full_name)) = LOWER(?) OR full_name LIKE ? LIMIT 1",
+            (base_name, f"{base_name}%"),
+        ).fetchone()
+        if doc:
+            scope["doctor_id"] = doc["doctor_id"]
+            if not scope["department"] and doc["department"]:
+                scope["department"] = doc["department"]
+                scope["departments"].add(doc["department"])
 
     if norm_role == "Patient" and u:
         pat = conn.execute(
@@ -598,7 +628,7 @@ def get_user_scope(conn, username: str, role: str) -> dict:
 
 
 def enforce_patient_scope(conn, patient_id: int, role: str, username: str) -> bool:
-    """Returns True if patient_id is in scope for this role/user; False -> caller must return 404."""
+    """Fail-closed record scope check. Returns True if in scope; False -> caller returns 404."""
     norm_role = normalize_role(role)
     if norm_role in ("Hospital Manager", "Hospital Administrator", "Quality Manager", "Compliance Officer", "MRD Officer", "Receptionist", "Cashier", "Demo Evaluator"):
         return True
@@ -611,8 +641,50 @@ def enforce_patient_scope(conn, patient_id: int, role: str, username: str) -> bo
     if norm_role == "System Administrator":
         return scope["break_glass_active"]
     if norm_role == "Doctor":
-        if scope["break_glass_active"] or not scope["departments"]:
+        if scope["break_glass_active"]:
             return True
+        if scope["departments"]:
+            depts = tuple(scope["departments"])
+            ph = ",".join("?" for _ in depts)
+            hit = conn.execute(
+                f"SELECT 1 FROM appointments a JOIN doctors d ON a.doctor_id = d.doctor_id WHERE a.patient_id = ? AND d.department IN ({ph}) LIMIT 1",
+                (patient_id, *depts),
+            ).fetchone()
+            if hit:
+                return True
+        doc_id = scope.get("doctor_id")
+        if doc_id:
+            own = conn.execute(
+                "SELECT 1 FROM appointments WHERE patient_id = ? AND doctor_id = ? "
+                "UNION SELECT 1 FROM prescriptions WHERE patient_id = ? AND doctor_id = ? "
+                "UNION SELECT 1 FROM clinical_orders WHERE patient_id = ? AND doctor_id = ? LIMIT 1",
+                (patient_id, doc_id, patient_id, doc_id, patient_id, doc_id),
+            ).fetchone()
+            return bool(own)
+        return False
+    if norm_role == "Telemedicine Doctor":
+        hit = conn.execute("SELECT 1 FROM telemedicine_appointments t JOIN patients p ON t.uhid = p.uhid WHERE p.patient_id = ? LIMIT 1", (patient_id,)).fetchone()
+        return bool(hit)
+    if norm_role in ("Nurse", "Ward Manager"):
+        if int(patient_id) in scope["assigned_patient_ids"]:
+            return True
+        assigned_docs = scope.get("assigned_doctor_ids") or set()
+        if assigned_docs:
+            ph = ",".join("?" for _ in assigned_docs)
+            if conn.execute(f"SELECT 1 FROM appointments WHERE patient_id = ? AND doctor_id IN ({ph}) LIMIT 1", (patient_id, *assigned_docs)).fetchone():
+                return True
+        if scope["ward_ids"]:
+            wids = tuple(scope["ward_ids"])
+            ph = ",".join("?" for _ in wids)
+            if conn.execute(
+                f"SELECT 1 FROM patients p JOIN rooms r ON p.room_id = r.room_id WHERE p.patient_id = ? AND r.ward_id IN ({ph}) LIMIT 1",
+                (patient_id, *wids),
+            ).fetchone():
+                return True
+        return False
+    if norm_role == "OPD Desk Attendant":
+        if not scope["departments"]:
+            return False
         depts = tuple(scope["departments"])
         ph = ",".join("?" for _ in depts)
         hit = conn.execute(
@@ -620,28 +692,23 @@ def enforce_patient_scope(conn, patient_id: int, role: str, username: str) -> bo
             (patient_id, *depts),
         ).fetchone()
         return bool(hit)
-    if norm_role == "Telemedicine Doctor":
-        hit = conn.execute("SELECT 1 FROM telemedicine_appointments t JOIN patients p ON t.uhid = p.uhid WHERE p.patient_id = ? LIMIT 1", (patient_id,)).fetchone()
-        return bool(hit)
-    if norm_role in ("Nurse", "Ward Manager"):
-        if patient_id in scope["assigned_patient_ids"]:
-            return True
-        if not scope["ward_ids"]:
-            return True
-        wids = tuple(scope["ward_ids"])
-        ph = ",".join("?" for _ in wids)
-        hit = conn.execute(
-            f"SELECT 1 FROM patients p JOIN rooms r ON p.room_id = r.room_id WHERE p.patient_id = ? AND r.ward_id IN ({ph}) LIMIT 1",
-            (patient_id, *wids),
-        ).fetchone()
-        return bool(hit)
+    if norm_role == "Insurance/TPA Desk":
+        return bool(conn.execute("SELECT 1 FROM bills WHERE patient_id = ? UNION SELECT 1 FROM insurance_claims WHERE patient_id = ? LIMIT 1", (patient_id, patient_id)).fetchone())
+    if norm_role == "OT Manager":
+        return bool(conn.execute("SELECT 1 FROM ot_schedule WHERE patient_id = ? LIMIT 1", (patient_id,)).fetchone())
+    if norm_role == "Dietitian":
+        return bool(conn.execute("SELECT 1 FROM admissions WHERE patient_id = ? AND status = 'Admitted' UNION SELECT 1 FROM diet_orders WHERE patient_id = ? LIMIT 1", (patient_id, patient_id)).fetchone())
+    if norm_role == "Physiotherapist":
+        return bool(conn.execute("SELECT 1 FROM admissions WHERE patient_id = ? AND status = 'Admitted' UNION SELECT 1 FROM physiotherapy_sessions WHERE patient_id = ? LIMIT 1", (patient_id, patient_id)).fetchone())
     if norm_role == "Lab Technician":
         return bool(conn.execute("SELECT 1 FROM lab_tests WHERE patient_id = ? LIMIT 1", (patient_id,)).fetchone())
     if norm_role == "Radiologist":
         return bool(conn.execute("SELECT 1 FROM radiology_orders WHERE patient_id = ? LIMIT 1", (patient_id,)).fetchone())
     if norm_role == "Blood Bank Technician":
         return bool(conn.execute("SELECT 1 FROM blood_requests WHERE patient_id = ? LIMIT 1", (patient_id,)).fetchone())
-    return True
+    if norm_role == "Infection Control Nurse":
+        return bool(conn.execute("SELECT 1 FROM admissions WHERE patient_id = ? LIMIT 1", (patient_id,)).fetchone())
+    return False
 
 
 def _audit_forbidden(user_id, username, role, module, action, reason_details=None):
