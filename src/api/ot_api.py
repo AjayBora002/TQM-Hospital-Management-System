@@ -4,7 +4,7 @@ Enforces WHO Surgical Safety Checklist (Sign-In, Time-Out, Sign-Out).
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 
 ot_bp = Blueprint("ot", __name__)
@@ -12,7 +12,7 @@ ot_bp = Blueprint("ot", __name__)
 
 @ot_bp.route("/ot", methods=["GET"])
 @ot_bp.route("/ot/schedules", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def list_ot_schedules():
     conn = get_connection()
     try:
@@ -30,7 +30,7 @@ def list_ot_schedules():
 
 
 @ot_bp.route("/ot/schedules", methods=["POST"])
-@require_permission("clinical", "create")
+@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
 def schedule_surgery():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -83,7 +83,7 @@ def schedule_surgery():
 
 
 @ot_bp.route("/ot/schedules/<int:ot_id>/checklist", methods=["PUT"])
-@require_permission("clinical", "edit")
+@require_any_permission("clinical.soap_note.edit_own", "clinical.diagnosis.edit", "clinical.order.acknowledge", "clinical.mar.administer", "clinical.discharge.decide")
 def update_surgical_checklist(ot_id):
     data = request.get_json() or {}
     pre_op_ok = 1 if data.get("pre_op_checklist_ok") else 0

@@ -4,7 +4,7 @@ patients.py -- Patient management REST API endpoints with server-side RBAC and r
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
 import models.patient as patient_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 from .helpers import rows_to_list
 
@@ -38,7 +38,7 @@ def _mask_patient_pii(p: dict) -> dict:
 
 
 @patients_bp.route("/patients", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission("front_office.patient.view", "front_office.appointment.view")
 def get_patients():
     q = request.args.get("q", "").strip()
     patients_list = rows_to_list(patient_model.list_all(q))
@@ -68,7 +68,7 @@ def get_patients():
 
 
 @patients_bp.route("/patients/autocomplete", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission("front_office.patient.view", "front_office.appointment.view")
 def autocomplete_patients():
     prefix = request.args.get("prefix", "").strip()
     conn = get_connection()
@@ -83,7 +83,7 @@ def autocomplete_patients():
 
 
 @patients_bp.route("/patients", methods=["POST"])
-@require_permission("front_office", "create")
+@require_any_permission("front_office.patient.register", "front_office.appointment.book", "front_office.visitor.manage")
 def create_patient():
     data = request.json or {}
     name = data.get("full_name", "").strip()
@@ -137,14 +137,14 @@ def create_patient():
 
 
 @patients_bp.route("/patients/<int:patient_id>/identifiers", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission("front_office.patient.view", "front_office.appointment.view")
 def get_patient_identifiers(patient_id):
     identifiers = patient_model.get_identifiers(patient_id)
     return jsonify(identifiers), 200
 
 
 @patients_bp.route("/patients/<int:patient_id>/identifiers", methods=["POST"])
-@require_permission("front_office", "edit")
+@require_any_permission("front_office.patient.edit", "front_office.appointment.edit")
 def add_patient_identifier(patient_id):
     data = request.json or {}
     id_type = data.get("id_type")
@@ -157,7 +157,7 @@ def add_patient_identifier(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>", methods=["PUT"])
-@require_permission("front_office", "edit")
+@require_any_permission("front_office.patient.edit", "front_office.appointment.edit")
 def update_patient(patient_id):
     data = request.json or {}
     room_id = data.get("room_id")
@@ -178,14 +178,14 @@ def update_patient(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>", methods=["DELETE"])
-@require_permission("front_office", "delete")
+@require_permission("front_office.appointment.edit")
 def delete_patient(patient_id):
     patient_model.delete(patient_id)
     return jsonify({"status": "deleted"})
 
 
 @patients_bp.route("/patients/<int:patient_id>/discharge-summary", methods=["GET"])
-@require_permission("inpatient", "view")
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_discharge_summary(patient_id):
     summary = patient_model.get_discharge_summary(patient_id)
     if not summary:
@@ -215,7 +215,7 @@ def discharge_patient(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>/allergies", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def get_patient_allergies(patient_id):
     """Retrieve recorded patient allergies for prescription safety checking."""
     allergies = patient_model.get_allergies(patient_id)
@@ -223,7 +223,7 @@ def get_patient_allergies(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>/allergy-check", methods=["POST"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def check_patient_allergy(patient_id):
     """Clinical Poka-Yoke: Pre-flight contraindication check for medications."""
     from utils.validators import check_drug_allergy_contraindication
@@ -286,7 +286,7 @@ def get_patient_vitals(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>/timeline", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def get_patient_timeline(patient_id):
     """Patient 360° Comprehensive Medical Journey timeline."""
     role = session.get("role", "")
@@ -319,7 +319,7 @@ def get_patient_timeline(patient_id):
 
 
 @patients_bp.route("/patients/<int:patient_id>/break-glass", methods=["POST"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def break_glass_access(patient_id):
     """Emergency break-glass access with mandatory justification and Compliance review queue logging."""
     from datetime import datetime, timedelta

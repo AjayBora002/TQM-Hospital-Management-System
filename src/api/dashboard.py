@@ -5,7 +5,7 @@ Enforces config.DASHBOARD_WIDGETS on every endpoint and returns HTTP 403 + audit
 import sys
 from flask import Blueprint, jsonify, request, session, current_app
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from config import (
     get_dashboard_widgets,
     resolve_dashboard_widget_name,
@@ -94,7 +94,7 @@ def _build_thresholds():
 
 
 @dashboard_bp.route("/dashboard/stats", methods=["GET"])
-@require_permission("dashboard", "view")
+@require_permission("dashboard.view")
 def dashboard_stats():
     role, user_id, username, full_name = _resolve_actor()
     allowed_widgets = get_dashboard_widgets(role)
@@ -163,7 +163,7 @@ def dashboard_stats():
 
 @dashboard_bp.route("/dashboard/widgets/<widget_name>", methods=["GET"])
 @dashboard_bp.route("/dashboard/widget/<widget_name>", methods=["GET"])
-@require_permission("dashboard", "view")
+@require_permission("dashboard.view")
 def get_dashboard_widget(widget_name):
     role, user_id, username, full_name = _resolve_actor()
     canonical = resolve_dashboard_widget_name(widget_name)
@@ -187,7 +187,7 @@ def get_dashboard_widget(widget_name):
 
 
 @dashboard_bp.route("/dashboard/kpis", methods=["GET"])
-@require_permission("dashboard", "view")
+@require_permission("dashboard.view")
 def get_operational_kpis():
     role, user_id, username, full_name = _resolve_actor()
     allowed_widgets = set(get_dashboard_widgets(role))
@@ -235,7 +235,7 @@ def get_operational_kpis():
 
 
 @dashboard_bp.route("/owner/summary", methods=["GET"])
-@require_permission("reports", "view")
+@require_any_permission("reports.operational.view", "reports.financial.view", "reports.l1_owner.view")
 def get_owner_executive_summary():
     """
     Level 1 (L1) non-PII executive summary for Hospital Owner & senior executives.
@@ -280,7 +280,7 @@ def get_owner_executive_summary():
 
 
 @dashboard_bp.route("/tqm/six-sigma", methods=["GET"])
-@require_permission("quality", "view")
+@require_any_permission("quality.view", "quality.spc_fmea.view")
 def get_six_sigma_capability():
     from utils.sigma_calculator import get_system_process_capability
     return jsonify(get_system_process_capability()), 200

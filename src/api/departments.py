@@ -32,7 +32,7 @@ def get_departments_summary():
 
 
 @departments_bp.route("/departments", methods=["POST"])
-@require_permission("admin", "create")
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage")
 def create_department():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -53,7 +53,7 @@ def create_department():
 
 
 @departments_bp.route("/departments/<int:dept_id>", methods=["PUT"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def update_department(dept_id):
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -75,7 +75,7 @@ def update_department(dept_id):
 
 
 @departments_bp.route("/departments/<int:dept_id>/toggle-active", methods=["POST"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def toggle_department_active(dept_id):
     from database.db_manager import get_connection, log_audit
     user = session.get("username", "admin")

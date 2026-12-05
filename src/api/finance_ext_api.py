@@ -3,7 +3,7 @@ finance_ext_api.py -- REST API Blueprint for Advance Deposits & Insurance/TPA Cl
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 from datetime import datetime
 
@@ -12,7 +12,7 @@ finance_ext_bp = Blueprint("finance_ext", __name__)
 
 # ---------------- ADVANCE DEPOSITS ----------------
 @finance_ext_bp.route("/finance/advance-deposits", methods=["GET"])
-@require_permission("finance", "view")
+@require_any_permission("billing.view", "insurance.view")
 def list_advance_deposits():
     patient_id = request.args.get("patient_id")
     query = """
@@ -36,7 +36,7 @@ def list_advance_deposits():
 
 
 @finance_ext_bp.route("/finance/advance-deposits", methods=["POST"])
-@require_permission("finance", "create")
+@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
 def collect_advance_deposit():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -70,7 +70,7 @@ def collect_advance_deposit():
 
 # ---------------- INSURANCE & TPA CLAIMS ----------------
 @finance_ext_bp.route("/finance/insurance-claims", methods=["GET"])
-@require_permission("finance", "view")
+@require_any_permission("billing.view", "insurance.view")
 def list_insurance_claims():
     conn = get_connection()
     try:
@@ -87,7 +87,7 @@ def list_insurance_claims():
 
 
 @finance_ext_bp.route("/finance/insurance-claims", methods=["POST"])
-@require_permission("finance", "create")
+@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
 def submit_insurance_claim():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -123,7 +123,7 @@ def submit_insurance_claim():
 
 
 @finance_ext_bp.route("/finance/insurance-claims/<int:claim_id>/settle", methods=["PUT"])
-@require_permission("finance", "edit")
+@require_any_permission("billing.payment.take", "billing.day_end.reconcile", "billing.tariff.manage", "insurance.claims.manage")
 def settle_claim(claim_id):
     data = request.get_json() or {}
     approved_amount = float(data.get("approved_amount", 0.0))

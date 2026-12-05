@@ -40,7 +40,7 @@ def _resolve_current_patient_id():
 
 
 @patient_portal_bp.route("/patient-portal/profile", methods=["GET"])
-@require_permission("patient_portal", "view")
+@require_permission("patient_portal.self.view")
 def get_patient_profile():
     pid = _resolve_current_patient_id()
     if not pid:
@@ -57,7 +57,7 @@ def get_patient_profile():
 
 
 @patient_portal_bp.route("/patient-portal/appointments", methods=["GET"])
-@require_permission("patient_portal", "view")
+@require_permission("patient_portal.self.view")
 def get_my_appointments():
     pid = _resolve_current_patient_id()
     if not pid:
@@ -78,7 +78,7 @@ def get_my_appointments():
 
 
 @patient_portal_bp.route("/patient-portal/prescriptions", methods=["GET"])
-@require_permission("patient_portal", "view")
+@require_permission("patient_portal.self.view")
 def get_my_prescriptions():
     pid = _resolve_current_patient_id()
     if not pid:
@@ -102,7 +102,7 @@ def get_my_prescriptions():
 
 
 @patient_portal_bp.route("/patient-portal/bills", methods=["GET"])
-@require_permission("patient_portal", "view")
+@require_permission("patient_portal.self.view")
 def get_my_bills():
     pid = _resolve_current_patient_id()
     if not pid:
@@ -128,7 +128,7 @@ def get_my_bills():
 
 
 @patient_portal_bp.route("/patient-portal/lab-reports", methods=["GET"])
-@require_permission("patient_portal", "view")
+@require_permission("patient_portal.self.view")
 def get_my_lab_reports():
     pid = _resolve_current_patient_id()
     if not pid:

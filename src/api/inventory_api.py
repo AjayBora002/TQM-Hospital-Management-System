@@ -3,7 +3,7 @@ inventory_api.py -- REST API Blueprint for Central Stores & Ward Consumables Man
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 from datetime import datetime
 
@@ -11,7 +11,7 @@ inventory_bp = Blueprint("inventory", __name__)
 
 
 @inventory_bp.route("/inventory/items", methods=["GET"])
-@require_permission("support_services", "view")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def list_inventory_items():
     conn = get_connection()
     try:
@@ -22,7 +22,7 @@ def list_inventory_items():
 
 
 @inventory_bp.route("/inventory/items", methods=["POST"])
-@require_permission("support_services", "create")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def add_inventory_item():
     data = request.get_json() or {}
     item_code = data.get("item_code", "").strip()
@@ -57,7 +57,7 @@ def add_inventory_item():
 
 
 @inventory_bp.route("/inventory/issue-ward", methods=["POST"])
-@require_permission("support_services", "edit")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def issue_consumables_to_ward():
     data = request.get_json() or {}
     item_id = data.get("item_id")

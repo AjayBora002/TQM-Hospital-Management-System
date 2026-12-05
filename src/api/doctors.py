@@ -72,7 +72,7 @@ def get_doctor_choices():
 
 
 @doctors_bp.route("/doctors", methods=["POST"])
-@require_permission("people", "create")
+@require_any_permission("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.payroll.manage")
 def create_doctor():
     data = request.json or {}
     new_id = doctor_model.add(
@@ -94,7 +94,7 @@ def create_doctor():
 
 
 @doctors_bp.route("/doctors/<int:doctor_id>", methods=["PUT"])
-@require_permission("people", "edit")
+@require_any_permission("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.nurse_assignment.manage")
 def update_doctor(doctor_id):
     data = request.json or {}
     doctor_model.update(
@@ -117,7 +117,7 @@ def update_doctor(doctor_id):
 
 
 @doctors_bp.route("/doctors/<int:doctor_id>", methods=["DELETE"])
-@require_permission("people", "delete")
+@require_permission("people.staff.manage")
 def delete_doctor(doctor_id):
     from flask import session
     from database.db_manager import get_connection, log_audit
@@ -141,7 +141,7 @@ def delete_doctor(doctor_id):
 
 
 @doctors_bp.route("/doctors/<int:doctor_id>/toggle-active", methods=["POST"])
-@require_permission("people", "edit")
+@require_any_permission("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.nurse_assignment.manage")
 def toggle_doctor_active(doctor_id):
     from flask import session
     from database.db_manager import get_connection, log_audit

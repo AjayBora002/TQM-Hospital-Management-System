@@ -3,14 +3,14 @@ quality_audit.py -- REST API Blueprint for NABH & ISO 9001 Hospital Quality Insp
 """
 from flask import Blueprint, request, jsonify, session
 from models import quality_audit as audit_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 
 quality_audit_bp = Blueprint("quality_audit", __name__)
 
 
 @quality_audit_bp.route("/quality-audits", methods=["GET"])
-@require_permission("quality", "view")
+@require_any_permission("quality.view", "quality.spc_fmea.view")
 def get_quality_audits():
     dept = request.args.get("department")
     if dept:
@@ -21,14 +21,14 @@ def get_quality_audits():
 
 
 @quality_audit_bp.route("/quality-audits/summary", methods=["GET"])
-@require_permission("quality", "view")
+@require_any_permission("quality.view", "quality.spc_fmea.view")
 def get_compliance_summary():
     summary = audit_model.get_compliance_summary()
     return jsonify(summary), 200
 
 
 @quality_audit_bp.route("/quality-audits", methods=["POST"])
-@require_permission("quality", "create")
+@require_any_permission("quality.incident.manage", "quality.capa.manage", "quality.audit.manage", "quality.feedback.manage", "quality.safety_net.manage")
 def add_quality_audit():
     data = request.get_json() or {}
     user = session.get("username", "tqm_lead")

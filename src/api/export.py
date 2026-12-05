@@ -6,7 +6,7 @@ import io
 from datetime import datetime
 from flask import Blueprint, Response
 from database.db_manager import get_connection
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 
 export_bp = Blueprint("export", __name__)
 
@@ -21,7 +21,7 @@ def _generate_csv(rows, fieldnames):
 
 
 @export_bp.route("/export/patients", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission("front_office.patient.view", "front_office.appointment.view")
 def export_patients():
     conn = get_connection()
     try:
@@ -44,7 +44,7 @@ def export_patients():
 
 
 @export_bp.route("/export/bills", methods=["GET"])
-@require_permission("finance", "view")
+@require_any_permission("billing.view", "insurance.view")
 def export_bills():
     conn = get_connection()
     try:
@@ -68,7 +68,7 @@ def export_bills():
 
 
 @export_bp.route("/export/appointments", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission("front_office.patient.view", "front_office.appointment.view")
 def export_appointments():
     conn = get_connection()
     try:
@@ -93,7 +93,7 @@ def export_appointments():
 
 
 @export_bp.route("/export/formulary", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def export_medicines():
     conn = get_connection()
     try:

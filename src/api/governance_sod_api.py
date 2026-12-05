@@ -38,7 +38,7 @@ def queue_pending_approval(conn, action_type: str, target_table: str, target_id,
 
 
 @governance_sod_bp.route("/approvals", methods=["GET"])
-@require_any_permission(("admin", "view"), ("compliance", "view"), ("quality", "view"), ("finance", "view"))
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "compliance.audit.view", "compliance.consent.view", "quality.view", "quality.spc_fmea.view", "billing.view", "insurance.view")
 def list_approvals():
     status = request.args.get("status")
     conn = get_connection()
@@ -56,7 +56,7 @@ def list_approvals():
 
 
 @governance_sod_bp.route("/approvals", methods=["POST"])
-@require_any_permission(("admin", "create"), ("finance", "create"), ("people", "create"))
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage", "billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage", "people.staff.manage", "people.shift.manage", "people.leave.manage", "people.payroll.manage")
 def submit_approval_request():
     data = request.get_json() or {}
     action_type = (data.get("action_type") or "").strip().upper()
@@ -135,7 +135,7 @@ def _execute_approved_action(conn, req_row, approver: str):
 
 
 @governance_sod_bp.route("/approvals/<int:approval_id>/approve", methods=["POST"])
-@require_any_permission(("admin", "approve"), ("compliance", "approve"), ("finance", "approve"), ("quality", "approve"))
+@require_any_permission("governance.approval.manage", "compliance.break_glass.review", "compliance.access_review.manage", "billing.discount.approve", "billing.refund.approve", "quality.capa.manage", "quality.audit.manage")
 def approve_pending_request(approval_id):
     data = request.get_json() or {}
     decision_reason = (data.get("reason") or "Verified & Approved").strip()
@@ -184,7 +184,7 @@ def approve_pending_request(approval_id):
 
 
 @governance_sod_bp.route("/approvals/<int:approval_id>/reject", methods=["POST"])
-@require_any_permission(("admin", "approve"), ("compliance", "approve"), ("finance", "approve"), ("quality", "approve"))
+@require_any_permission("governance.approval.manage", "compliance.break_glass.review", "compliance.access_review.manage", "billing.discount.approve", "billing.refund.approve", "quality.capa.manage", "quality.audit.manage")
 def reject_pending_request(approval_id):
     data = request.get_json() or {}
     decision_reason = (data.get("reason") or "Rejected during review").strip()
@@ -211,7 +211,7 @@ def reject_pending_request(approval_id):
 
 # ---------------- 2. COMPLIANCE OFFICER BREAK-GLASS REVIEW QUEUE ----------------
 @governance_sod_bp.route("/compliance/break-glass", methods=["GET"])
-@require_any_permission(("compliance", "view"), ("admin", "view"), ("quality", "view"))
+@require_any_permission("compliance.audit.view", "compliance.consent.view", "admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "quality.view", "quality.spc_fmea.view")
 def list_break_glass_queue():
     conn = get_connection()
     try:
@@ -227,7 +227,7 @@ def list_break_glass_queue():
 
 
 @governance_sod_bp.route("/compliance/break-glass/<int:bg_id>/review", methods=["POST"])
-@require_any_permission(("compliance", "approve"), ("quality", "approve"))
+@require_any_permission("compliance.access_review.manage", "compliance.break_glass.review", "quality.capa.manage", "quality.audit.manage")
 def review_break_glass_entry(bg_id):
     data = request.get_json() or {}
     status = (data.get("review_status") or "Reviewed").strip()
@@ -258,7 +258,7 @@ def review_break_glass_entry(bg_id):
 
 # ---------------- 3. VENDOR SUPPORT SESSIONS ----------------
 @governance_sod_bp.route("/admin/support-sessions", methods=["GET"])
-@require_any_permission(("admin", "view"), ("compliance", "view"))
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "compliance.audit.view", "compliance.consent.view")
 def list_support_sessions():
     conn = get_connection()
     try:
@@ -269,7 +269,7 @@ def list_support_sessions():
 
 
 @governance_sod_bp.route("/admin/support-sessions", methods=["POST"])
-@require_permission("admin", "create")
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage")
 def grant_support_session():
     data = request.get_json() or {}
     reason = (data.get("reason") or "").strip()
@@ -302,7 +302,7 @@ def grant_support_session():
 
 
 @governance_sod_bp.route("/admin/support-sessions/<int:sid>/revoke", methods=["POST"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def revoke_support_session(sid):
     user = session.get("username", "admin")
     conn = get_connection()
@@ -320,7 +320,7 @@ def revoke_support_session(sid):
 
 # ---------------- 4. DEPARTMENT & WARD IN-CHARGE FLAGS ----------------
 @governance_sod_bp.route("/departments/<int:dept_id>/incharge", methods=["POST", "PUT"])
-@require_any_permission(("admin", "edit"), ("people", "edit"))
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage", "people.staff.manage", "people.shift.manage", "people.leave.manage", "people.nurse_assignment.manage")
 def set_department_incharge(dept_id):
     data = request.get_json() or {}
     user_id = data.get("user_id")
@@ -343,7 +343,7 @@ def set_department_incharge(dept_id):
 
 
 @governance_sod_bp.route("/wards/<int:ward_id>/incharge", methods=["POST", "PUT"])
-@require_any_permission(("admin", "edit"), ("inpatient", "edit"), ("people", "edit"))
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage", "inpatient.bed.transfer", "inpatient.bed.status_update", "clinical.mar.administer", "ot.checklist.manage", "people.staff.manage", "people.shift.manage", "people.leave.manage", "people.nurse_assignment.manage")
 def set_ward_incharge(ward_id):
     data = request.get_json() or {}
     user_id = data.get("user_id")

@@ -21,7 +21,7 @@ def _now():
 
 # ---------------- 1. DOCTOR WEEKLY SCHEDULES ----------------
 @masters_bp.route("/doctors/<int:doctor_id>/schedule", methods=["GET"])
-@require_any_permission(("people", "view"), ("front_office", "view"), ("admin", "view"), ("clinical", "view"), ("opd_desk", "view"))
+@require_any_permission("people.roster.view", "front_office.patient.view", "front_office.appointment.view", "admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view", "opd_desk.queue.view")
 def get_doctor_schedule(doctor_id):
     conn = get_connection()
     try:
@@ -88,7 +88,7 @@ def update_doctor_schedule(doctor_id):
 
 # ---------------- 2. SERVICE / TARIFF MASTER ----------------
 @masters_bp.route("/tariffs", methods=["GET"])
-@require_any_permission(("admin", "view"), ("finance", "view"), ("front_office", "view"))
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "billing.view", "insurance.view", "front_office.patient.view", "front_office.appointment.view")
 def list_tariffs():
     active_only = request.args.get("active_only") == "1"
     conn = get_connection()
@@ -108,7 +108,7 @@ def list_tariffs():
 
 
 @masters_bp.route("/tariffs", methods=["POST"])
-@require_permission("admin", "create")
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage")
 def create_tariff():
     data = request.get_json() or {}
     code = (data.get("service_code") or "").strip().upper()
@@ -149,7 +149,7 @@ def create_tariff():
 
 
 @masters_bp.route("/tariffs/<int:tariff_id>", methods=["PUT"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def update_tariff(tariff_id):
     data = request.get_json() or {}
     name = (data.get("service_name") or "").strip()
@@ -194,7 +194,7 @@ def update_tariff(tariff_id):
 
 
 @masters_bp.route("/tariffs/<int:tariff_id>/toggle-active", methods=["POST"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def toggle_tariff_active(tariff_id):
     user = session.get("username", "admin")
     conn = get_connection()
@@ -213,7 +213,7 @@ def toggle_tariff_active(tariff_id):
 
 # ---------------- 3. ROOM & BED TYPES MASTER ----------------
 @masters_bp.route("/room-types", methods=["GET"])
-@require_any_permission(("admin", "view"), ("inpatient", "view"), ("front_office", "view"))
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "inpatient.bed.view", "inpatient.admission.view", "ot.view", "front_office.patient.view", "front_office.appointment.view")
 def list_room_types():
     conn = get_connection()
     try:
@@ -224,7 +224,7 @@ def list_room_types():
 
 
 @masters_bp.route("/room-types", methods=["POST"])
-@require_permission("admin", "create")
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage")
 def create_room_type():
     data = request.get_json() or {}
     tname = (data.get("type_name") or "").strip()
@@ -255,7 +255,7 @@ def create_room_type():
 
 
 @masters_bp.route("/room-types/<int:type_id>/toggle-active", methods=["POST"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def toggle_room_type_active(type_id):
     user = session.get("username", "admin")
     conn = get_connection()
@@ -274,7 +274,7 @@ def toggle_room_type_active(type_id):
 
 # ---------------- 4. LAB TEST CATALOGUE MASTER ----------------
 @masters_bp.route("/lab-tests/catalog", methods=["GET"])
-@require_any_permission(("admin", "view"), ("diagnostics", "view"), ("clinical", "view"))
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view", "clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def list_lab_catalog():
     conn = get_connection()
     try:
@@ -285,7 +285,7 @@ def list_lab_catalog():
 
 
 @masters_bp.route("/lab-tests/catalog", methods=["POST"])
-@require_permission("admin", "create")
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage")
 def create_lab_catalog_item():
     data = request.get_json() or {}
     tcode = (data.get("test_code") or "").strip().upper()
@@ -326,7 +326,7 @@ def create_lab_catalog_item():
 
 
 @masters_bp.route("/lab-tests/catalog/<int:catalog_id>/toggle-active", methods=["POST"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def toggle_lab_catalog_active(catalog_id):
     user = session.get("username", "admin")
     conn = get_connection()
@@ -345,7 +345,7 @@ def toggle_lab_catalog_active(catalog_id):
 
 # ---------------- 5. OPD DESKS & USER/DEPARTMENT ASSIGNMENTS ----------------
 @masters_bp.route("/opd-desks", methods=["GET"])
-@require_any_permission(("admin", "view"), ("opd_desk", "view"))
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "opd_desk.queue.view")
 def list_opd_desks():
     conn = get_connection()
     try:
@@ -373,7 +373,7 @@ def list_opd_desks():
 
 
 @masters_bp.route("/opd-desks", methods=["POST"])
-@require_permission("admin", "create")
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage")
 def create_opd_desk():
     data = request.get_json() or {}
     dcode = (data.get("desk_code") or "").strip().upper()
@@ -409,7 +409,7 @@ def create_opd_desk():
 
 
 @masters_bp.route("/opd-desks/<int:desk_id>", methods=["PUT"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def update_opd_desk(desk_id):
     data = request.get_json() or {}
     dname = (data.get("desk_name") or "").strip()
@@ -444,7 +444,7 @@ def update_opd_desk(desk_id):
 
 
 @masters_bp.route("/opd-desks/<int:desk_id>/toggle-active", methods=["POST"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def toggle_opd_desk_active(desk_id):
     user = session.get("username", "admin")
     conn = get_connection()

@@ -42,7 +42,7 @@ def create_bill():
 
 
 @bills_bp.route("/bills/accrue-ipd", methods=["POST"])
-@require_permission("finance", "create")
+@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
 def accrue_ipd_bed_charges():
     """Accrues daily IPD bed charges from active admissions using room rate_per_day."""
     from datetime import datetime
@@ -90,7 +90,7 @@ def accrue_ipd_bed_charges():
 
 
 @bills_bp.route("/bills/<int:bill_id>/discount-request", methods=["POST"])
-@require_permission("finance", "create")
+@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
 def request_bill_discount(bill_id):
     from database.db_manager import get_connection
     from api.governance_sod_api import queue_pending_approval
@@ -124,7 +124,7 @@ def request_bill_discount(bill_id):
 
 
 @bills_bp.route("/bills/<int:bill_id>/refund-request", methods=["POST"])
-@require_permission("finance", "create")
+@require_any_permission("billing.invoice.create", "billing.advance.manage", "billing.refund.request", "insurance.claims.manage")
 def request_bill_refund(bill_id):
     from database.db_manager import get_connection
     from api.governance_sod_api import queue_pending_approval
@@ -152,7 +152,7 @@ def request_bill_refund(bill_id):
 
 
 @bills_bp.route("/bills/<int:bill_id>/upi-qr", methods=["GET"])
-@require_permission("finance", "view")
+@require_any_permission("billing.view", "insurance.view")
 def get_simulated_upi_qr(bill_id):
     from database.db_manager import get_connection
     from utils.barcode_qr import render_qr_svg
@@ -183,7 +183,7 @@ def get_simulated_upi_qr(bill_id):
 
 
 @bills_bp.route("/bills/day-end", methods=["GET", "POST"])
-@require_permission("finance", "view")
+@require_any_permission("billing.view", "insurance.view")
 def cashier_day_end():
     from datetime import datetime
     from database.db_manager import get_connection, log_audit
@@ -246,14 +246,14 @@ def update_bill_status(bill_id):
 
 
 @bills_bp.route("/bills/<int:bill_id>", methods=["DELETE"])
-@require_permission("finance", "delete")
+@require_permission("billing.refund.approve")
 def delete_bill(bill_id):
     bill_model.delete(bill_id)
     return jsonify({"status": "deleted"})
 
 
 @bills_bp.route("/bills/<int:bill_id>/receipt", methods=["GET"])
-@require_permission("finance", "view")
+@require_any_permission("billing.view", "insurance.view")
 def get_bill_receipt(bill_id):
     from utils.report_generator import generate_bill_receipt_html
     try:

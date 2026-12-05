@@ -52,7 +52,7 @@ hospital_services_bp = Blueprint("hospital_services_api", __name__)
 # -------------------------------------------------------------
 @hospital_services_bp.route("/medical-records", methods=["GET"])
 @hospital_services_bp.route("/mrd", methods=["GET"])
-@require_permission("mrd", "view")
+@require_permission("mrd.clinical_doc.view")
 def list_medical_records():
     q = request.args.get("q", "")
     records = MrdService.list_records(q)
@@ -60,7 +60,7 @@ def list_medical_records():
 
 
 @hospital_services_bp.route("/medical-records", methods=["POST"])
-@require_permission("mrd", "create")
+@require_any_permission("mrd.record.index", "mrd.certificate.issue")
 def create_medical_record():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -72,7 +72,7 @@ def create_medical_record():
 
 
 @hospital_services_bp.route("/medical-records/<int:rec_id>/status", methods=["PUT"])
-@require_permission("mrd", "edit")
+@require_permission("mrd.release.manage")
 def update_medical_record_status(rec_id):
     data = request.get_json() or {}
     status = data.get("status", "").strip()
@@ -89,14 +89,14 @@ def update_medical_record_status(rec_id):
 # 2. MORTUARY REGISTER & DECEDENTS
 # -------------------------------------------------------------
 @hospital_services_bp.route("/mortuary", methods=["GET"])
-@require_permission("mortuary", "view")
+@require_permission("support.mortuary.manage")
 def list_mortuary_cases():
     cases = MortuaryService.list_cases()
     return jsonify(cases), 200
 
 
 @hospital_services_bp.route("/mortuary", methods=["POST"])
-@require_permission("mortuary", "create")
+@require_permission("support.mortuary.manage")
 def admit_mortuary_case():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -108,7 +108,7 @@ def admit_mortuary_case():
 
 
 @hospital_services_bp.route("/mortuary/<int:case_id>/status", methods=["PUT"])
-@require_permission("mortuary", "edit")
+@require_permission("support.mortuary.manage")
 def update_mortuary_status(case_id):
     data = request.get_json() or {}
     status = data.get("status", "Released")
@@ -126,14 +126,14 @@ def update_mortuary_status(case_id):
 # 3. CENTRAL STERILE SERVICES (CSSD)
 # -------------------------------------------------------------
 @hospital_services_bp.route("/cssd", methods=["GET"])
-@require_permission("cssd", "view")
+@require_permission("support.cssd.manage")
 def list_cssd_cycles():
     cycles = CssdService.list_cycles()
     return jsonify(cycles), 200
 
 
 @hospital_services_bp.route("/cssd", methods=["POST"])
-@require_permission("cssd", "create")
+@require_permission("support.cssd.manage")
 def log_cssd_cycle():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -145,7 +145,7 @@ def log_cssd_cycle():
 
 
 @hospital_services_bp.route("/cssd/<int:cycle_id>/status", methods=["PUT"])
-@require_permission("cssd", "edit")
+@require_permission("support.cssd.manage")
 def update_cssd_cycle_status(cycle_id):
     data = request.get_json() or {}
     status = data.get("status", "Sterile - Released")
@@ -180,7 +180,7 @@ def log_laundry_linen():
 
 
 @hospital_services_bp.route("/laundry/<int:linen_id>/status", methods=["PUT"])
-@require_permission("laundry", "edit")
+@require_permission("support.housekeeping.manage")
 def update_laundry_status(linen_id):
     data = request.get_json() or {}
     status = data.get("status", "In Circulation")
@@ -198,14 +198,14 @@ def update_laundry_status(linen_id):
 # 5. INFECTION CONTROL & HAI SURVEILLANCE
 # -------------------------------------------------------------
 @hospital_services_bp.route("/infection-control", methods=["GET"])
-@require_permission("infection_control", "view")
+@require_permission("support.infection_control.manage")
 def list_infection_surveillance():
     surv = InfectionControlService.list_surveillance()
     return jsonify(surv), 200
 
 
 @hospital_services_bp.route("/infection-control", methods=["POST"])
-@require_permission("infection_control", "create")
+@require_permission("support.infection_control.manage")
 def log_infection_surveillance():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -217,7 +217,7 @@ def log_infection_surveillance():
 
 
 @hospital_services_bp.route("/infection-control/<int:surv_id>/status", methods=["PUT"])
-@require_permission("infection_control", "edit")
+@require_permission("support.infection_control.manage")
 def update_infection_surveillance_status(surv_id):
     data = request.get_json() or {}
     status = data.get("status", "Resolved")
@@ -252,7 +252,7 @@ def schedule_dialysis_session():
 
 
 @hospital_services_bp.route("/dialysis/<int:sess_id>/status", methods=["PUT"])
-@require_permission("dialysis", "edit")
+@require_any_permission("clinical.consultation.manage", "clinical.nursing_note.create")
 def update_dialysis_status(sess_id):
     data = request.get_json() or {}
     status = data.get("status", "Completed")
@@ -288,7 +288,7 @@ def log_delivery():
 
 
 @hospital_services_bp.route("/maternity/<int:deliv_id>/status", methods=["PUT"])
-@require_permission("maternity", "edit")
+@require_any_permission("clinical.consultation.manage", "clinical.nursing_note.create")
 def update_maternity_status(deliv_id):
     data = request.get_json() or {}
     status = data.get("status", "Discharged")
@@ -304,14 +304,14 @@ def update_maternity_status(deliv_id):
 # 8. PHYSIOTHERAPY & REHABILITATION SESSIONS
 # -------------------------------------------------------------
 @hospital_services_bp.route("/physiotherapy", methods=["GET"])
-@require_permission("physiotherapy", "view")
+@require_permission("support.physiotherapy.manage")
 def list_physiotherapy_sessions():
     sessions = PhysiotherapyService.list_sessions()
     return jsonify(sessions), 200
 
 
 @hospital_services_bp.route("/physiotherapy", methods=["POST"])
-@require_permission("physiotherapy", "create")
+@require_permission("support.physiotherapy.manage")
 def log_physiotherapy_session():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -323,7 +323,7 @@ def log_physiotherapy_session():
 
 
 @hospital_services_bp.route("/physiotherapy/<int:sess_id>/status", methods=["PUT"])
-@require_permission("physiotherapy", "edit")
+@require_permission("support.physiotherapy.manage")
 def update_physiotherapy_status(sess_id):
     data = request.get_json() or {}
     status = data.get("status", "Completed")
@@ -358,7 +358,7 @@ def create_health_package():
 
 
 @hospital_services_bp.route("/health-packages/<int:pkg_id>/status", methods=["PUT"])
-@require_permission("health_packages", "edit")
+@require_any_permission("billing.tariff.manage", "admin.masters.manage")
 def toggle_health_package_status(pkg_id):
     data = request.get_json() or {}
     active = int(data.get("active", 1))
@@ -393,7 +393,7 @@ def log_vaccination():
 
 
 @hospital_services_bp.route("/vaccination/<int:vac_id>/status", methods=["PUT"])
-@require_permission("vaccination", "edit")
+@require_any_permission("clinical.consultation.manage", "clinical.nursing_note.create")
 def update_vaccination_status(vac_id):
     data = request.get_json() or {}
     status = data.get("status", "Administered")
@@ -428,7 +428,7 @@ def create_referral():
 
 
 @hospital_services_bp.route("/referrals/<int:ref_id>/status", methods=["PUT"])
-@require_permission("referrals", "edit")
+@require_permission("clinical.order.create")
 def update_referral_status(ref_id):
     data = request.get_json() or {}
     status = data.get("status", "Accepted")
@@ -444,14 +444,14 @@ def update_referral_status(ref_id):
 # 12. PATIENT FEEDBACK & COMPLAINTS
 # -------------------------------------------------------------
 @hospital_services_bp.route("/feedback", methods=["GET"])
-@require_permission("feedback", "view")
+@require_any_permission("quality.feedback.manage", "patient_portal.self.feedback")
 def list_feedback():
     feedback = FeedbackService.list_feedback()
     return jsonify(feedback), 200
 
 
 @hospital_services_bp.route("/feedback", methods=["POST"])
-@require_permission("feedback", "create")
+@require_any_permission("quality.feedback.manage", "patient_portal.self.feedback")
 def submit_feedback():
     data = request.get_json() or {}
     user = session.get("username", "patient")
@@ -463,7 +463,7 @@ def submit_feedback():
 
 
 @hospital_services_bp.route("/feedback/<int:fb_id>/status", methods=["PUT"])
-@require_permission("feedback", "edit")
+@require_permission("quality.feedback.manage")
 def resolve_feedback(fb_id):
     data = request.get_json() or {}
     status = data.get("status", "Resolved")
@@ -480,14 +480,14 @@ def resolve_feedback(fb_id):
 # 13. TELEMEDICINE APPOINTMENTS & VIRTUAL CONSULTATIONS
 # -------------------------------------------------------------
 @hospital_services_bp.route("/telemedicine", methods=["GET"])
-@require_permission("telemedicine", "view")
+@require_any_permission("clinical.telemedicine.consult", "clinical.summary.view")
 def list_telemedicine():
     appointments = TelemedicineService.list_appointments()
     return jsonify(appointments), 200
 
 
 @hospital_services_bp.route("/telemedicine", methods=["POST"])
-@require_permission("telemedicine", "create")
+@require_permission("clinical.telemedicine.consult")
 def book_telemedicine():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -499,7 +499,7 @@ def book_telemedicine():
 
 
 @hospital_services_bp.route("/telemedicine/<int:tele_id>/status", methods=["PUT"])
-@require_permission("telemedicine", "edit")
+@require_permission("clinical.telemedicine.consult")
 def update_telemedicine_status(tele_id):
     data = request.get_json() or {}
     status = data.get("status", "Completed")
@@ -515,14 +515,14 @@ def update_telemedicine_status(tele_id):
 # 14. SECURITY GATE & CAMPUS ACCESS LOG
 # -------------------------------------------------------------
 @hospital_services_bp.route("/security-log", methods=["GET"])
-@require_permission("security", "view")
+@require_permission("support.security.manage")
 def list_security_log():
     logs = SecurityGateService.list_log()
     return jsonify(logs), 200
 
 
 @hospital_services_bp.route("/security-log", methods=["POST"])
-@require_permission("security", "create")
+@require_permission("support.security.manage")
 def log_security_entry():
     data = request.get_json() or {}
     user = session.get("username", "security_officer")
@@ -534,7 +534,7 @@ def log_security_entry():
 
 
 @hospital_services_bp.route("/security-log/<int:log_id>/status", methods=["PUT"])
-@require_permission("security", "edit")
+@require_permission("support.security.manage")
 def log_security_exit(log_id):
     data = request.get_json() or {}
     status = data.get("status", "Exited")
@@ -569,7 +569,7 @@ def log_mm_review():
 
 
 @hospital_services_bp.route("/mm-reviews/<int:rev_id>/status", methods=["PUT"])
-@require_permission("mm_reviews", "edit")
+@require_permission("quality.audit.manage")
 def update_mm_review_status(rev_id):
     data = request.get_json() or {}
     status = data.get("status", "Closed")
@@ -604,7 +604,7 @@ def log_safety_inspection():
 
 
 @hospital_services_bp.route("/safety-checklists/<int:check_id>/status", methods=["PUT"])
-@require_permission("safety_checklists", "edit")
+@require_any_permission("ot.checklist.manage", "quality.audit.manage")
 def update_safety_checklist_status(check_id):
     data = request.get_json() or {}
     status = data.get("status", "Compliant")
@@ -620,7 +620,7 @@ def update_safety_checklist_status(check_id):
 # 18. FRONT OFFICE VISITOR PASSES (COMPATIBILITY FACADE ON SECURITY GATE LOG)
 # -------------------------------------------------------------
 @hospital_services_bp.route("/visitors", methods=["GET"])
-@require_any_permission(("front_office", "view"), ("security", "view"))
+@require_any_permission("front_office.patient.view", "front_office.appointment.view", "support.security.manage")
 def list_visitors():
     conn = get_connection()
     try:
@@ -654,7 +654,7 @@ def list_visitors():
 
 
 @hospital_services_bp.route("/visitors", methods=["POST"])
-@require_any_permission(("front_office", "create"), ("security", "create"))
+@require_any_permission("front_office.patient.register", "front_office.appointment.book", "front_office.visitor.manage", "support.security.manage")
 def create_visitor_pass():
     from datetime import datetime
     data = request.get_json() or {}
@@ -704,7 +704,7 @@ def create_visitor_pass():
 
 
 @hospital_services_bp.route("/visitors/<int:vis_id>/checkout", methods=["POST"])
-@require_any_permission(("front_office", "edit"), ("security", "edit"))
+@require_any_permission("front_office.patient.edit", "front_office.appointment.edit", "support.security.manage")
 def checkout_visitor_pass(vis_id):
     user = session.get("username", "reception")
     conn = get_connection()

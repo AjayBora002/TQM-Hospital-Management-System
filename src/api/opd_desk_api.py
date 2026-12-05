@@ -3,7 +3,7 @@ opd_desk_api.py -- REST API Blueprint for Department-Level OPD Token Desks.
 Provides endpoints for token counters, queue check-ins, call-next, and public display boards.
 """
 from flask import Blueprint, request, jsonify, session
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from models import opd_desk as desk_model
 from utils.exception_handler import ValidationError
 
@@ -11,7 +11,7 @@ opd_desk_bp = Blueprint("opd_desk_api", __name__)
 
 
 @opd_desk_bp.route("/opd-desk/departments", methods=["GET"])
-@require_permission("opd_desk", "view")
+@require_permission("opd_desk.queue.view")
 def get_desk_departments():
     """Returns list of departments assigned to current user, or all for Admin/Manager."""
     user_id = session.get("user_id")
@@ -31,7 +31,7 @@ def get_desk_departments():
 
 
 @opd_desk_bp.route("/opd-desk/search", methods=["GET"])
-@require_permission("opd_desk", "view")
+@require_permission("opd_desk.queue.view")
 def search_appointments():
     """Search appointments for today by UHID, patient name, phone, or appointment ID."""
     q = request.args.get("q", "")
@@ -53,7 +53,7 @@ def search_appointments():
 
 
 @opd_desk_bp.route("/opd-desk/check-in", methods=["POST"])
-@require_permission("opd_desk", "create")
+@require_any_permission("opd_desk.checkin", "opd_desk.token.issue")
 def check_in_patient():
     """Checks in patient at department desk and generates sequential token (<DEPT>-NNN)."""
     data = request.get_json() or {}
@@ -84,7 +84,7 @@ def check_in_patient():
 
 
 @opd_desk_bp.route("/opd-desk/queue", methods=["GET"])
-@require_permission("opd_desk", "view")
+@require_permission("opd_desk.queue.view")
 def get_department_queue():
     """Returns patient queue for a department. Enforces server-side scoping."""
     dept_id = request.args.get("department_id")
@@ -109,7 +109,7 @@ def get_department_queue():
 
 
 @opd_desk_bp.route("/opd-desk/call-next", methods=["POST"])
-@require_permission("opd_desk", "edit")
+@require_permission("opd_desk.checkin")
 def call_next():
     """Attendant clicks Call Next: updates highest priority waiting patient to Called."""
     data = request.get_json() or {}
@@ -137,7 +137,7 @@ def call_next():
 
 
 @opd_desk_bp.route("/opd-desk/<int:queue_id>/status", methods=["PUT", "POST"])
-@require_permission("opd_desk", "edit")
+@require_permission("opd_desk.checkin")
 def update_status(queue_id):
     """Updates queue status: In Consultation, Completed, Skipped, Recalled, No-Show."""
     data = request.get_json() or {}

@@ -3,7 +3,7 @@ people_api.py -- REST API Blueprint for Staff Duty Rosters, Shift Scheduling, an
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 from datetime import datetime
 
@@ -11,7 +11,7 @@ people_bp = Blueprint("people", __name__)
 
 
 @people_bp.route("/people/shifts", methods=["GET"])
-@require_permission("people", "view")
+@require_permission("people.roster.view")
 def list_staff_shifts():
     conn = get_connection()
     try:
@@ -27,7 +27,7 @@ def list_staff_shifts():
 
 
 @people_bp.route("/people/shifts", methods=["POST"])
-@require_permission("people", "create")
+@require_any_permission("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.payroll.manage")
 def assign_shift():
     data = request.get_json() or {}
     staff_id = data.get("staff_id")
@@ -82,7 +82,7 @@ def assign_shift():
 
 
 @people_bp.route("/people/leaves", methods=["GET"])
-@require_permission("people", "view")
+@require_permission("people.roster.view")
 def list_staff_leaves():
     conn = get_connection()
     try:
@@ -98,7 +98,7 @@ def list_staff_leaves():
 
 
 @people_bp.route("/people/leaves", methods=["POST"])
-@require_permission("people", "create")
+@require_any_permission("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.payroll.manage")
 def apply_leave():
     data = request.get_json() or {}
     staff_id = data.get("staff_id")
@@ -128,7 +128,7 @@ def apply_leave():
 
 
 @people_bp.route("/people/leaves/<int:leave_id>/decision", methods=["PUT"])
-@require_permission("people", "approve")
+@require_any_permission("people.leave.manage", "governance.approval.manage")
 def approve_or_reject_leave(leave_id):
     data = request.get_json() or {}
     status = data.get("status", "Approved")  # 'Approved' or 'Rejected'
@@ -151,7 +151,7 @@ def approve_or_reject_leave(leave_id):
 
 
 @people_bp.route("/people/payroll", methods=["GET"])
-@require_permission("people", "view")
+@require_permission("people.roster.view")
 def list_payroll_runs():
     pay_period = request.args.get("pay_period")
     conn = get_connection()
@@ -174,7 +174,7 @@ def list_payroll_runs():
 
 
 @people_bp.route("/people/payroll/run", methods=["POST"])
-@require_permission("people", "create")
+@require_any_permission("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.payroll.manage")
 def generate_payroll_run():
     data = request.get_json() or {}
     pay_period = (data.get("pay_period") or datetime.now().strftime("%Y-%m")).strip()
@@ -215,7 +215,7 @@ def generate_payroll_run():
 
 
 @people_bp.route("/people/payroll/<int:payroll_id>/payslip", methods=["GET"])
-@require_permission("people", "view")
+@require_permission("people.roster.view")
 def get_payslip(payroll_id):
     from models.hospital_profile import get_profile
     conn = get_connection()

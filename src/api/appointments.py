@@ -118,7 +118,7 @@ def create_appointment():
 
 
 @appointments_bp.route("/appointments/<int:appointment_id>", methods=["PUT"])
-@require_permission("front_office", "edit")
+@require_any_permission("front_office.patient.edit", "front_office.appointment.edit")
 def update_appointment(appointment_id):
     data = request.json or {}
     validate_appointment_payload(data)
@@ -157,7 +157,7 @@ def update_appointment(appointment_id):
 
 
 @appointments_bp.route("/appointments/<int:appointment_id>/status", methods=["PUT"])
-@require_permission("front_office", "edit")
+@require_any_permission("front_office.patient.edit", "front_office.appointment.edit")
 def update_appointment_status(appointment_id):
     data = request.json or {}
     new_status = data.get("status")
@@ -178,21 +178,21 @@ def update_appointment_status(appointment_id):
 
 
 @appointments_bp.route("/appointments/<int:appointment_id>/history", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission("front_office.patient.view", "front_office.appointment.view")
 def get_appointment_history(appointment_id):
     history = appointment_model.get_status_history(appointment_id)
     return jsonify(history)
 
 
 @appointments_bp.route("/appointments/<int:appointment_id>", methods=["DELETE"])
-@require_permission("front_office", "delete")
+@require_permission("front_office.appointment.edit")
 def delete_appointment(appointment_id):
     appointment_model.delete(appointment_id)
     return jsonify({"status": "deleted"})
 
 
 @appointments_bp.route("/doctors/<int:doctor_id>/slots", methods=["GET"])
-@require_permission("front_office", "view")
+@require_any_permission("front_office.patient.view", "front_office.appointment.view")
 def get_doctor_slots(doctor_id):
     """Retrieve slot availability for a doctor on a given date to guide conflict-free booking."""
     date_str = request.args.get("date")
@@ -211,7 +211,7 @@ def get_doctor_slots(doctor_id):
 
 
 @appointments_bp.route("/appointments/check-conflict", methods=["POST"])
-@require_permission("front_office", "view")
+@require_any_permission("front_office.patient.view", "front_office.appointment.view")
 def check_appointment_conflict():
     """Real-time pre-flight conflict checker before submitting form."""
     data = request.json or {}

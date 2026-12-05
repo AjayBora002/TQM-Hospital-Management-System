@@ -3,14 +3,14 @@ lab_tests.py -- REST API Blueprint for Diagnostic Laboratory & Pathology Testing
 """
 from flask import Blueprint, request, jsonify, session
 import models.lab_test as lab_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 import config
 
 lab_tests_bp = Blueprint("lab_tests", __name__)
 
 
 @lab_tests_bp.route("/lab-tests", methods=["GET"])
-@require_permission("diagnostics", "view")
+@require_any_permission("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view")
 def get_lab_tests():
     patient_id = request.args.get("patient_id")
     abnormal_only = request.args.get("abnormal", "0") == "1"
@@ -30,7 +30,7 @@ def get_lab_tests():
 
 
 @lab_tests_bp.route("/lab-tests/<int:test_id>", methods=["GET"])
-@require_permission("diagnostics", "view")
+@require_any_permission("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view")
 def get_lab_test(test_id):
     test = lab_model.get_by_id(test_id)
     if not test:
@@ -39,7 +39,7 @@ def get_lab_test(test_id):
 
 
 @lab_tests_bp.route("/lab-tests", methods=["POST"])
-@require_permission("diagnostics", "create")
+@require_any_permission("diagnostics.sample.collect", "diagnostics.radiology.order", "diagnostics.bloodbank.manage")
 def order_lab_test():
     data = request.get_json() or {}
     user = session.get("username", "doctor")
@@ -63,7 +63,7 @@ def order_lab_test():
 
 
 @lab_tests_bp.route("/lab-tests/<int:test_id>/status", methods=["PUT"])
-@require_permission("diagnostics", "edit")
+@require_any_permission("diagnostics.result.enter", "diagnostics.result.verify", "diagnostics.result.release", "diagnostics.radiology.report", "diagnostics.bloodbank.manage")
 def update_lab_test_status(test_id):
     data = request.get_json() or {}
     user = session.get("username", "lab_technician")
@@ -85,7 +85,7 @@ def update_lab_test_status(test_id):
 
 
 @lab_tests_bp.route("/lab-tests/<int:test_id>/collect", methods=["POST"])
-@require_permission("diagnostics", "edit")
+@require_any_permission("diagnostics.result.enter", "diagnostics.result.verify", "diagnostics.result.release", "diagnostics.radiology.report", "diagnostics.bloodbank.manage")
 def collect_lab_sample(test_id):
     data = request.get_json() or {}
     user = session.get("username", "phlebotomist")
@@ -115,7 +115,7 @@ def release_lab_result(test_id):
 
 
 @lab_tests_bp.route("/lab-tests/<int:test_id>/barcode", methods=["GET"])
-@require_permission("diagnostics", "view")
+@require_any_permission("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view")
 def get_lab_sample_barcode(test_id):
     from utils.barcode_qr import render_barcode_svg
     t = lab_model.get_by_id(test_id)
@@ -134,7 +134,7 @@ def get_lab_sample_barcode(test_id):
 
 
 @lab_tests_bp.route("/lab-tests/<int:test_id>/history", methods=["GET"])
-@require_permission("diagnostics", "view")
+@require_any_permission("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view")
 def get_lab_test_history(test_id):
     history = lab_model.get_status_history(test_id)
     return jsonify(history), 200
@@ -162,7 +162,7 @@ def record_test_result(test_id):
 
 
 @lab_tests_bp.route("/lab-tests/templates", methods=["GET"])
-@require_permission("diagnostics", "view")
+@require_any_permission("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view")
 def get_templates():
     from database.db_manager import get_connection
     conn = get_connection()

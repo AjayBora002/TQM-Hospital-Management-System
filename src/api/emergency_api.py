@@ -4,7 +4,7 @@ NABH COP.2 compliant severity prioritization and bed disposition.
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 from datetime import datetime
 
@@ -12,7 +12,7 @@ emergency_bp = Blueprint("emergency", __name__)
 
 
 @emergency_bp.route("/emergency", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def list_emergency_cases():
     conn = get_connection()
     try:
@@ -36,7 +36,7 @@ def list_emergency_cases():
 
 
 @emergency_bp.route("/emergency", methods=["POST"])
-@require_permission("clinical", "create")
+@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
 def intake_emergency_case():
     data = request.get_json() or {}
     patient_name = data.get("patient_name", "").strip()
@@ -73,7 +73,7 @@ def intake_emergency_case():
 
 
 @emergency_bp.route("/emergency/<int:emergency_id>/disposition", methods=["PUT"])
-@require_permission("clinical", "edit")
+@require_any_permission("clinical.soap_note.edit_own", "clinical.diagnosis.edit", "clinical.order.acknowledge", "clinical.mar.administer", "clinical.discharge.decide")
 def update_emergency_disposition(emergency_id):
     data = request.get_json() or {}
     disposition = data.get("disposition", "").strip()

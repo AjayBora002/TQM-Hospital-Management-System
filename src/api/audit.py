@@ -11,7 +11,7 @@ audit_bp = Blueprint("audit", __name__)
 
 
 @audit_bp.route("/audit", methods=["GET"])
-@require_any_permission(("admin", "view"), ("quality", "view"), ("compliance", "view"))
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "quality.view", "quality.spc_fmea.view", "compliance.audit.view", "compliance.consent.view")
 def get_audit():
     rows = audit_model.list_audit(
         limit=int(request.args.get("limit", 250)),
@@ -24,20 +24,20 @@ def get_audit():
 
 
 @audit_bp.route("/audit/verify", methods=["GET"])
-@require_any_permission(("admin", "view"), ("quality", "view"), ("compliance", "view"))
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "quality.view", "quality.spc_fmea.view", "compliance.audit.view", "compliance.consent.view")
 def verify_audit():
     res = verify_audit_hash_chain()
     return jsonify(res), 200 if res.get("valid") else 500
 
 
 @audit_bp.route("/defects", methods=["GET"])
-@require_permission("quality", "view")
+@require_any_permission("quality.view", "quality.spc_fmea.view")
 def get_defects():
     return jsonify(rows_to_list(audit_model.list_defects()))
 
 
 @audit_bp.route("/defects", methods=["POST"])
-@require_permission("quality", "create")
+@require_any_permission("quality.incident.manage", "quality.capa.manage", "quality.audit.manage", "quality.feedback.manage", "quality.safety_net.manage")
 def create_defect():
     data = request.json or {}
     audit_model.add_defect(

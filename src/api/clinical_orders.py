@@ -9,7 +9,7 @@ clinical_orders_bp = Blueprint("clinical_orders_api", __name__)
 
 
 @clinical_orders_bp.route("/clinical-orders", methods=["GET"])
-@require_any_permission(("clinical", "view"), ("inpatient", "view"))
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view", "inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_orders():
     patient_id = request.args.get("patient_id")
     ward_id = request.args.get("ward_id")
@@ -69,7 +69,7 @@ def acknowledge_order(order_id):
 
 
 @clinical_orders_bp.route("/clinical-orders/<int:order_id>/complete", methods=["POST"])
-@require_permission("clinical", "edit")
+@require_any_permission("clinical.soap_note.edit_own", "clinical.diagnosis.edit", "clinical.order.acknowledge", "clinical.mar.administer", "clinical.discharge.decide")
 def complete_order(order_id):
     data = request.get_json() or {}
     nurse_name = session.get("full_name", "Sister Sunita Patel")

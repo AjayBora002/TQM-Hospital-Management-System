@@ -483,6 +483,8 @@ def has_permission(role: str, module_or_perm: str, action: str = None) -> bool:
         return False
 
     if action is None and "." in module_or_perm:
+        if module_or_perm == "dashboard.view":
+            return True
         if lookup_role == "Demo Evaluator" and not module_or_perm.endswith(".view"):
             return False
         return module_or_perm in fine_set
@@ -647,15 +649,24 @@ def has_active_vendor_session(username: str) -> bool:
 
 
 def check_role_runtime_guard(user_id, username, role, module="api", action="view"):
-    import config
-    if role == "Demo Evaluator":
-        if not config.is_demo_mode():
+    import config, re
+    if role in ("Demo Evaluator", "Hospital Owner"):
+        if role == "Demo Evaluator" and not config.is_demo_mode():
             _audit_forbidden(user_id, username, role, module, action, f"Demo Evaluator blocked outside Demo Mode at '{request.path}'")
             return jsonify({"error": "Demo Evaluator is disabled outside Demo Mode.", "status_code": 403}), 403
-        if action != "view" or request.method in ("POST", "PUT", "PATCH", "DELETE"):
-            _audit_forbidden(user_id, username, role, module, action, f"Demo Evaluator read-only write blocked ({request.method} {request.path})")
+        p = request.path or ""
+        safe_non_get = (
+            p.endswith("/appointments/check-conflict")
+            or p.endswith("/triage/evaluate")
+            or p.endswith("/allergy-check")
+            or bool(re.search(r"/notifications/[^/]+/read$", p))
+            or bool(re.search(r"/communication/messages/[^/]+/read$", p))
+            or bool(re.search(r"/system/backups/[^/]+/verify$", p))
+        )
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and not safe_non_get:
+            _audit_forbidden(user_id, username, role, module, action, f"{role} read-only write blocked ({request.method} {p})")
             return jsonify({
-                "error": "Demo Evaluator mode is read-only. Write actions are disabled.",
+                "error": f"{role} mode is read-only. Write actions are disabled.",
                 "status_code": 403,
                 "role": role,
                 "read_only_evaluator": True,

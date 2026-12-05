@@ -3,7 +3,7 @@ prescriptions.py -- REST API Blueprint for Prescriptions, Safety Verification, a
 """
 from flask import Blueprint, request, jsonify, session
 from models import prescription as prescription_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 
 prescriptions_bp = Blueprint("prescriptions", __name__)
@@ -24,7 +24,7 @@ def list_prescriptions():
 
 
 @prescriptions_bp.route("/prescriptions/<int:prescription_id>/print", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def print_prescription(prescription_id):
     """Returns printable prescription details for external fulfillment."""
     rx_list = prescription_model.list_prescriptions()

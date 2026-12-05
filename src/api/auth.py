@@ -7,7 +7,7 @@ from flask import Blueprint, request, jsonify, session
 from models import user as user_model
 from auth.permissions import (
     ALL_ROLES, ROLE_PERMISSIONS, get_user_permissions, get_user_fine_permissions,
-    require_permission, SESSION_IDLE_TIMEOUT_SECONDS
+    require_permission, require_any_permission, SESSION_IDLE_TIMEOUT_SECONDS
 )
 from utils.exception_handler import ValidationError
 from database.db_manager import get_connection, log_audit, SEEDED_DEMO_USERS
@@ -390,7 +390,7 @@ def change_password():
 
 
 @auth_bp.route("/auth/admin-reset-password", methods=["POST"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def admin_reset_password():
     data = request.get_json() or {}
     target_username = data.get("username", "")
@@ -427,14 +427,14 @@ def get_demo_accounts():
 
 
 @auth_bp.route("/auth/users", methods=["GET"])
-@require_permission("admin", "view")
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage")
 def list_users():
     users = user_model.list_users()
     return jsonify(users), 200
 
 
 @auth_bp.route("/auth/users", methods=["POST"])
-@require_permission("admin", "create")
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage")
 def create_new_user():
     data = request.get_json() or {}
     username = data.get("username", "").strip()
@@ -488,7 +488,7 @@ def create_new_user():
 
 
 @auth_bp.route("/auth/users/<int:target_user_id>", methods=["PUT"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def update_user_account(target_user_id):
     data = request.get_json() or {}
     role = (data.get("role") or "").strip()
@@ -514,7 +514,7 @@ def update_user_account(target_user_id):
 
 
 @auth_bp.route("/auth/users/<int:target_user_id>/toggle-active", methods=["POST"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def toggle_user_active(target_user_id):
     performed_by = session.get("username", "admin")
     if session.get("user_id") == target_user_id:

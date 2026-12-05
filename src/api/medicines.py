@@ -19,7 +19,7 @@ def get_formulary():
 
 
 @medicines_bp.route("/formulary", methods=["POST"])
-@require_permission("formulary", "create")
+@require_permission("admin.masters.manage")
 def create_formulary_item():
     data = request.json or {}
     user = session.get("username", "admin")
@@ -35,7 +35,7 @@ def create_formulary_item():
 
 
 @medicines_bp.route("/formulary/<int:formulary_id>", methods=["PUT"])
-@require_permission("formulary", "edit")
+@require_permission("admin.masters.manage")
 def update_formulary_item(formulary_id):
     data = request.json or {}
     user = session.get("username", "admin")
@@ -52,7 +52,7 @@ def update_formulary_item(formulary_id):
 
 
 @medicines_bp.route("/formulary/<int:formulary_id>", methods=["DELETE"])
-@require_permission("formulary", "delete")
+@require_permission("admin.masters.manage")
 def delete_formulary_item(formulary_id):
     user = session.get("username", "admin")
     medicine_model.delete_formulary(formulary_id, performed_by=user)

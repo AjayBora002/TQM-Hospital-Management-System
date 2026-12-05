@@ -4,7 +4,7 @@ Donor registry, component unit inventory, cross-matching, and issuance.
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 from datetime import datetime
 
@@ -13,7 +13,7 @@ blood_bank_bp = Blueprint("blood_bank", __name__)
 
 @blood_bank_bp.route("/blood-bank/units", methods=["GET"])
 @blood_bank_bp.route("/blood-bank/inventory", methods=["GET"])
-@require_permission("diagnostics", "view")
+@require_any_permission("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view")
 def list_blood_inventory():
     blood_group = request.args.get("blood_group")
     status = request.args.get("status")
@@ -42,7 +42,7 @@ def list_blood_inventory():
 
 
 @blood_bank_bp.route("/blood-bank/donors", methods=["GET"])
-@require_permission("diagnostics", "view")
+@require_any_permission("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view")
 def list_blood_donors():
     conn = get_connection()
     try:
@@ -53,7 +53,7 @@ def list_blood_donors():
 
 
 @blood_bank_bp.route("/blood-bank/donors", methods=["POST"])
-@require_permission("diagnostics", "create")
+@require_any_permission("diagnostics.sample.collect", "diagnostics.radiology.order", "diagnostics.bloodbank.manage")
 def register_donor():
     data = request.get_json() or {}
     full_name = data.get("full_name", "").strip()
@@ -111,7 +111,7 @@ def register_donor():
 
 
 @blood_bank_bp.route("/blood-bank/requests", methods=["GET"])
-@require_permission("diagnostics", "view")
+@require_any_permission("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view")
 def list_blood_requests():
     conn = get_connection()
     try:
@@ -128,7 +128,7 @@ def list_blood_requests():
 
 
 @blood_bank_bp.route("/blood-bank/requests", methods=["POST"])
-@require_permission("clinical", "create")
+@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
 def request_blood():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -163,7 +163,7 @@ def request_blood():
 
 
 @blood_bank_bp.route("/blood-bank/requests/<int:request_id>/crossmatch", methods=["PUT"])
-@require_permission("diagnostics", "edit")
+@require_any_permission("diagnostics.result.enter", "diagnostics.result.verify", "diagnostics.result.release", "diagnostics.radiology.report", "diagnostics.bloodbank.manage")
 def crossmatch_and_issue_blood(request_id):
     data = request.get_json() or {}
     unit_id = data.get("unit_id")

@@ -3,13 +3,13 @@ shift_handover.py -- REST API Blueprint for Nursing & Clinical Shift Handovers w
 """
 from flask import Blueprint, request, jsonify, session
 from models import shift_handover as handover_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 
 shift_handover_bp = Blueprint("shift_handover_api", __name__)
 
 
 @shift_handover_bp.route("/shift-handover", methods=["GET"])
-@require_permission("inpatient", "view")
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_handovers():
     ward_id = request.args.get("ward_id")
     dept = request.args.get("department")
@@ -21,7 +21,7 @@ def get_handovers():
 
 
 @shift_handover_bp.route("/shift-handover", methods=["POST"])
-@require_permission("inpatient", "create")
+@require_any_permission("inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage")
 def post_handover():
     data = request.get_json() or {}
     outgoing = session.get("full_name", data.get("outgoing_nurse_name", "Sister Sunita Patel"))

@@ -12,21 +12,21 @@ from utils.backup_service import (
     update_backup_settings,
 )
 from models import hospital_profile as profile_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 
 system_bp = Blueprint("system", __name__)
 
 
 @system_bp.route("/hospital-profile", methods=["GET"])
-@require_permission("dashboard", "view")
+@require_permission("dashboard.view")
 def fetch_hospital_profile():
     """Returns configured hospital profile metadata for UI headers and printables."""
     return jsonify(profile_model.get_profile()), 200
 
 
 @system_bp.route("/hospital-profile", methods=["PUT"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def save_hospital_profile():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -38,7 +38,7 @@ def save_hospital_profile():
 
 
 @system_bp.route("/system/backup", methods=["POST"])
-@require_permission("admin", "create")
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage")
 def trigger_backup():
     user = session.get("username", "admin")
     result = backup_database(performed_by=user)
@@ -49,20 +49,20 @@ def trigger_backup():
 
 
 @system_bp.route("/system/backups", methods=["GET"])
-@require_permission("admin", "view")
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage")
 def get_backups():
     backups = list_backups()
     return jsonify(backups), 200
 
 
 @system_bp.route("/system/backup-settings", methods=["GET"])
-@require_permission("admin", "view")
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage")
 def get_backup_policy():
     return jsonify(get_backup_settings()), 200
 
 
 @system_bp.route("/system/backup-settings", methods=["PUT"])
-@require_permission("admin", "edit")
+@require_any_permission("admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def save_backup_policy():
     data = request.get_json() or {}
     user = session.get("username", "admin")
@@ -79,7 +79,7 @@ def save_backup_policy():
 
 
 @system_bp.route("/system/backups/<path:filename>/verify", methods=["POST"])
-@require_permission("admin", "view")
+@require_any_permission("admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage")
 def verify_backup_file(filename):
     safe_name = os.path.basename(filename)
     if safe_name != filename or not safe_name.startswith("hms_backup_") or not safe_name.endswith(".db"):
@@ -97,7 +97,7 @@ def verify_backup_file(filename):
 
 
 @system_bp.route("/system/restore-request", methods=["POST"])
-@require_permission("admin", "create")
+@require_any_permission("admin.users.manage", "admin.masters.manage", "admin.backups.manage")
 def request_backup_restore():
     data = request.get_json() or {}
     filename = os.path.basename((data.get("filename") or "").strip())

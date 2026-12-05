@@ -3,14 +3,14 @@ admissions.py -- REST API Blueprint for Inpatient Admission, Bed Allocation, and
 """
 from flask import Blueprint, request, jsonify, session, Response
 from models import admission as admission_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 
 admissions_bp = Blueprint("admissions", __name__)
 
 
 @admissions_bp.route("/admissions", methods=["GET"])
-@require_permission("inpatient", "view")
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def list_admissions():
     active_only = request.args.get("active_only") in ["1", "true", "True"]
     admissions = admission_model.list_admissions(active_only=active_only)
@@ -18,7 +18,7 @@ def list_admissions():
 
 
 @admissions_bp.route("/admissions", methods=["POST"])
-@require_permission("inpatient", "create")
+@require_any_permission("inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage")
 def admit_patient():
     data = request.get_json() or {}
     user = session.get("username", "front_desk_user")
@@ -38,7 +38,7 @@ def admit_patient():
 
 
 @admissions_bp.route("/admissions/<int:admission_id>/discharge", methods=["POST"])
-@require_permission("inpatient", "edit")
+@require_any_permission("inpatient.bed.transfer", "inpatient.bed.status_update", "clinical.mar.administer", "ot.checklist.manage")
 def discharge_patient(admission_id):
     data = request.get_json() or {}
     user = session.get("username", "front_desk_user")
@@ -56,7 +56,7 @@ def discharge_patient(admission_id):
 
 
 @admissions_bp.route("/admissions/patient/<int:patient_id>", methods=["GET"])
-@require_permission("inpatient", "view")
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_patient_admissions(patient_id):
     stays = admission_model.get_patient_admissions(patient_id)
     active = admission_model.get_active_admission(patient_id)
@@ -64,7 +64,7 @@ def get_patient_admissions(patient_id):
 
 
 @admissions_bp.route("/admissions/<int:admission_id>/discharge-summary", methods=["GET"])
-@require_permission("inpatient", "view")
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_discharge_summary(admission_id):
     from utils.report_generator import generate_discharge_summary_html
     try:

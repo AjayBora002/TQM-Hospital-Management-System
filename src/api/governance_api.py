@@ -4,7 +4,7 @@ Near-miss reporting, Sentinel event investigation, and CAPA (Corrective & Preven
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 from datetime import datetime
 
@@ -12,7 +12,7 @@ governance_bp = Blueprint("governance", __name__)
 
 
 @governance_bp.route("/governance/incidents", methods=["GET"])
-@require_permission("quality", "view")
+@require_any_permission("quality.view", "quality.spc_fmea.view")
 def list_quality_incidents():
     conn = get_connection()
     try:
@@ -28,7 +28,7 @@ def list_quality_incidents():
 
 
 @governance_bp.route("/governance/incidents", methods=["POST"])
-@require_permission("quality", "create")
+@require_any_permission("quality.incident.manage", "quality.capa.manage", "quality.audit.manage", "quality.feedback.manage", "quality.safety_net.manage")
 def report_quality_incident():
     data = request.get_json() or {}
     incident_type = data.get("incident_type", "").strip()
@@ -66,7 +66,7 @@ def report_quality_incident():
 
 
 @governance_bp.route("/governance/incidents/<int:incident_id>/capa", methods=["POST"])
-@require_permission("quality", "approve")
+@require_any_permission("quality.capa.manage", "quality.audit.manage")
 def initiate_capa_action(incident_id):
     data = request.get_json() or {}
     root_cause = data.get("root_cause", "").strip()

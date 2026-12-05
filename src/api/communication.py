@@ -9,7 +9,7 @@ communication_bp = Blueprint("communication_api", __name__)
 
 
 @communication_bp.route("/communication/messages", methods=["GET"])
-@require_any_permission(("clinical", "view"), ("inpatient", "view"))
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view", "inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_messages():
     role = session.get("role")
     dept = request.args.get("department")
@@ -18,7 +18,7 @@ def get_messages():
 
 
 @communication_bp.route("/communication/messages", methods=["POST"])
-@require_permission("clinical", "create")
+@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
 def post_message():
     data = request.get_json() or {}
     sender_name = session.get("full_name", data.get("sender_name", "Staff Member"))
@@ -41,14 +41,14 @@ def post_message():
 
 
 @communication_bp.route("/communication/messages/<int:message_id>/read", methods=["POST"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def mark_read(message_id):
     comm_model.mark_as_read(message_id)
     return jsonify({"message": "Message marked as read"}), 200
 
 
 @communication_bp.route("/communication/broadcast-vitals-alert", methods=["POST"])
-@require_permission("clinical", "create")
+@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
 def broadcast_alert():
     data = request.get_json() or {}
     pat_id = data.get("patient_id")

@@ -4,7 +4,7 @@ Covers order -> scan -> radiologist report -> verified findings.
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 from datetime import datetime
 
@@ -12,7 +12,7 @@ radiology_bp = Blueprint("radiology", __name__)
 
 
 @radiology_bp.route("/radiology/orders", methods=["GET"])
-@require_permission("diagnostics", "view")
+@require_any_permission("diagnostics.lab.view", "diagnostics.radiology.view", "diagnostics.bloodbank.view")
 def list_radiology_orders():
     patient_id = request.args.get("patient_id")
     status = request.args.get("status")
@@ -44,7 +44,7 @@ def list_radiology_orders():
 
 
 @radiology_bp.route("/radiology/orders", methods=["POST"])
-@require_permission("clinical", "create")
+@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage")
 def order_radiology_scan():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -82,7 +82,7 @@ def order_radiology_scan():
 
 
 @radiology_bp.route("/radiology/orders/<int:order_id>/report", methods=["PUT"])
-@require_permission("diagnostics", "edit")
+@require_any_permission("diagnostics.result.enter", "diagnostics.result.verify", "diagnostics.result.release", "diagnostics.radiology.report", "diagnostics.bloodbank.manage")
 def report_radiology_findings(order_id):
     data = request.get_json() or {}
     findings = data.get("findings", "").strip()

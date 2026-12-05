@@ -30,7 +30,7 @@ def _now():
 # 1. UHID CARD (QR) & PATIENT WRISTBAND
 # ==============================================================================
 @records_phase5_bp.route("/patients/<int:patient_id>/card", methods=["GET"])
-@require_any_permission(("front_office", "view"), ("clinical", "view"), ("inpatient", "view"))
+@require_any_permission("front_office.patient.view", "front_office.appointment.view", "clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view", "inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_patient_uhid_card(patient_id):
     from api.patients import _has_active_break_glass, _mask_patient_pii
     conn = get_connection()
@@ -81,7 +81,7 @@ def get_patient_uhid_card(patient_id):
 
 
 @records_phase5_bp.route("/patients/<int:patient_id>/wristband", methods=["GET"])
-@require_any_permission(("front_office", "view"), ("inpatient", "view"), ("clinical", "view"))
+@require_any_permission("front_office.patient.view", "front_office.appointment.view", "inpatient.bed.view", "inpatient.admission.view", "ot.view", "clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def get_patient_wristband(patient_id):
     from api.patients import _has_active_break_glass, _mask_patient_pii
     conn = get_connection()
@@ -130,7 +130,7 @@ def get_patient_wristband(patient_id):
 # 2. VERSIONED CONSENT FORMS
 # ==============================================================================
 @records_phase5_bp.route("/consents", methods=["GET"])
-@require_any_permission(("front_office", "view"), ("clinical", "view"), ("inpatient", "view"), ("mrd", "view"), ("compliance", "view"))
+@require_any_permission("front_office.patient.view", "front_office.appointment.view", "clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view", "inpatient.bed.view", "inpatient.admission.view", "ot.view", "mrd.clinical_doc.view", "compliance.audit.view", "compliance.consent.view")
 def list_consents():
     pid = request.args.get("patient_id")
     conn = get_connection()
@@ -153,7 +153,7 @@ def list_consents():
 
 
 @records_phase5_bp.route("/consents", methods=["POST"])
-@require_any_permission(("front_office", "create"), ("clinical", "create"), ("inpatient", "create"), ("mrd", "create"))
+@require_any_permission("front_office.patient.register", "front_office.appointment.book", "front_office.visitor.manage", "clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage", "inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage", "mrd.record.index", "mrd.certificate.issue")
 def create_consent():
     data = request.get_json() or {}
     pid = data.get("patient_id")
@@ -188,7 +188,7 @@ def create_consent():
 # 3. MEDICO-LEGAL CASE (MLC) FLAG
 # ==============================================================================
 @records_phase5_bp.route("/mlc", methods=["GET"])
-@require_any_permission(("front_office", "view"), ("clinical", "view"), ("inpatient", "view"), ("mrd", "view"))
+@require_any_permission("front_office.patient.view", "front_office.appointment.view", "clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view", "inpatient.bed.view", "inpatient.admission.view", "ot.view", "mrd.clinical_doc.view")
 def list_mlc_cases():
     conn = get_connection()
     try:
@@ -206,7 +206,7 @@ def list_mlc_cases():
 
 
 @records_phase5_bp.route("/mlc", methods=["POST"])
-@require_any_permission(("inpatient", "create"), ("clinical", "create"), ("mrd", "create"))
+@require_any_permission("inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage", "clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage", "mrd.record.index", "mrd.certificate.issue")
 def flag_mlc_admission():
     data = request.get_json() or {}
     adm_id = data.get("admission_id")
@@ -238,7 +238,7 @@ def flag_mlc_admission():
 # 4. MEDICAL / FITNESS / SICK-LEAVE / REFERRAL CERTIFICATES
 # ==============================================================================
 @records_phase5_bp.route("/certificates", methods=["GET"])
-@require_any_permission(("clinical", "view"), ("mrd", "view"), ("front_office", "view"))
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view", "mrd.clinical_doc.view", "front_office.patient.view", "front_office.appointment.view")
 def list_certificates():
     pid = request.args.get("patient_id")
     conn = get_connection()
@@ -262,7 +262,7 @@ def list_certificates():
 
 
 @records_phase5_bp.route("/certificates", methods=["POST"])
-@require_any_permission(("clinical", "create"), ("mrd", "create"))
+@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage", "mrd.record.index", "mrd.certificate.issue")
 def issue_certificate():
     data = request.get_json() or {}
     pid = data.get("patient_id")
@@ -299,7 +299,7 @@ def issue_certificate():
 
 
 @records_phase5_bp.route("/certificates/<int:cert_id>/print", methods=["GET"])
-@require_any_permission(("clinical", "view"), ("mrd", "view"), ("front_office", "view"))
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view", "mrd.clinical_doc.view", "front_office.patient.view", "front_office.appointment.view")
 def print_certificate(cert_id):
     conn = get_connection()
     try:
@@ -369,7 +369,7 @@ REPORT_SPECS = {
 
 
 @records_phase5_bp.route("/reports/<module_name>", methods=["GET"])
-@require_any_permission(("reports", "view"), ("quality", "view"), ("admin", "view"), ("finance", "view"))
+@require_any_permission("reports.operational.view", "reports.financial.view", "reports.l1_owner.view", "quality.view", "quality.spc_fmea.view", "admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "billing.view", "insurance.view")
 def generate_module_report(module_name):
     spec = REPORT_SPECS.get(module_name)
     if not spec:
@@ -471,7 +471,7 @@ class MessagingGatewayAdapter:
 
 
 @records_phase5_bp.route("/notifications", methods=["GET"])
-@require_permission("dashboard", "view")
+@require_permission("dashboard.view")
 def get_in_app_notifications():
     today_str = datetime.now().strftime("%Y-%m-%d")
     conn = get_connection()
@@ -550,7 +550,7 @@ def get_in_app_notifications():
 
 
 @records_phase5_bp.route("/notifications/<int:nid>/read", methods=["POST"])
-@require_permission("dashboard", "view")
+@require_permission("dashboard.view")
 def mark_notification_read(nid):
     conn = get_connection()
     try:
@@ -562,7 +562,7 @@ def mark_notification_read(nid):
 
 
 @records_phase5_bp.route("/notifications/gateway-preview", methods=["POST"])
-@require_any_permission(("front_office", "create"), ("admin", "create"), ("opd_desk", "create"))
+@require_any_permission("front_office.patient.register", "front_office.appointment.book", "front_office.visitor.manage", "admin.users.manage", "admin.masters.manage", "admin.backups.manage", "opd_desk.checkin", "opd_desk.token.issue")
 def send_gateway_stub_preview():
     data = request.get_json() or {}
     res = MessagingGatewayAdapter.dispatch(

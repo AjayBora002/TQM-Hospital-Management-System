@@ -4,14 +4,14 @@ nursing_api.py -- REST API Blueprint for Nursing Station, Inpatient Ward Care, a
 from flask import Blueprint, request, jsonify, session
 from models import nursing as nursing_model
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from datetime import datetime
 
 nursing_bp = Blueprint("nursing_api", __name__)
 
 
 @nursing_bp.route("/nursing/roster", methods=["GET"])
-@require_permission("inpatient", "view")
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_nursing_roster():
     ward_id = request.args.get("ward_id")
     dept = request.args.get("department")
@@ -23,7 +23,7 @@ def get_nursing_roster():
 
 
 @nursing_bp.route("/nursing/inpatients", methods=["GET"])
-@require_permission("inpatient", "view")
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_ward_patients():
     ward_id = request.args.get("ward_id")
     patients = nursing_model.get_ward_inpatients(
@@ -33,7 +33,7 @@ def get_ward_patients():
 
 
 @nursing_bp.route("/nursing/mar", methods=["GET"])
-@require_permission("inpatient", "view")
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view")
 def get_patient_mar():
     patient_id = request.args.get("patient_id")
     conn = get_connection()

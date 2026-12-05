@@ -3,19 +3,19 @@ encounters.py -- REST API Blueprint for SOAP Notes & Clinical Consultations with
 """
 from flask import Blueprint, request, jsonify, session
 from models import encounter as encounter_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 
 encounters_bp = Blueprint("encounters_api", __name__)
 
 
 @encounters_bp.route("/encounters/templates", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def get_specialty_templates():
     return jsonify(encounter_model.SPECIALTY_TEMPLATES), 200
 
 
 @encounters_bp.route("/encounters/patient/<int:patient_id>", methods=["GET"])
-@require_permission("clinical", "view")
+@require_any_permission("clinical.summary.view", "clinical.soap_note.view", "clinical.vitals.view", "clinical.mar.view", "clinical.order.view", "clinical.prescription.view")
 def get_patient_encounters(patient_id):
     role = session.get("role", "")
     username = session.get("username", "")

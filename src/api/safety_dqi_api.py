@@ -12,7 +12,7 @@ safety_dqi_bp = Blueprint("safety_dqi", __name__)
 
 
 @safety_dqi_bp.route("/safety/command-centre", methods=["GET"])
-@require_any_permission(("quality", "view"), ("reports", "view"), ("admin", "view"))
+@require_any_permission("quality.view", "quality.spc_fmea.view", "reports.operational.view", "reports.financial.view", "reports.l1_owner.view", "admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage")
 def get_safety_command_centre():
     role = session.get("role", "")
     is_owner = role == "Hospital Owner"
@@ -93,7 +93,7 @@ def get_safety_command_centre():
 
 
 @safety_dqi_bp.route("/safety/news2/evaluate", methods=["POST"])
-@require_any_permission(("clinical", "create"), ("inpatient", "create"), ("quality", "create"))
+@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage", "inpatient.bed.allocate", "inpatient.admission.order", "clinical.mar.schedule", "ot.schedule.manage", "quality.incident.manage", "quality.capa.manage", "quality.audit.manage", "quality.feedback.manage", "quality.safety_net.manage")
 def evaluate_news2():
     data = request.get_json() or {}
     res = safety_model.compute_news2_score(data)
@@ -124,7 +124,7 @@ def evaluate_news2():
 
 
 @safety_dqi_bp.route("/safety/critical-alert", methods=["POST"])
-@require_any_permission(("clinical", "create"), ("diagnostics", "edit"), ("quality", "create"))
+@require_any_permission("clinical.soap_note.create", "clinical.prescription.create", "clinical.order.create", "clinical.vitals.record", "clinical.nursing_note.create", "clinical.handover.manage", "diagnostics.result.enter", "diagnostics.result.verify", "diagnostics.result.release", "diagnostics.radiology.report", "diagnostics.bloodbank.manage", "quality.incident.manage", "quality.capa.manage", "quality.audit.manage", "quality.feedback.manage", "quality.safety_net.manage")
 def create_critical_alert_endpoint():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -153,7 +153,7 @@ def create_critical_alert_endpoint():
 
 
 @safety_dqi_bp.route("/safety/alerts/<int:alert_id>/acknowledge", methods=["POST"])
-@require_any_permission(("clinical", "edit"), ("inpatient", "edit"), ("quality", "edit"))
+@require_any_permission("clinical.soap_note.edit_own", "clinical.diagnosis.edit", "clinical.order.acknowledge", "clinical.mar.administer", "clinical.discharge.decide", "inpatient.bed.transfer", "inpatient.bed.status_update", "ot.checklist.manage", "quality.capa.manage", "quality.audit.manage", "quality.safety_net.manage")
 def ack_safety_alert(alert_id):
     actor = session.get("username", "clinician")
     res = safety_model.acknowledge_alert(alert_id, actor=actor)
@@ -161,7 +161,7 @@ def ack_safety_alert(alert_id):
 
 
 @safety_dqi_bp.route("/dqi/metrics", methods=["GET"])
-@require_any_permission(("quality", "view"), ("reports", "view"), ("admin", "view"))
+@require_any_permission("quality.view", "quality.spc_fmea.view", "reports.operational.view", "reports.financial.view", "reports.l1_owner.view", "admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage")
 def get_dqi_metrics():
     is_owner = session.get("role") == "Hospital Owner"
     conn = get_connection()
@@ -172,7 +172,7 @@ def get_dqi_metrics():
 
 
 @safety_dqi_bp.route("/dqi/merges", methods=["GET"])
-@require_any_permission(("patients", "view"), ("quality", "view"), ("admin", "view"), ("reports", "view"))
+@require_any_permission("quality.view", "quality.spc_fmea.view", "admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "reports.operational.view", "reports.financial.view", "reports.l1_owner.view")
 def list_patient_merges():
     is_owner = session.get("role") == "Hospital Owner"
     conn = get_connection()
@@ -194,7 +194,7 @@ def list_patient_merges():
 
 
 @safety_dqi_bp.route("/dqi/merge-patients", methods=["POST"])
-@require_any_permission(("patients", "edit"), ("quality", "edit"), ("admin", "edit"))
+@require_any_permission("quality.capa.manage", "quality.audit.manage", "quality.safety_net.manage", "admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def merge_patients_endpoint():
     data = request.get_json() or {}
     try:
@@ -208,7 +208,7 @@ def merge_patients_endpoint():
 
 
 @safety_dqi_bp.route("/dqi/merge-patients/<int:merge_id>/undo", methods=["POST"])
-@require_any_permission(("patients", "edit"), ("quality", "edit"), ("admin", "edit"))
+@require_any_permission("quality.capa.manage", "quality.audit.manage", "quality.safety_net.manage", "admin.users.manage", "admin.roles.manage", "admin.masters.manage", "admin.settings.manage", "admin.backups.manage")
 def undo_merge_endpoint(merge_id):
     actor = session.get("username", "admin")
     res = safety_model.undo_patient_merge(merge_id, actor=actor)
@@ -216,7 +216,7 @@ def undo_merge_endpoint(merge_id):
 
 
 @safety_dqi_bp.route("/safety/mask-preview", methods=["GET"])
-@require_any_permission(("quality", "view"), ("admin", "view"), ("reports", "view"))
+@require_any_permission("quality.view", "quality.spc_fmea.view", "admin.logs.view", "admin.health.view", "admin.users.manage", "admin.masters.manage", "governance.approval.manage", "reports.operational.view", "reports.financial.view", "reports.l1_owner.view")
 def mask_preview():
     return jsonify({
         "abha": mask_abha(request.args.get("abha", "12-3456-7890-1234")),

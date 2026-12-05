@@ -4,7 +4,7 @@ Housekeeping & Sanitation, Clinical Dietetics, Ambulance Dispatch, Biomedical En
 """
 from flask import Blueprint, request, jsonify, session
 from database.db_manager import get_connection, log_audit
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from utils.exception_handler import ValidationError
 from datetime import datetime
 
@@ -13,7 +13,7 @@ support_bp = Blueprint("support_services", __name__)
 
 # ---------------- HOUSEKEEPING ----------------
 @support_bp.route("/support/housekeeping", methods=["GET"])
-@require_permission("support_services", "view")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def list_housekeeping_tasks():
     conn = get_connection()
     try:
@@ -32,7 +32,7 @@ def list_housekeeping_tasks():
 
 
 @support_bp.route("/support/housekeeping", methods=["POST"])
-@require_permission("support_services", "create")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def create_housekeeping_task():
     data = request.get_json() or {}
     room_id = data.get("room_id")
@@ -63,7 +63,7 @@ def create_housekeeping_task():
 
 
 @support_bp.route("/support/housekeeping/<int:task_id>/complete", methods=["PUT"])
-@require_permission("support_services", "edit")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def complete_housekeeping_task(task_id):
     data = request.get_json() or {}
     assigned_to = data.get("assigned_to", "Sanitation Team")
@@ -95,7 +95,7 @@ def complete_housekeeping_task(task_id):
 
 # ---------------- CLINICAL DIETETICS ----------------
 @support_bp.route("/support/diet-orders", methods=["GET"])
-@require_permission("support_services", "view")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def list_diet_orders():
     conn = get_connection()
     try:
@@ -115,7 +115,7 @@ def list_diet_orders():
 
 
 @support_bp.route("/support/diet-orders", methods=["POST"])
-@require_permission("support_services", "create")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def prescribe_diet_order():
     data = request.get_json() or {}
     patient_id = data.get("patient_id")
@@ -148,7 +148,7 @@ def prescribe_diet_order():
 
 # ---------------- AMBULANCE FLEET DISPATCH ----------------
 @support_bp.route("/support/ambulance-trips", methods=["GET"])
-@require_permission("support_services", "view")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def list_ambulance_trips():
     conn = get_connection()
     try:
@@ -159,7 +159,7 @@ def list_ambulance_trips():
 
 
 @support_bp.route("/support/ambulance-trips", methods=["POST"])
-@require_permission("support_services", "create")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def dispatch_ambulance():
     data = request.get_json() or {}
     vehicle_number = data.get("vehicle_number", "").strip()
@@ -197,7 +197,7 @@ def dispatch_ambulance():
 
 # ---------------- BIOMEDICAL ASSETS & EQUIPMENT ----------------
 @support_bp.route("/support/biomedical", methods=["GET"])
-@require_permission("support_services", "view")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def list_biomedical_equipment():
     conn = get_connection()
     try:
@@ -213,7 +213,7 @@ def list_biomedical_equipment():
 
 
 @support_bp.route("/support/biomedical", methods=["POST"])
-@require_permission("support_services", "create")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def register_equipment():
     data = request.get_json() or {}
     equipment_name = data.get("equipment_name", "").strip()
@@ -246,7 +246,7 @@ def register_equipment():
 
 # ---------------- FACILITY TICKETS & MAINTENANCE ----------------
 @support_bp.route("/support/facility-tickets", methods=["GET"])
-@require_permission("support_services", "view")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def list_facility_tickets():
     conn = get_connection()
     try:
@@ -263,7 +263,7 @@ def list_facility_tickets():
 
 
 @support_bp.route("/support/facility-tickets", methods=["POST"])
-@require_permission("support_services", "create")
+@require_any_permission("support.housekeeping.manage", "support.biomedical.manage", "support.ambulance.manage", "support.security.manage", "support.store.manage", "support.mortuary.manage", "support.cssd.manage", "support.dietetics.manage", "support.physiotherapy.manage", "support.infection_control.manage")
 def create_facility_ticket():
     data = request.get_json() or {}
     location = data.get("location", "").strip()

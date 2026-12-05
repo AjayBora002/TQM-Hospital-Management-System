@@ -3,20 +3,20 @@ staff.py -- Hospital staff and nurse directory REST API endpoints with RBAC.
 """
 from flask import Blueprint, request, jsonify
 import models.staff as staff_model
-from auth.permissions import require_permission
+from auth.permissions import require_permission, require_any_permission
 from .helpers import rows_to_list
 
 staff_bp = Blueprint("staff", __name__)
 
 
 @staff_bp.route("/staff", methods=["GET"])
-@require_permission("people", "view")
+@require_permission("people.roster.view")
 def get_staff():
     return jsonify(rows_to_list(staff_model.list_all()))
 
 
 @staff_bp.route("/staff", methods=["POST"])
-@require_permission("people", "create")
+@require_any_permission("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.payroll.manage")
 def create_staff():
     data = request.json or {}
     new_id = staff_model.add(
@@ -29,7 +29,7 @@ def create_staff():
 
 
 @staff_bp.route("/staff/<int:staff_id>", methods=["PUT"])
-@require_permission("people", "edit")
+@require_any_permission("people.staff.manage", "people.shift.manage", "people.leave.manage", "people.nurse_assignment.manage")
 def update_staff(staff_id):
     data = request.json or {}
     staff_model.update(
@@ -43,7 +43,7 @@ def update_staff(staff_id):
 
 
 @staff_bp.route("/staff/<int:staff_id>", methods=["DELETE"])
-@require_permission("people", "delete")
+@require_permission("people.staff.manage")
 def delete_staff(staff_id):
     staff_model.delete(staff_id)
     return jsonify({"status": "deleted"})
