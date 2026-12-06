@@ -228,15 +228,18 @@ class TestPhase2SetupMastersProd(unittest.TestCase):
         desks_users = {u[0] for u in SEEDED_DEMO_USERS if u[2] == "OPD Desk Attendant"}
         self.assertEqual(desks_users, {"desk_ent", "desk_general"})
 
-        # General OPD fallback user covers Cardiology, whereas desk_ent does not
+        # Dedicated desk_card covers Cardiology, desk_general covers MED, whereas desk_ent does not cover Cardiology
         conn = get_connection()
         try:
             gen_uid = conn.execute("SELECT user_id FROM users WHERE username='desk_general'").fetchone()["user_id"]
+            card_uid = conn.execute("SELECT user_id FROM users WHERE username='desk_card'").fetchone()["user_id"]
             ent_uid = conn.execute("SELECT user_id FROM users WHERE username='desk_ent'").fetchone()["user_id"]
             card_id = conn.execute("SELECT department_id FROM departments WHERE code='CARD'").fetchone()["department_id"]
+            med_id = conn.execute("SELECT department_id FROM departments WHERE code='MED'").fetchone()["department_id"]
         finally:
             conn.close()
-        self.assertTrue(desk_model.verify_user_department_access(gen_uid, "OPD Desk Attendant", card_id))
+        self.assertTrue(desk_model.verify_user_department_access(card_uid, "OPD Desk Attendant", card_id))
+        self.assertTrue(desk_model.verify_user_department_access(gen_uid, "OPD Desk Attendant", med_id))
         self.assertFalse(desk_model.verify_user_department_access(ent_uid, "OPD Desk Attendant", card_id))
 
         # Service tariffs CRUD + validation

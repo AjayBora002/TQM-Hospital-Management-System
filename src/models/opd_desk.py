@@ -338,7 +338,7 @@ def get_department_queue(
                    q.priority,
                    p.patient_id, p.full_name as patient_name, p.gender, p.blood_group, p.phone, p.allergies,
                    d.doctor_id, d.full_name as doctor_name,
-                   dep.department_id, dep.code as dept_code, dep.name as dept_name,
+                   dep.department_id, dep.code as dept_code, dep.name as dept_name, dep.location as dept_location,
                    dp.room_number as opd_room
             FROM opd_queue q
             JOIN patients p ON p.patient_id = q.patient_id

@@ -88,3 +88,49 @@ This scripted flow demonstrates end-to-end data accuracy (Q07), zero-trust RBAC,
 1. Click **Switch Role** -> click **Admin (`Dr. Ajay Bora`)** (`/#dashboard`).
 2. Highlight the **4 Primary Above-the-Fold KPI Tiles** (with secondary KPIs tucked under **More operational metrics**) and the **2 Inline SVG Charts** (`KPI Performance vs SLA Thresholds` & `Appointment Pipeline Distribution`).
 3. Toggle **Dark Mode** in the topbar, open a module's **`...` -> Page help (?)** 5-step guide or `/` **Recent** patient switcher, click any table row for the **Slide-Over Detail Drawer**, resize to mobile (`390px`) to show `44px` touch-friendly stacked card tables, and finish on the **Recent Audit Log** showing `DEMO LOGIN` and mutation trails.
+
+---
+
+## Department OPD Desk Attendant Logins (Standard Login Form)
+
+While the Demo Login / Switch Role drawer shows only 2 quick-switch OPD Desk cards (`desk_ent` and `desk_general`), every active OPD department has a dedicated `OPD Desk Attendant` account seeded in `hms.db` (password for all: `desk123`):
+
+| Username | Desk Code | Department |
+|---|---|---|
+| `desk_ent` | `DESK-ENT` | ENT (Quick-Switch Card) |
+| `desk_general` | `DESK-GEN` | General Medicine / Fallback (Quick-Switch Card) |
+| `desk_card` | `DESK-CARD` | Cardiology |
+| `desk_orth` | `DESK-ORTH` | Orthopedics |
+| `desk_ped` | `DESK-PED` | Pediatrics |
+| `desk_neur` | `DESK-NEUR` | Neurology |
+| `desk_derm` | `DESK-DERM` | Dermatology |
+| `desk_gyn` | `DESK-GYN` | Gynecology & Obstetrics |
+| `desk_emer` | `DESK-EMER` | Emergency & Trauma |
+| `desk_onco` | `DESK-ONCO` | Oncology |
+| `desk_neph` | `DESK-NEPH` | Nephrology and Dialysis |
+| `desk_urol` | `DESK-UROL` | Urology |
+| `desk_gast` | `DESK-GAST` | Gastroenterology |
+| `desk_pulm` | `DESK-PULM` | Pulmonology |
+| `desk_endo` | `DESK-ENDO` | Endocrinology/Diabetology |
+| `desk_psyc` | `DESK-PSYC` | Psychiatry |
+| `desk_opht` | `DESK-OPHT` | Ophthalmology |
+| `desk_dent` | `DESK-DENT` | Dental |
+| `desk_plas` | `DESK-PLAS` | Plastic and Burns |
+| `desk_vasc` | `DESK-VASC` | Vascular surgery |
+| `desk_rheu` | `DESK-RHEU` | Rheumatology |
+| `desk_phys` | `DESK-PHYS` | Physiotherapy and Rehab |
+| `desk_pain` | `DESK-PAIN` | Pain clinic |
+| `desk_ayus` | `DESK-AYUS` | AYUSH |
+| `desk_geri` | `DESK-GERI` | Geriatrics |
+| `desk_surg` | `DESK-SURG` | General Surgery |
+| `desk_prev` | `DESK-PREV` | Preventive health check-up |
+| `desk_vacc` | `DESK-VACC` | Vaccination |
+| `desk_tele` | `DESK-TELE` | Telemedicine |
+| `desk_psurg` | `DESK-PSURG` | Paediatric Surgery |
+| `desk_nsurg` | `DESK-NSURG` | Neurosurgery |
+| `desk_rthp` | `DESK-RTHP` | Radiotherapy |
+| `desk_dayc` | `DESK-DAYC` | Day Care |
+| `desk_pac` | `DESK-PAC` | Pre-anaesthesia Clinic |
+| `desk_ivf` | `DESK-IVF` | IVF/Fertility |
+| `desk_audi` | `DESK-AUDI` | Audiology and Speech |
+| `desk_slep` | `DESK-SLEP` | Sleep Lab |

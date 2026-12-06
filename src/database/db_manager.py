@@ -1745,6 +1745,55 @@ def init_db(seed_defaults=None):
             if not exists:
                 conn.execute("INSERT INTO user_departments (user_id, department_id) VALUES (?,?)", (u["user_id"], d["department_id"]))
 
+    # 11b-ii. Seed dedicated OPD Desks & OPD Desk Attendant accounts for all active OPD departments
+    # (Kept outside SEEDED_DEMO_USERS so Demo Login / Switch Role UI stays at 2 OPD desk cards.)
+    import re as _re
+    desk_pw_hash = _hash_pw("desk123")
+    for uname, dcode in (("desk_ent", "DESK-ENT"), ("desk_general", "DESK-GEN")):
+        u = conn.execute("SELECT user_id FROM users WHERE username = ?", (uname,)).fetchone()
+        dk = conn.execute("SELECT desk_id FROM opd_desks WHERE desk_code = ?", (dcode,)).fetchone()
+        if u and dk:
+            conn.execute("INSERT OR IGNORE INTO opd_desk_users (desk_id, user_id) VALUES (?, ?)", (dk["desk_id"], u["user_id"]))
+
+    opd_depts = conn.execute(
+        "SELECT department_id, name, code, location FROM departments WHERE active = 1 AND has_opd = 1 ORDER BY department_id"
+    ).fetchall()
+    for dept in opd_depts:
+        d_code = (dept["code"] or "").strip().upper()
+        if not d_code or d_code in ("ENT", "MED"):
+            continue
+        slug = _re.sub(r"[^a-z0-9]+", "_", d_code.lower()).strip("_")
+        uname = f"desk_{slug}"
+        desk_code = f"DESK-{d_code}"
+        desk_name = f"{dept['name']} OPD Desk"
+        desk_loc = dept["location"] or "Ground Floor - OPD"
+
+        dk = conn.execute("SELECT desk_id FROM opd_desks WHERE desk_code = ?", (desk_code,)).fetchone()
+        if not dk:
+            conn.execute(
+                "INSERT INTO opd_desks (desk_code, desk_name, location, is_general_fallback, is_active, created_at) "
+                "VALUES (?, ?, ?, 0, 1, ?)",
+                (desk_code, desk_name, desk_loc, now_str),
+            )
+            dk = conn.execute("SELECT desk_id FROM opd_desks WHERE desk_code = ?", (desk_code,)).fetchone()
+        if dk:
+            conn.execute(
+                "INSERT OR IGNORE INTO opd_desk_departments (desk_id, department_id) VALUES (?, ?)",
+                (dk["desk_id"], dept["department_id"]),
+            )
+
+        u = conn.execute("SELECT user_id FROM users WHERE username = ?", (uname,)).fetchone()
+        if not u:
+            conn.execute(
+                "INSERT INTO users (username, password_hash, role, full_name, email, is_active, created_at) "
+                "VALUES (?, ?, 'OPD Desk Attendant', ?, ?, 1, ?)",
+                (uname, desk_pw_hash, f"{dept['name']} OPD Desk Attendant", f"desk.{slug}@hospital.local", now_str),
+            )
+            u = conn.execute("SELECT user_id FROM users WHERE username = ?", (uname,)).fetchone()
+        if u and dk:
+            conn.execute("INSERT OR IGNORE INTO opd_desk_users (desk_id, user_id) VALUES (?, ?)", (dk["desk_id"], u["user_id"]))
+            conn.execute("INSERT OR IGNORE INTO user_departments (user_id, department_id) VALUES (?, ?)", (u["user_id"], dept["department_id"]))
+
     # 11c. Seed user_wards mappings (Ward Scoping for Nurses & Ward Managers)
     ward_mappings = [
         ("nurse", 1),         # Cardiac Care Ward

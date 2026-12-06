@@ -45,9 +45,12 @@ def main() -> int:
             print(f"FAIL: {name}" + (f" ({detail})" if detail else ""))
             failures.append((name, detail))
 
-    def login(username: str, _password: str = ""):
+    def login(username: str, password: str = "", use_standard: bool = False):
         ct = (client.get("/api/auth/csrf-token").get_json() or {}).get("csrf_token", "")
-        r = client.post("/api/auth/demo-login", json={"username": username}, headers={"X-CSRF-Token": ct})
+        if use_standard:
+            r = client.post("/api/auth/login", json={"username": username, "password": password}, headers={"X-CSRF-Token": ct})
+        else:
+            r = client.post("/api/auth/demo-login", json={"username": username}, headers={"X-CSRF-Token": ct})
         if r.status_code != 200:
             return None
         d = r.get_json() or {}
@@ -93,8 +96,10 @@ def main() -> int:
     )
     check("Book appointment from slot", ra.status_code == 201, f"status={ra.status_code} slot={chosen_slot}")
 
-    # 2. Desk check-in
-    hdr_desk = login("desk_general", "desk123")
+    # 2. Desk check-in (Cardiology doctor_id=1 via dedicated desk_card standard login)
+    hdr_desk = login("desk_card", "desk123", use_standard=True)
+    if hdr_desk is None:
+        hdr_desk = login("desk_general", "desk123")
     rq = client.post("/api/opd-queue/token", json={"patient_id": pid, "doctor_id": 1, "priority": "Normal"}, headers=hdr_desk)
     check("OPD Desk check-in", rq.status_code == 201, f"status={rq.status_code}")
 

@@ -206,7 +206,7 @@ window.hmsRefreshOpdQueue = async function() {
         if (!tbody) return;
 
         if (queue.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">No patients in queue today for this department.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">No patients in queue today for this department.</td></tr>';
             return;
         }
 
@@ -216,6 +216,7 @@ window.hmsRefreshOpdQueue = async function() {
                 <td>${_escape(q.patient_name)}</td>
                 <td><span style="font-family:monospace; font-size:11px;">${_escape(q.uhid || 'UHID-NA')}</span></td>
                 <td>${_escape(q.doctor_name)}</td>
+                <td><strong>${_escape(q.dept_name || 'OPD')}</strong><br><span style="font-size:11px; color:var(--text-muted);">${_escape(q.opd_room || q.dept_location || 'OPD Desk')}</span></td>
                 <td><span class="badge priority-${q.priority}">${_escape(q.priority)}</span></td>
                 <td>${_escape((q.check_in_time || '').substring(11, 16))}</td>
                 <td><span class="badge badge-outline">${_escape(q.status)}</span></td>
