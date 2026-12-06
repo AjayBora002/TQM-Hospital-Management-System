@@ -39,3 +39,6 @@ date,module,error_category,count,remarks,defect_type
 2026-12-05,RBAC Enforcement,Legacy Module-Level Bypass,159,Legacy @require_permission decorators and coarse ROLE_FINE_PERMISSIONS allowed cross-domain mutations (159 audit failures reduced to 0),software_audit
 2026-12-05,Patient & Appointment Deletion,Hard Delete Exposure,2,DELETE /patients/<id> and DELETE /appointments/<id> bypassed SoD soft-deactivation and mandatory cancellation reason,software_audit
 2026-12-05,Scope Enforcement,Fail-Open Default,1,get_user_scope and Nurse patient scope allowed fallback access when ward/assignment was absent,software_audit
+2026-12-06,Billing & Encounters Schema,Missing Normalized Entities,4,Missing normalized payments bill_items encounter_diagnoses and follow_ups tables with atomic write-through,software_audit
+2026-12-06,Clinical & Bed Workflows,Missing Workflow Gates,3,Missing lab Accepted receipt state Isolation bed allocation block and approved doctor-leave slot/booking block,software_audit
+2026-12-06,Operational KPIs,Missing Timestamp KPIs,2,Missing Billing Turnaround Time and CAPA Overdue Rate KPIs on Quality and Hospital Manager dashboards,software_audit

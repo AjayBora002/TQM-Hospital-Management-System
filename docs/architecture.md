@@ -13,6 +13,18 @@ The Hospital Management System is built with a dual-presentation, multi-tier arc
 
 Strict separation of concerns is maintained throughout: models never import UI frameworks, and views never run raw SQL queries.
 
+## Layer Map & Dependency Rule
+
+| Layer | Directory / Modules | Allowed Dependencies | Forbidden Dependencies |
+|---|---|---|---|
+| **Presentation (SPA & Desktop)** | `src/templates/`, `src/static/js/`, `src/views/` | REST API (`/api/*`), `src/models/*` (Desktop only) | Direct SQLite queries from templates/views |
+| **API & Auth Boundary** | `src/api/*.py`, `src/auth/*.py`, `src/web_app.py` | `src/models/*`, `src/utils/*`, `src/database/db_manager.py`, `src/config.py` | UI/Tkinter imports |
+| **Domain / Data-Access Models** | `src/models/*.py` | `src/database/db_manager.py`, `src/utils/*`, `src/config.py` | Flask `request`/`session`, UI frameworks |
+| **Quality & Validation** | `src/utils/*.py` | `src/config.py`, `src/database/db_manager.py` | API Blueprints, UI frameworks |
+| **Persistence & Migrations** | `src/database/db_manager.py`, `src/database/migrations.py` | `src/config.py`, stdlib `sqlite3` | Models, API Blueprints, UI frameworks |
+
+**Dependency Rule:** Dependencies point strictly downward (`Presentation -> API/Auth -> Models -> Utils -> Database/Config`). Cross-layer shortcuts (e.g., models reading Flask `session` or views executing raw SQL) are prohibited.
+
 ---
 
 ## High-Level Layer Diagram

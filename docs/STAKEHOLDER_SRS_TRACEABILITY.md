@@ -166,13 +166,21 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-UX-004** | Front Desk, Mobile Staff | Inline Form Validation & Mobile Tables | All UI forms & data tables | `ui_polish.js`, `components.css` (`@media 768px`) | `tests/test_ui_polish_task2.py::test_03` | **PASS** |
 | **SR-SEC-007** | All Stakeholder Roles | Role-Specific Server-Enforced Dashboard | `appointments`, `opd_queue`, `lab_tests`, `bills`, `audit_log` | `src/config.py`, `src/api/dashboard.py`, `dashboard.html` | `tests/test_role_dashboard.py` | **PASS** |
 | **SR-DRP-001** | IT Admin, Hospital Supt | Disaster Recovery & Backup | `scripts/restore_backup.py`, SQLite snapshot | CLI Restore Utility, `DOWNTIME_PLAN.md` | `tests/test_backup_restore_task7.py::test_01` | **PASS** |
+| **SR-NORM-01** | Cashier, Finance Admin, Patient | Normalized Payment & Partial Payment Ledger | `payments`, `bills.payment_status` | `models/bill.py`, `POST /bills/<id>/payments` | `scripts/smoke_check.py` (Reconcile: paid bills) | **PASS** |
+| **SR-NORM-02** | Cashier, Finance Admin | Normalized Invoice Line Items | `bill_items`, `service_tariffs` | `models/bill.py`, Billing Details modal | `scripts/smoke_check.py` (Reconcile: bill_items) | **PASS** |
+| **SR-NORM-03** | Doctor, Telemedicine Doctor | Multi-Diagnosis & ICD-10 Coding | `encounter_diagnoses`, `encounters.diagnosis` | `models/encounter.py`, Consultation repeater | `scripts/smoke_check.py` (Reconcile: diagnoses) | **PASS** |
+| **SR-NORM-04** | Doctor, Receptionist, OPD Desk | Structured Follow-Up Plan & Due Queue | `follow_ups` | `GET /follow-ups`, `PUT /follow-ups/<id>/status` | `scripts/smoke_check.py` (Reconcile: follow_ups) | **PASS** |
+| **SR-WF-01** | Lab Technician | Lab Specimen Receipt (`Accepted`) | `lab_tests.status`, `lab_status_history` | `POST /lab-tests/<id>/accept`, Lab UI | `scripts/smoke_check.py`, `tests/test_lab_workflow_task3.py` | **PASS** |
+| **SR-WF-02** | Infection Control Nurse, Ward Manager | Isolation Bed Blocking | `rooms.status` (`Isolation`) | `PUT /wards/beds/<id>/status`, `admit_patient()` | `scripts/rbac_audit.py` | **PASS** |
+| **SR-WF-03** | Receptionist, Patient, HR Admin | Approved Doctor Leave Slot/Booking Block | `staff_leaves`, `appointments`, `notifications` | `is_doctor_on_leave()`, `409 Doctor on leave` | `tests/test_appointment_boundaries.py` | **PASS** |
+| **SR-KPI-02** | Quality Manager, Hospital Manager | Billing Turnaround & CAPA Overdue KPIs | `payments.paid_at`, `capa_actions.due_date` | `get_billing_turnaround_kpi()`, `get_capa_overdue_rate_kpi()` | `tests/test_kpis_task5.py` | **PASS** |
 
 ---
 
 ## 5. Traceability Summary
 
-- **Total Stakeholder Roles Analyzed:** 10
-- **Total Functional Requirements Specified:** 24
-- **Total Automated Test Cases Verifying Requirements:** 147 Unit Tests (100% Pass Rate)
+- **Total Stakeholder Roles Analyzed:** 34 (10 core personas + 24 specialized roles)
+- **Total Functional Requirements Specified:** 45 (`FR-01`..`FR-45`) + `SR-RBAC-01`..`04`, `SR-NORM-01`..`04`, `SR-WF-01`..`03`, `SR-KPI-02`
+- **Total Automated Test Files:** 53 pytest suites (`tests/test_*.py`)
 - **Traceability Density:** 100% (Zero orphaned code, zero unsubstantiated requirements).
-- **RBAC Hardening Traceability (`scripts/rbac_audit.py`):** 34 roles, 306 permission-gated API routes, 0 failures (`SR-RBAC-01`..`SR-RBAC-04`).
+- **RBAC Hardening Traceability (`scripts/rbac_audit.py`):** 34 roles, 316 permission-gated API routes, 0 failures (`SR-RBAC-01`..`SR-RBAC-04`).

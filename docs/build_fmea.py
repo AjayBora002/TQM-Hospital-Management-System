@@ -148,6 +148,36 @@ rows = [
     [25, "Record-Level Scope Fail-Closed", "Unlisted role or unassigned nurse falls through scope check", "Unauthorized patient chart access when ward or assignment is absent",
      "get_user_scope / enforce_patient_scope defaulted to allow on unlisted roles", "Fail-closed default (return False) for unlisted roles and unassigned nurses; nurse_assignments shift gating",
      10, 4, 6, None, 10, 1, 1, None, None],
+
+    # 26. Unreconciled Bill Payments
+    [26, "Billing & Payments Ledger", "Paid or partial bill lacks atomic payment ledger entry", "Revenue reconciliation mismatch or duplicate payment posting",
+     "Single payment_status column without normalized payments ledger or idempotency key", "Normalized payments table with same-transaction write-through, partial payment support, and idempotency_key",
+     8, 5, 6, None, 8, 1, 1, None, None],
+
+    # 27. Monolithic Bill Totals
+    [27, "Itemized Invoice Integrity", "Invoice total diverges from component line items", "Opaque patient bills and audit discrepancies on discounts",
+     "Aggregate charge columns without normalized bill_items table", "Normalized bill_items table written atomically with bills and approved discounts; read-only details modal",
+     7, 5, 6, None, 7, 1, 1, None, None],
+
+    # 28. Missed Follow-Up & Multi-Diagnosis Loss
+    [28, "Continuity of Care", "Secondary diagnoses or planned follow-ups lost in free text", "Missed chronic follow-ups and incomplete clinical coding",
+     "Single diagnosis text column and unindexed follow_up_date", "Normalized encounter_diagnoses and follow_ups tables + Follow-ups Due dashboard queue with prefilled Book action",
+     8, 5, 5, None, 8, 1, 1, None, None],
+
+    # 29. Unverified Lab Specimen Receipt
+    [29, "Laboratory Chain of Custody", "Sample collected without documented receipt in laboratory", "Lost specimens or ambiguous handoff between phlebotomy and lab bench",
+     "State machine jumped directly from Collected to Processing", "Added Accepted state (POST /api/lab-tests/<id>/accept) with Receive in lab action and lab_status_history logging",
+     7, 5, 5, None, 7, 1, 1, None, None],
+
+    # 30. Isolation Bed Allocation
+    [30, "Infection Control & Bed Allocation", "Patient admitted to a room marked for Isolation", "Hospital-acquired infection (HAI) exposure",
+     "ROOM_STATUS lacked Isolation state and admission allocation check", "Added Isolation to ROOM_STATUS; Infection Control Nurse & Ward Manager can set it; admit_patient() blocks Isolation rooms",
+     9, 4, 6, None, 9, 1, 1, None, None],
+
+    # 31. Booking During Approved Doctor Leave
+    [31, "Doctor Scheduling & Leave", "Appointment booked or rescheduled on doctor's approved leave", "Patient arrives for absent doctor; clinic disruption",
+     "Slot generator and booking APIs did not check staff_leaves", "is_doctor_on_leave() returns empty slots and HTTP 409 Doctor on leave; leave approval notifies overlapping appointments",
+     8, 5, 6, None, 8, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")

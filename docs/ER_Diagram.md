@@ -22,6 +22,13 @@ erDiagram
     PATIENT ||--o{ PATIENT_MERGE_HISTORY : tracks
     PATIENT ||--o{ PATIENT_CONSENTS : signs
     PATIENT ||--o{ MEDICAL_CERTIFICATES : receives
+    PATIENT ||--o{ ENCOUNTERS : has
+    DOCTOR ||--o{ ENCOUNTERS : authors
+    ENCOUNTERS ||--o{ ENCOUNTER_DIAGNOSES : records
+    ENCOUNTERS ||--o{ FOLLOW_UPS : schedules
+    FOLLOW_UPS }o--o| APPOINTMENT : books
+    BILL ||--o{ BILL_ITEMS : itemizes
+    BILL ||--o{ PAYMENTS : settles
     AUDIT_LOG }o--|| PATIENT : tracks
     AUDIT_LOG }o--|| DOCTOR : tracks
     AUDIT_LOG }o--|| APPOINTMENT : tracks

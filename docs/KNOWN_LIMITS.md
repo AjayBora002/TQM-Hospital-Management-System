@@ -4,3 +4,5 @@
 2. **ABDM / FHIR Boundary:** Health ID / ABHA input masking and UHID formatting follow structural guidelines locally; live national ABDM HIE-CM / FHIR API exchange is not connected.
 3. **NABH Reference Alignment:** Quality audits, CAPA tracking, SPC control charts, and incident registers are modeled on NABH workflows for academic TQM verification and do not constitute formal accreditation certification.
 4. **Offline / Synthetic Demonstration Boundary:** Built for offline single-clinic/campus SQLite deployment. Sample records under Demo Mode are synthetic.
+5. **Appointment `Requested` State & Slot Holds:** Appointments enter directly as `Scheduled` (checked against `doctor_schedule` and approved `staff_leaves`). A pre-booking `Requested` approval queue and temporary TTL slot hold are intentionally deferred (`docs/COMMERCIALISATION_ROADMAP.md`).
+6. **Bed Turnaround Timestamps:** `rooms` tracks live bed status (`Available`, `Occupied`, `Cleaning / Sanitizing`, `Isolation`, etc.) without dedicated `bed_cleaned_at` / `bed_ready_at` timestamps, so bed turnaround duration is omitted from `src/models/kpi.py` (`docs/KPI_DEFINITIONS.md`).
