@@ -322,6 +322,57 @@ def get_capa_overdue_rate_kpi(threshold_pct: float = 10.0):
         conn.close()
 
 
+def get_bed_turnaround_kpi(threshold_minutes: float = 60.0):
+    """
+    Computes Bed Turnaround Time: duration from bed vacated / discharge (last_vacated_at)
+    to bed ready for next patient (bed_ready_at) in minutes.
+    """
+    conn = get_connection()
+    try:
+        rcols = {r["name"] for r in conn.execute("PRAGMA table_info(rooms)").fetchall()}
+        acols = {r["name"] for r in conn.execute("PRAGMA table_info(admissions)").fetchall()}
+        diffs = []
+        if "last_vacated_at" in rcols and "bed_ready_at" in rcols:
+            for r in conn.execute(
+                "SELECT last_vacated_at, bed_ready_at FROM rooms WHERE last_vacated_at IS NOT NULL AND bed_ready_at IS NOT NULL"
+            ).fetchall():
+                t1 = _parse_iso(r["last_vacated_at"])
+                t2 = _parse_iso(r["bed_ready_at"])
+                if t1 and t2:
+                    mins = (t2 - t1).total_seconds() / 60.0
+                    if 0 <= mins <= 10080:
+                        diffs.append(round(mins, 2))
+        if not diffs and "bed_ready_at" in acols:
+            for r in conn.execute(
+                "SELECT discharge_date, bed_ready_at FROM admissions WHERE status='Discharged' AND discharge_date IS NOT NULL AND bed_ready_at IS NOT NULL"
+            ).fetchall():
+                t1 = _parse_iso(r["discharge_date"])
+                t2 = _parse_iso(r["bed_ready_at"])
+                if t1 and t2:
+                    mins = (t2 - t1).total_seconds() / 60.0
+                    if 0 <= mins <= 10080:
+                        diffs.append(round(mins, 2))
+
+        count = len(diffs)
+        avg_val = round(statistics.mean(diffs), 2) if diffs else 0.0
+        med_val = round(statistics.median(diffs), 2) if diffs else 0.0
+        breaches = sum(1 for d in diffs if d > threshold_minutes)
+        breach_pct = round((breaches / count * 100.0), 2) if count > 0 else 0.0
+        return {
+            "name": "Bed Turnaround Time",
+            "unit": "minutes",
+            "count": count,
+            "average": avg_val,
+            "median": med_val,
+            "threshold": threshold_minutes,
+            "breached_count": breaches,
+            "breach_percentage": breach_pct,
+            "values": diffs,
+        }
+    finally:
+        conn.close()
+
+
 def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
                  lab_tat_threshold: float = 240.0, noshow_threshold: float = 10.0,
                  occupancy_threshold: float = 85.0):
@@ -331,6 +382,7 @@ def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
         "lab_tat": get_lab_tat_kpi(lab_tat_threshold),
         "no_show_rate": get_noshow_rate_kpi(noshow_threshold),
         "bed_occupancy": get_bed_occupancy_kpi(occupancy_threshold),
+        "bed_turnaround": get_bed_turnaround_kpi(),
         "billing_turnaround": get_billing_turnaround_kpi(),
         "capa_overdue_rate": get_capa_overdue_rate_kpi(),
     }
@@ -785,6 +837,9 @@ def _compute_widget_payload(widget_name: str, role: str, user_id=None, full_name
 
     if widget_name == "capa_overdue_rate":
         return get_capa_overdue_rate_kpi(float(t.get("capa_overdue_threshold", 10.0)))
+
+    if widget_name == "bed_turnaround":
+        return get_bed_turnaround_kpi(float(t.get("bed_turnaround_threshold", 60.0)))
 
     if widget_name == "dpmo_sigma":
         from utils.sigma_calculator import get_system_process_capability

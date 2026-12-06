@@ -87,6 +87,8 @@ def list_follow_ups():
     doc_f = request.args.get("doctor_id")
     conn = get_connection()
     try:
+        encounter_model.sync_due_followup_notifications(conn)
+        conn.commit()
         sql = """
             SELECT f.*, p.full_name AS patient_name, p.uhid, p.phone AS patient_phone,
                    d.full_name AS doctor_name, d.department

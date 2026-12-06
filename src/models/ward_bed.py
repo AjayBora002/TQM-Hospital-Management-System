@@ -75,7 +75,31 @@ def update_bed_status(room_id: int, new_status: str, performed_by: str = "ward_m
             raise ValidationError(f"Bed #{room_id} not found", field="room_id")
 
         old_status = room["status"]
-        conn.execute("UPDATE rooms SET status = ? WHERE room_id = ?", (new_status, room_id))
+        now_ts = datetime.now().isoformat(timespec="seconds")
+        rcols = {r["name"] for r in conn.execute("PRAGMA table_info(rooms)").fetchall()}
+        if "last_vacated_at" in rcols and "bed_ready_at" in rcols:
+            if new_status.startswith("Cleaning"):
+                conn.execute(
+                    "UPDATE rooms SET status = ?, last_vacated_at = COALESCE(last_vacated_at, ?) WHERE room_id = ?",
+                    (new_status, now_ts, room_id),
+                )
+            elif new_status == "Available" and old_status != "Available":
+                conn.execute("UPDATE rooms SET status = ?, bed_ready_at = ? WHERE room_id = ?", (new_status, now_ts, room_id))
+                acols = {r["name"] for r in conn.execute("PRAGMA table_info(admissions)").fetchall()}
+                if "bed_ready_at" in acols:
+                    last_adm = conn.execute(
+                        "SELECT admission_id FROM admissions WHERE room_id = ? AND status = 'Discharged' ORDER BY admission_id DESC LIMIT 1",
+                        (room_id,),
+                    ).fetchone()
+                    if last_adm:
+                        conn.execute(
+                            "UPDATE admissions SET bed_cleaned_at = COALESCE(bed_cleaned_at, ?), bed_ready_at = COALESCE(bed_ready_at, ?) WHERE admission_id = ?",
+                            (now_ts, now_ts, last_adm["admission_id"]),
+                        )
+            else:
+                conn.execute("UPDATE rooms SET status = ? WHERE room_id = ?", (new_status, room_id))
+        else:
+            conn.execute("UPDATE rooms SET status = ? WHERE room_id = ?", (new_status, room_id))
         log_audit(conn, "rooms", room_id, "UPDATE", f"Bed #{room['room_number']} status changed: '{old_status}' -> '{new_status}'", performed_by)
         conn.commit()
         return True

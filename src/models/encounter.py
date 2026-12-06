@@ -212,6 +212,7 @@ def create_encounter(patient_id: int, doctor_id: int, chief_complaint: str, diag
                 "INSERT INTO follow_ups (encounter_id, patient_id, doctor_id, due_date, reason, status, appointment_id, created_at) VALUES (?, ?, ?, ?, ?, 'Planned', NULL, ?)",
                 (new_id, patient_id, doctor_id, str(follow_up_date).strip(), reason, now_str),
             )
+            sync_due_followup_notifications(conn)
         log_audit(conn, "encounters", new_id, "INSERT", f"Clinical consultation ({clean_spec}) recorded for patient #{patient_id}: {joined_diag}", performed_by)
         conn.commit()
         return new_id
@@ -220,6 +221,52 @@ def create_encounter(patient_id: int, doctor_id: int, chief_complaint: str, diag
         raise
     finally:
         conn.close()
+
+
+def sync_due_followup_notifications(conn=None):
+    """
+    Auto-generates an in-app notification for Planned follow_ups due within 24-48 hours,
+    idempotently deduplicated by [FU-<id>] in the message.
+    """
+    own_conn = conn is None
+    if own_conn:
+        conn = get_connection()
+    try:
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "follow_ups" not in tbls or "notifications" not in tbls:
+            return 0
+        from database.db_manager import notify_doctor_by_id
+        rows = conn.execute("""
+            SELECT f.follow_up_id, f.doctor_id, f.due_date, f.reason, p.full_name AS patient_name
+            FROM follow_ups f
+            JOIN patients p ON p.patient_id = f.patient_id
+            WHERE f.status = 'Planned'
+              AND substr(f.due_date, 1, 10) BETWEEN date('now') AND date('now', '+2 days')
+        """).fetchall()
+        created = 0
+        for f in rows:
+            tag = f"[FU-{f['follow_up_id']}]"
+            exists = conn.execute(
+                "SELECT 1 FROM notifications WHERE title LIKE 'Follow-up Due%' AND message LIKE ? LIMIT 1",
+                (f"%{tag}%",),
+            ).fetchone()
+            if not exists:
+                notify_doctor_by_id(
+                    conn,
+                    f["doctor_id"],
+                    "Follow-up Due Reminder",
+                    f"{tag} {f['patient_name']} due on {f['due_date']} ({f['reason'] or 'Follow-up'})",
+                    link="#dashboard",
+                )
+                created += 1
+        if own_conn and created:
+            conn.commit()
+        return created
+    except Exception:
+        return 0
+    finally:
+        if own_conn:
+            conn.close()
 
 
 def get_patient_encounters(patient_id: int):

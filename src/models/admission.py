@@ -118,14 +118,30 @@ def discharge_admission(admission_id: int, discharge_date=None, discharge_notes=
         cursor = conn.cursor()
 
         # 1. Mark admission discharged
-        cursor.execute(
-            "UPDATE admissions SET status = 'Discharged', discharge_date = ?, discharge_notes = ? WHERE admission_id = ?",
-            (discharge_date, (discharge_notes or "").strip(), admission_id)
-        )
+        acols = {r["name"] for r in conn.execute("PRAGMA table_info(admissions)").fetchall()}
+        rcols = {r["name"] for r in conn.execute("PRAGMA table_info(rooms)").fetchall()}
+        target_status = room_status_after if room_status_after in ["Available", "Cleaning / Sanitizing"] else "Available"
+        if "bed_ready_at" in acols:
+            ready_ts = now_ts if target_status == "Available" else None
+            cursor.execute(
+                "UPDATE admissions SET status = 'Discharged', discharge_date = ?, discharge_notes = ?, bed_cleaned_at = ?, bed_ready_at = ? WHERE admission_id = ?",
+                (discharge_date, (discharge_notes or "").strip(), ready_ts, ready_ts, admission_id),
+            )
+        else:
+            cursor.execute(
+                "UPDATE admissions SET status = 'Discharged', discharge_date = ?, discharge_notes = ? WHERE admission_id = ?",
+                (discharge_date, (discharge_notes or "").strip(), admission_id),
+            )
 
         # 2. Release room
-        target_status = room_status_after if room_status_after in ["Available", "Cleaning / Sanitizing"] else "Available"
-        cursor.execute("UPDATE rooms SET status = ? WHERE room_id = ?", (target_status, adm["room_id"]))
+        if "last_vacated_at" in rcols and "bed_ready_at" in rcols:
+            ready_ts = now_ts if target_status == "Available" else None
+            cursor.execute(
+                "UPDATE rooms SET status = ?, last_vacated_at = ?, bed_ready_at = ? WHERE room_id = ?",
+                (target_status, now_ts, ready_ts, adm["room_id"]),
+            )
+        else:
+            cursor.execute("UPDATE rooms SET status = ? WHERE room_id = ?", (target_status, adm["room_id"]))
 
         # 3. Clear patient room assignment
         cursor.execute("UPDATE patients SET room_id = NULL, updated_at = ? WHERE patient_id = ?", (now_ts, adm["patient_id"]))

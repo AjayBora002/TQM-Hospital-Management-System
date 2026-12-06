@@ -11,6 +11,7 @@ All operational and quality KPIs are computed deterministically from stored SQLi
 | `capa_overdue_rate` | CAPA Overdue Rate | `COUNT(capa_actions WHERE status IN ('Open','In Progress') AND due_date < today) / COUNT(open CAPA) * 100` | Percent | `<= 10%` | Admin, Hospital Manager, Quality Manager |
 | `no_show_rate` | Appointment No-Show Rate | `COUNT(appointments WHERE status='No-show') / COUNT(appointments) * 100` | Percent | `<= 10%` | Admin, Hospital Manager, Receptionist, Quality Manager |
 | `bed_occupancy` | Bed Occupancy Rate | `COUNT(rooms WHERE status='Occupied') / COUNT(rooms) * 100` | Percent | `<= 85%` | Admin, Hospital Manager, Ward Manager, Nurse |
+| `bed_turnaround` | Bed Turnaround Time | `rooms.bed_ready_at - rooms.last_vacated_at` (with `admissions.bed_ready_at` fallback) | Minutes (avg, median, % breach) | `<= 60m` | Admin, Hospital Manager, Quality Manager |
 | `dpmo_sigma` | Process Sigma & DPMO | Operational defect checksheet yield & Sigma (`src/utils/sigma_calculator.py`) | Sigma / DPMO | `>= 3.0σ` | Admin, Hospital Manager, Quality Manager |
 
-> **Skipped KPI Note — Bed Turnaround Time:** Bed turnaround time (discharge/dirty -> cleaned/available) is intentionally omitted because the current `rooms` and `admissions` schema does not store `bed_cleaned_at` / `bed_ready_at` timestamps; adding those timestamps without changing existing tables is tracked in `docs/KNOWN_LIMITS.md`.
+> **Bed Turnaround Tracking:** `rooms` (`last_vacated_at`, `bed_ready_at`) and `admissions` (`bed_cleaned_at`, `bed_ready_at`) record discharge-to-ready timestamps in `_mig_016_bed_turnaround_timestamps` so `bed_turnaround` is computed live from stored timestamps.

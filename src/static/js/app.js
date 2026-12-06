@@ -579,6 +579,17 @@ async function loadDashboardData() {
                     coRatio
                 );
             }
+            const btat = stats.kpis.bed_turnaround;
+            if (btat) {
+                const btatRatio = btat.threshold > 0 ? btat.average / btat.threshold : 0;
+                applyKpiCardState(
+                    'card-kpi-bed-turnaround', 'stat-kpi-bed-turnaround', 'kpi-sub-bed-turnaround', 'kpi-status-bed-turnaround',
+                    `${btat.average}m`,
+                    `Median: ${btat.median}m · Breach >${btat.threshold}m: ${btat.breach_percentage}%`,
+                    btatRatio
+                );
+                setSpark('spark-kpi-bed-turnaround', btat.values, btatRatio);
+            }
         }
 
         if (window.hmsUiPolish) {
@@ -814,6 +825,7 @@ function renderRoleSpecificDashboard(container, stats) {
         const pareto = w.defect_pareto || { total_defects: 0, categories: [] };
         const bt = w.billing_turnaround || { average: 0, median: 0, breach_percentage: 0 };
         const co = w.capa_overdue_rate || { overdue_rate_pct: 0, overdue_count: 0, open_count: 0 };
+        const btat = w.bed_turnaround || { average: 0, median: 0, breach_percentage: 0 };
         addStat('OPD Wait (Avg)', `${wait.average || 0}m`, `Breach: ${wait.breach_percentage || 0}%`, '');
         addStat('Lab TAT (Avg)', `${tat.average || 0}m`, `Breach: ${tat.breach_percentage || 0}%`, 'teal');
         addStat('No-Show Rate', `${ns.noshow_rate_pct || 0}%`, 'Appointment adherence', 'amber');
@@ -821,6 +833,7 @@ function renderRoleSpecificDashboard(container, stats) {
         addStat('Open CAPA Actions', capa.count || 0, `${capa.open_incidents_count || 0} open incidents`, (capa.count || 0) > 0 ? 'amber' : 'green');
         addStat('Billing Turnaround', `${bt.average || 0}m`, `Median: ${bt.median || 0}m · Breach: ${bt.breach_percentage || 0}%`, 'teal');
         addStat('CAPA Overdue Rate', `${co.overdue_rate_pct || 0}%`, `${co.overdue_count || 0} of ${co.open_count || 0} open`, co.breached ? 'danger' : 'green');
+        addStat('Bed Turnaround', `${btat.average || 0}m`, `Median: ${btat.median || 0}m · Breach: ${btat.breach_percentage || 0}%`, 'teal');
 
         panels.push(`
             <div class="chart-card">

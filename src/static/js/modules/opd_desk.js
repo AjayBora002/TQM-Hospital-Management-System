@@ -162,7 +162,20 @@ window.hmsCheckinPatient = async function(apptId, btnElement) {
         }
 
         _opdNotify(`Token issued: ${data.token_display} (${data.priority} · Waiting)`);
-        window.hmsSearchApptForCheckin();
+        const banner = document.getElementById('opdCheckinSearchResults');
+        if (banner) {
+            const pName = data.patient_name || 'Patient';
+            const uId = data.uhid || '';
+            const docName = data.doctor_name || 'Assigned Doctor';
+            const dName = data.dept_name || 'OPD';
+            const rLoc = data.opd_room || data.dept_location || 'OPD Desk';
+            const tStr = (data.check_in_time || '').substring(11, 16);
+            banner.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; background:var(--color-bg-subtle); border:1px solid var(--color-primary); border-radius:6px; margin-bottom:8px;">
+                    <div><strong>Token Issued: ${_escape(data.token_display)}</strong> · ${_escape(pName)} → ${_escape(docName)} (${_escape(dName)} · ${_escape(rLoc)})</div>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="window.hmsPrintOpdToken('${_escape(data.token_display)}', '${_escape(pName).replace(/'/g, "\\'")}', '${_escape(uId)}', '${_escape(docName).replace(/'/g, "\\'")}', '${_escape(dName).replace(/'/g, "\\'")}', '${_escape(rLoc).replace(/'/g, "\\'")}', '${_escape(data.priority || priority)}', '${_escape(tStr)}')">Print Token</button>
+                </div>`;
+        }
         window.hmsRefreshOpdQueue();
     } catch (err) {
         _opdNotify(`Failed to check in: ${err.message}`, true);
@@ -236,6 +249,7 @@ window.hmsRefreshOpdQueue = async function() {
                         ${q.status === 'Skipped' || q.status === 'No-show' ? `
                             <button class="btn btn-secondary btn-xs" onclick="window.hmsUpdateQueueStatus(${q.queue_id}, 'Waiting')">Recall</button>
                         ` : ''}
+                        <button type="button" class="btn btn-secondary btn-xs" onclick="window.hmsPrintOpdToken('${_escape(q.token_display)}', '${_escape(q.patient_name || '').replace(/'/g, "\\'")}', '${_escape(q.uhid || '')}', '${_escape(q.doctor_name || '').replace(/'/g, "\\'")}', '${_escape(q.dept_name || 'OPD').replace(/'/g, "\\'")}', '${_escape(q.opd_room || q.dept_location || 'OPD Desk').replace(/'/g, "\\'")}', '${_escape(q.priority || 'Normal')}', '${_escape((q.check_in_time || '').substring(11, 16))}')">Print Token</button>
                     </div>
                 </td>
             </tr>
@@ -308,4 +322,26 @@ window.hmsUpdateQueueStatus = async function(queueId, newStatus) {
 window.hmsOpenDisplayBoard = function() {
     if (!activeOpdDeptCode) activeOpdDeptCode = 'ENT';
     window.open(`/display/${activeOpdDeptCode}`, '_blank');
+};
+
+window.hmsPrintOpdToken = function(tokenDisplay, patientName, uhid, doctorName, deptName, roomOrLoc, priority, checkInTime) {
+    const html = `
+        <div style="font-family:system-ui,sans-serif; max-width:360px; margin:20px auto; padding:18px; border:2px solid #0E4A47; border-radius:8px; text-align:center;">
+            <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:#555;">OPD Queue Token Slip</div>
+            <div style="font-size:34px; font-weight:800; color:#0E4A47; margin:8px 0; font-family:monospace;">${_escape(tokenDisplay)}</div>
+            <div style="font-size:14px; font-weight:700; margin-bottom:4px;">${_escape(patientName)}</div>
+            ${uhid ? `<div style="font-size:11px; color:#555; font-family:monospace; margin-bottom:10px;">${_escape(uhid)}</div>` : ''}
+            <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left; margin-top:8px;">
+                <tr><td style="padding:4px 0; color:#666;">Doctor</td><td style="padding:4px 0; font-weight:600; text-align:right;">${_escape(doctorName)}</td></tr>
+                <tr><td style="padding:4px 0; color:#666;">Dept &amp; Room / Floor</td><td style="padding:4px 0; font-weight:600; text-align:right;">${_escape(deptName)} · ${_escape(roomOrLoc)}</td></tr>
+                <tr><td style="padding:4px 0; color:#666;">Priority</td><td style="padding:4px 0; font-weight:600; text-align:right;">${_escape(priority || 'Normal')}</td></tr>
+                <tr><td style="padding:4px 0; color:#666;">Check-in Time</td><td style="padding:4px 0; font-family:monospace; text-align:right;">${_escape(checkInTime || new Date().toTimeString().slice(0,5))}</td></tr>
+            </table>
+        </div>`;
+    if (typeof openPrintPreview === 'function') {
+        openPrintPreview(html);
+    } else {
+        const w = window.open('', '_blank', 'width=440,height=480');
+        if (w) { w.document.write(html); w.document.close(); w.print(); }
+    }
 };

@@ -783,6 +783,24 @@ def _mig_015_phase2_workflow_states(conn):
         conn.execute("PRAGMA foreign_keys = ON")
 
 
+def _mig_016_bed_turnaround_timestamps(conn):
+    """
+    Additive bed turnaround timestamps on rooms and admissions.
+    """
+    r_cols = _table_columns(conn, "rooms")
+    if r_cols:
+        if "last_vacated_at" not in r_cols:
+            conn.execute("ALTER TABLE rooms ADD COLUMN last_vacated_at TEXT DEFAULT NULL")
+        if "bed_ready_at" not in r_cols:
+            conn.execute("ALTER TABLE rooms ADD COLUMN bed_ready_at TEXT DEFAULT NULL")
+    a_cols = _table_columns(conn, "admissions")
+    if a_cols:
+        if "bed_cleaned_at" not in a_cols:
+            conn.execute("ALTER TABLE admissions ADD COLUMN bed_cleaned_at TEXT DEFAULT NULL")
+        if "bed_ready_at" not in a_cols:
+            conn.execute("ALTER TABLE admissions ADD COLUMN bed_ready_at TEXT DEFAULT NULL")
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -799,6 +817,7 @@ MIGRATIONS = [
     (13, "013_patient_soft_delete_and_nurse_assignments", _mig_013_patient_soft_delete_and_nurse_assignments),
     (14, "014_normalized_entities", _mig_014_normalized_entities),
     (15, "015_phase2_workflow_states", _mig_015_phase2_workflow_states),
+    (16, "016_bed_turnaround_timestamps", _mig_016_bed_turnaround_timestamps),
 ]
 
 

@@ -335,11 +335,22 @@ def checkin_patient_and_issue_token(
         )
         conn.commit()
 
+        prof = conn.execute("SELECT room_number FROM doctor_profiles WHERE doctor_id = ? LIMIT 1", (appt_row["doctor_id"],)).fetchone()
+        dept_meta = conn.execute("SELECT name, location FROM departments WHERE department_id = ? LIMIT 1", (dept_id,)).fetchone()
+        pat_meta = conn.execute("SELECT uhid FROM patients WHERE patient_id = ? LIMIT 1", (appt_row["patient_id"],)).fetchone()
+
         return {
             "queue_id": new_queue_id,
             "token_display": token_display,
             "token_number": next_token_num,
             "department_code": dept_code,
+            "dept_name": (dept_meta["name"] if dept_meta else appt_row["doctor_dept"]),
+            "dept_location": (dept_meta["location"] if dept_meta else "OPD"),
+            "opd_room": (prof["room_number"] if prof and prof["room_number"] else None),
+            "patient_name": appt_row["patient_name"],
+            "uhid": (pat_meta["uhid"] if pat_meta and pat_meta["uhid"] else f"UHID-2026-{int(appt_row['patient_id']):04d}"),
+            "doctor_name": appt_row["doctor_name"],
+            "check_in_time": now_ts,
             "priority": priority,
             "status": "Waiting",
             "already_queued": False
