@@ -15,6 +15,15 @@
         .info-card { background: var(--color-bg-base); border: 1px solid var(--color-bg-muted); border-radius: var(--radius-md); padding: var(--space-4); }
         .info-card h4 { margin: 0 0 8px 0; font-family: var(--font-heading); color: var(--color-text-main); font-size: var(--font-size-16); }
         .info-card p { margin: 0 0 4px 0; font-size: var(--font-size-13); color: var(--color-text-muted); line-height: 1.5; }
+        .cov-group { margin-top: 16px; border: 1px solid var(--color-bg-muted); border-radius: var(--radius-md); padding: 14px; background: var(--color-bg-base); }
+        .cov-pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+        .cov-Deep { background: #e6f4ea; color: #137333; border: 1px solid #a8dab5; }
+        .cov-Working { background: #e8f0fe; color: #1967d2; border: 1px solid #aecbfa; }
+        .cov-Prototype { background: #fef7e0; color: #b06000; border: 1px solid #fde293; }
+        .cov-Simulated { background: #fce8e6; color: #c5221f; border: 1px solid #f6aea9; }
+        .cov-Not-built { background: #f1f3f4; color: #5f6368; border: 1px solid #dadce0; }
+        .cov-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+        .cov-table th, .cov-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--color-bg-muted); vertical-align: top; }
     </style>
 </head>
 <body>
@@ -55,6 +64,38 @@
             <p style="color:var(--color-text-muted); font-size:14px; line-height:1.6;">
                 Integrates automated c-charts and Six Sigma DPMO metrics tracking OPD waiting times, doctor cycle times, lab TAT, appointment adherence, and defect checksheets strictly from stored transactional timestamps.
             </p>
+        </div>
+
+        <div style="margin-top: 28px;">
+            <h3 style="font-family:var(--font-heading); font-size:20px; margin:0 0 8px 0;">System Coverage (Honest Inventory)</h3>
+            <p style="color:var(--color-text-muted); font-size:13px; line-height:1.5; margin:0 0 12px 0;">
+                Read-only inventory rendered directly from <code>COVERAGE_MAP</code> in <code>src/config.py</code>. P0/P1 OPD &amp; clinical safety workflows are built deeply; other areas are working modules, breadth prototypes, simulated stubs, or out of scope.
+            </p>
+            {% set icons = {'Deep': '✓', 'Working': '●', 'Prototype': '◐', 'Simulated': '◈', 'Not built': '○'} %}
+            {% for st in status_order %}
+                {% set items = coverage_groups.get(st, []) %}
+                {% if items %}
+                <div class="cov-group">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="cov-pill cov-{{ st|replace(' ', '-') }}">{{ icons.get(st, '•') }} {{ st }}</span>
+                        <span style="font-size:12px; color:var(--color-text-muted);">{{ items|length }} area(s)</span>
+                    </div>
+                    <table class="cov-table">
+                        <thead><tr><th>Area</th><th>Priority</th><th>Scope Note</th><th>Evidence</th></tr></thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td><strong>{{ item.area }}</strong></td>
+                                <td class="mono-num">{{ item.priority }}</td>
+                                <td>{{ item.note }}</td>
+                                <td style="font-size:11px; color:var(--color-text-muted);"><code>{{ item.evidence }}</code></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            {% endfor %}
         </div>
 
         <div style="text-align: center; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--color-bg-muted); font-size: 12px; color: var(--color-text-muted);">

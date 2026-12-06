@@ -181,7 +181,7 @@ The official NABH case study, *"Small Hospital, Big Leap: A Clinician-Built Digi
 4. **Disjointed Quality Monitoring:** Quality departments spend hundreds of person-hours manually compiling monthly KPI spreadsheets from paper registers, resulting in delayed corrective actions.
 
 ### 6.2 The Deliberate Project Scope
-In strict adherence to the **Base Project Guideline (Section 9.2)**, our team deliberately prioritized a **cohesive, end-to-end Outpatient Department (OPD) and Emergency Triage Journey**, developing it deeply with embedded quality engineering, rather than attempting a shallow, superficial 20-module hospital suite:
+In strict adherence to the **Base Project Guideline (Section 9.1–9.2)**, P0/P1 are built deeply; remaining areas are breadth-level prototypes, simulated, or out of scope (see [`docs/HIS_COVERAGE_MAP.md`](HIS_COVERAGE_MAP.md) for the exact area-by-area inventory):
 
 $$\text{Voice of Patient} \longrightarrow \text{Poka-Yoke Intake} \longrightarrow \text{Triage Prioritization} \longrightarrow \text{Conflict-Free Booking} \longrightarrow \text{Safe Prescribing} \longrightarrow \text{Transparent Billing} \longrightarrow \text{SPC Improvement}$$
 

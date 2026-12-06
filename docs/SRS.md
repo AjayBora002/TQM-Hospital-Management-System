@@ -82,6 +82,8 @@ These may be considered separately only if required later.
 | FR-44 | (SR-WF-01/02/03) The workflow engine shall support lab specimen receipt (`Collected -> Accepted -> Processing`), `Isolation` bed status (blocking IPD allocation), and doctor leave blocking (empty slots, HTTP `409 Doctor on leave` on booking/reschedule, and leave-approval overlap notifications). |
 | FR-45 | (SR-KPI-02) The KPI engine (`src/models/kpi.py`) shall compute Billing Turnaround Time (`bills.created_at -> MIN(payments.paid_at)`) and CAPA Overdue Rate (`overdue open CAPA / open CAPA`) on the Quality Manager and Hospital Manager dashboards. |
 
+> **Honest Scope & Coverage Inventory:** See [`docs/HIS_COVERAGE_MAP.md`](HIS_COVERAGE_MAP.md) (generated from `COVERAGE_MAP` in `src/config.py`) for the P0–P4 area-by-area implementation status (`Deep`, `Working`, `Prototype`, `Simulated`, `Not built`).
+
 ## 4. Non-Functional Requirements
 
 - Usability: all mandatory fields should be clearly labeled with appropriate input controls.

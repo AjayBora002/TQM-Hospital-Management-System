@@ -650,3 +650,64 @@ LAB_TEST_TEMPLATES = {
     "Serum Bilirubin": {"category": "Biochemistry", "unit": "mg/dL", "ref_min": 0.2, "ref_max": 1.2},
     "WBC Count": {"category": "Hematology", "unit": "/mcL", "ref_min": 4000.0, "ref_max": 11000.0},
 }
+
+# ---- Honest HIS Coverage Map & Simulated Feature Registry -----------------
+COVERAGE_MAP = [
+    {"area": "Patient Registration & UHID", "priority": "P0", "status": "Deep", "evidence": "src/models/patient.py, src/api/patients.py (patients, patient_identifiers, patient_merge_history)", "srs_ids": "FR-01..03, FR-33, SR-RBAC-02", "note": "UHID, ABHA masking, duplicate 409 detection, 24h merge undo, SoD soft-deactivate."},
+    {"area": "Appointments & OPD Scheduling", "priority": "P0", "status": "Deep", "evidence": "src/models/appointment.py, src/api/appointments.py (appointments, doctor_schedule, appointment_status_history)", "srs_ids": "FR-04..06, FR-31, SR-WF-03", "note": "Partial unique slot lock, BEGIN IMMEDIATE 409, approved doctor-leave slot & booking block."},
+    {"area": "OPD Queue & Tokens", "priority": "P0", "status": "Deep", "evidence": "src/models/opd_desk.py, src/api/opd_desk_api.py, src/api/opd_queue.py (opd_queue, opd_desks)", "srs_ids": "FR-27, FR-28", "note": "Sequential <DEPT>-NNN tokens, dept-scoped desks, zero-PII public /display/<dept_code>."},
+    {"area": "Consultation & EMR", "priority": "P0", "status": "Deep", "evidence": "src/models/encounter.py, src/api/encounters.py (encounters, encounter_diagnoses, follow_ups)", "srs_ids": "SR-CLN-001, FR-43, SR-NORM-03/04", "note": "SOAP + specialty templates, coded multi-diagnoses, structured follow-ups & 360 timeline."},
+    {"area": "Prescription & Medication Safety", "priority": "P0", "status": "Deep", "evidence": "src/models/prescription.py, src/api/prescriptions.py (prescriptions, drug_formulary)", "srs_ids": "FR-07..09, FR-24, SR-CLN-002", "note": "Allergy, DDI, duplicate-therapy, and max-dose Poka-Yoke guards; external retail Rx print."},
+    {"area": "Laboratory / LIS", "priority": "P0", "status": "Deep", "evidence": "src/models/lab_test.py, src/api/lab_tests.py (lab_tests, lab_status_history, lab_test_catalog)", "srs_ids": "FR-32, SR-LAB-001..004, SR-WF-01", "note": "SR-LAB-05 billing gate, Accepted specimen receipt, verify-before-release, critical alerts."},
+    {"area": "Billing & Payments", "priority": "P0", "status": "Deep", "evidence": "src/models/bill.py, src/api/bills.py, src/api/finance_ext_api.py (bills, bill_items, payments)", "srs_ids": "SR-BIL-001/002, FR-42, SR-NORM-01/02", "note": "Normalized bill_items & payments, partial payments, idempotency, SoD discounts/refunds."},
+    {"area": "Security, Audit & Backup", "priority": "P0", "status": "Deep", "evidence": "src/auth/permissions.py, src/api/auth.py, src/api/governance_sod_api.py, scripts/restore_backup.py", "srs_ids": "FR-26, FR-29, FR-30, FR-35, SR-SEC-001..007", "note": "34-role deny-by-default RBAC, CSRF, bcrypt, SHA-256 audit chain, 4-eyes SoD, break-glass."},
+    {"area": "Emergency & Triage", "priority": "P1", "status": "Working", "evidence": "src/models/triage.py, src/api/triage.py, src/api/emergency_api.py (triage_assessments, emergency_visits)", "srs_ids": "SR-TRG-001/002", "note": "Physiological vitals validation, Code Red/Yellow/Green triage, NEWS2 escalation alerts."},
+    {"area": "IPD / ADT & Beds", "priority": "P1", "status": "Working", "evidence": "src/models/admission.py, src/models/ward_bed.py, src/api/admissions.py, src/api/wards.py (admissions, wards, rooms, bed_transfers)", "srs_ids": "SR-BED-001/002, SR-WF-02", "note": "Ward bed board, admission/transfer/discharge, Isolation bed allocation block."},
+    {"area": "Nursing Station & MAR", "priority": "P1", "status": "Working", "evidence": "src/models/nursing.py, src/api/nursing_api.py, src/api/shift_handover.py (nurse_assignments, mar_records)", "srs_ids": "SR-RBAC-03", "note": "Nurse-ward/doctor assignments, MAR administration, vitals, and shift handovers."},
+    {"area": "Quality, Incidents & CAPA", "priority": "P1", "status": "Deep", "evidence": "src/models/quality_audit.py, src/api/quality_audit.py, src/api/safety_dqi_api.py (quality_incidents, capa_actions, defect_log)", "srs_ids": "FR-22..25, SR-QI-001..004", "note": "Defect checksheets, SPC c-chart, Six Sigma DPMO, NABH checklists, CAPA SLA tracking."},
+    {"area": "Reports & Analytics (KPIs / TQM)", "priority": "P1", "status": "Deep", "evidence": "src/models/kpi.py, src/api/dashboard.py, src/api/export.py", "srs_ids": "FR-34, FR-39, FR-41, FR-45, SR-KPI-001/02", "note": "Timestamp-derived OPD Wait, Lab TAT, Billing Turnaround, CAPA Overdue Rate, SVG charts."},
+    {"area": "Radiology / PACS", "priority": "P2", "status": "Working", "evidence": "src/api/radiology_api.py (radiology_orders)", "srs_ids": "SR-RAD-001", "note": "Imaging order & radiologist findings report + critical alerts; DICOM viewer is simulated."},
+    {"area": "Blood Bank", "priority": "P2", "status": "Working", "evidence": "src/api/blood_bank_api.py (blood_donors, blood_inventory, blood_requests)", "srs_ids": "SR-BB-001", "note": "Donor registry, component inventory, crossmatch, and unit issue."},
+    {"area": "Operation Theatre (OT)", "priority": "P2", "status": "Working", "evidence": "src/api/ot_api.py (ot_schedules)", "srs_ids": "SR-OT-001", "note": "OT scheduling and WHO surgical safety pre-op/time-out checklist."},
+    {"area": "ICU Monitoring", "priority": "P2", "status": "Prototype", "evidence": "src/api/wards.py (/api/icu, icu_monitoring_logs)", "srs_ids": "SR-ICU-001", "note": "Basic ventilator, FiO2, GCS, and urine output log without live bedside monitor feeds."},
+    {"area": "Insurance & TPA", "priority": "P2", "status": "Working", "evidence": "src/api/finance_ext_api.py (insurance_claims)", "srs_ids": "SR-INS-001", "note": "Claim package creation, status tracking, and settlement."},
+    {"area": "HR, Roster & Payroll", "priority": "P2", "status": "Working", "evidence": "src/api/people_api.py, src/api/staff.py (staff, staff_rosters, staff_leaves, payroll_runs)", "srs_ids": "SR-HR-001", "note": "Staff directory, shift rosters, leave approvals (linked to doctor booking), payroll runs."},
+    {"area": "Medical Records & Certificates", "priority": "P2", "status": "Working", "evidence": "src/api/records_phase5_api.py (medical_certificates, mlc_records, medical_records)", "srs_ids": "SR-MRD-001", "note": "Medical/fitness certificates, MLC register, and MRD record indexing."},
+    {"area": "Patient Portal & Telemedicine", "priority": "P2", "status": "Working", "evidence": "src/api/patient_portal_api.py, src/api/hospital_services_api.py", "srs_ids": "SR-RBAC-04", "note": "Patient portal cancel/reschedule/reports/pay works; telemedicine video link is simulated."},
+    {"area": "Inventory & Procurement", "priority": "P3", "status": "Prototype", "evidence": "src/api/inventory_api.py (inventory_items, ward_requisitions)", "srs_ids": "SR-INV-001", "note": "General store catalog and ward issue requisitions; no full PO/GRN accounting."},
+    {"area": "Housekeeping, Laundry, CSSD, Biomedical & Facilities", "priority": "P3", "status": "Prototype", "evidence": "src/api/support_api.py", "srs_ids": "SR-SUP-001", "note": "Operational request/completion logs across support departments."},
+    {"area": "Diet & Nutrition", "priority": "P3", "status": "Prototype", "evidence": "src/api/support_api.py (diet_orders)", "srs_ids": "SR-SUP-002", "note": "Basic patient diet order and delivery acknowledgement."},
+    {"area": "Infection Control", "priority": "P3", "status": "Prototype", "evidence": "src/api/support_api.py, src/api/wards.py", "srs_ids": "SR-WF-02", "note": "Infection-control checklist plus Isolation bed status enforcement."},
+    {"area": "Physiotherapy, Dialysis, Maternity & Vaccination", "priority": "P3", "status": "Prototype", "evidence": "src/api/hospital_services_api.py", "srs_ids": "SR-SPC-001", "note": "Specialty session/visit logging forms and tables."},
+    {"area": "Mortuary", "priority": "P3", "status": "Prototype", "evidence": "src/api/support_api.py", "srs_ids": "SR-SUP-003", "note": "Basic mortuary release/custody log."},
+    {"area": "Pharmacy Dispensing & Stock", "priority": "P4", "status": "Not built", "evidence": "docs/KNOWN_LIMITS.md (legacy medicines/purchase_orders deprecated)", "srs_ids": "FR-24", "note": "Intentionally out of scope; replaced by Drug Formulary & external retail Rx."},
+    {"area": "Interoperability (ABDM / FHIR / HL7 / DICOM)", "priority": "P4", "status": "Simulated", "evidence": "src/api/bills.py (/upi-qr), src/static/js/app.js, src/utils/validators.py", "srs_ids": "docs/KNOWN_LIMITS.md", "note": "Local ABHA/UHID formatting, simulated UPI QR, DICOM modal, and offline SMS/video stubs."},
+]
+
+SIMULATED_FEATURES = {
+    "online_upi_payment": {
+        "key": "online_upi_payment",
+        "label": "Simulated",
+        "note": "Simulated Online / UPI Payment — no real payment gateway connected.",
+    },
+    "dicom_viewer": {
+        "key": "dicom_viewer",
+        "label": "Simulated",
+        "note": "Simulated Image Viewer — displays order metadata & findings without a live PACS/DICOM server.",
+    },
+    "sms_whatsapp_gateway": {
+        "key": "sms_whatsapp_gateway",
+        "label": "Simulated",
+        "note": "Offline SMS / WhatsApp Gateway stub — no external messaging carrier connected.",
+    },
+    "telemedicine_video": {
+        "key": "telemedicine_video",
+        "label": "Simulated",
+        "note": "Simulated Telemedicine Video session — no live WebRTC/video server connected.",
+    },
+    "abdm_exchange": {
+        "key": "abdm_exchange",
+        "label": "Simulated",
+        "note": "Local ABHA/UHID formatting only — no live national ABDM HIE-CM / FHIR API exchange.",
+    },
+}

@@ -195,11 +195,13 @@ def apply_security_headers(response):
 
 @app.context_processor
 def inject_hospital_context():
+    from config import SIMULATED_FEATURES
     return {
         "hospital_profile": profile_model.get_profile(),
         "app_version": APP_VERSION,
         "is_production": is_production_mode(),
         "demo_enabled": is_demo_mode(),
+        "simulated_features": SIMULATED_FEATURES,
     }
 
 
@@ -263,7 +265,10 @@ def api_complete_setup():
 
 @app.route("/about")
 def about_page():
-    return render_template("about.html", title=APP_TITLE)
+    from config import COVERAGE_MAP
+    status_order = ["Deep", "Working", "Prototype", "Simulated", "Not built"]
+    grouped = {s: [item for item in COVERAGE_MAP if item["status"] == s] for s in status_order}
+    return render_template("about.html", title=APP_TITLE, coverage_groups=grouped, status_order=status_order)
 
 
 @app.route("/display/<dept_code>")

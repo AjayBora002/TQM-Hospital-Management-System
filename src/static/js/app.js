@@ -1794,7 +1794,7 @@ async function loadBills() {
                     ${canEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePaymentStatus(${b.bill_id}, '${b.payment_status}')">${b.payment_status === 'Paid' ? 'Mark Pending' : 'Mark Paid'}</button>` : ''}
                     <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsShowBillDetails && window.hmsShowBillDetails(${b.bill_id})">Details</button>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenBillReceipt(${b.bill_id})">Receipt</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsShowUpiQr && window.hmsShowUpiQr(${b.bill_id})">UPI QR</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsShowUpiQr && window.hmsShowUpiQr(${b.bill_id})">UPI QR ${window.hmsSimBadge ? window.hmsSimBadge('online_upi_payment') : ''}</button>
                     ${canEdit && b.payment_status !== 'Paid' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsRequestBillDiscount && window.hmsRequestBillDiscount(${b.bill_id})">Disc Req</button>` : ''}
                     ${canEdit && b.payment_status === 'Paid' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsRequestBillRefund && window.hmsRequestBillRefund(${b.bill_id})">Refund Req</button>` : ''}
                     ${hasFinePerm('billing.refund.approve') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteBill(${b.bill_id}, '${escapeHtml(b.patient_name).replace(/'/g, "\\'")}')">Del</button>` : ''}
@@ -4034,7 +4034,7 @@ window.hmsLoadRadiology = async function() {
                 <td><span class="badge ${r.status === 'Reported' ? 'badge-success' : 'badge-warning'}">${escapeHtml(r.status)}</span></td>
                 <td style="font-size:12px; max-width:250px;">${escapeHtml(r.findings || r.clinical_indication || 'Scan interpretation pending')}</td>
                 <td>
-                    ${r.status === 'Reported' ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsOpenSimulatedDicom(${r.order_id})">Simulated image viewer</button>` : (hasFinePerm('diagnostics.radiology.report') ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsOpenRadiologyReportModal(${r.order_id})">Report</button>` : '')}
+                    ${r.status === 'Reported' ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsOpenSimulatedDicom(${r.order_id})">Image viewer ${window.hmsSimBadge ? window.hmsSimBadge('dicom_viewer') : ''}</button>` : (hasFinePerm('diagnostics.radiology.report') ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsOpenRadiologyReportModal(${r.order_id})">Report</button>` : '')}
                 </td>
             </tr>
         `).join('');
@@ -5132,7 +5132,7 @@ window.hmsRefreshPatientPortal = async function() {
                 return `
                 <div style="padding:6px 0; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:8px;">
                     <span><strong>#BILL-${b.bill_id}</strong> - ₹${b.total_amount} (${escapeHtml(st)})</span>
-                    ${st !== 'Paid' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsPortalPayBill(${b.bill_id})">Pay Now (Simulated)</button>` : ''}
+                    ${st !== 'Paid' ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsPortalPayBill(${b.bill_id})">Pay Now ${window.hmsSimBadge ? window.hmsSimBadge('online_upi_payment') : '(Simulated)'}</button>` : ''}
                 </div>`;
             }).join('');
         }
@@ -6986,11 +6986,17 @@ window.hmsOpenNotificationsModal = async function() {
         <div style="max-width:560px; margin:0 auto;">
             <h3>In-App Reminders &amp; Notifications</h3>
             <div style="padding:8px; background:var(--color-bg-subtle); border:1px solid var(--color-bg-muted); font-size:12px; margin-bottom:10px;">
-                ${escapeHtml(d.gateway_label || 'SMS/WhatsApp Gateway: Not Connected (Offline Stub)')}
+                ${escapeHtml(d.gateway_label || 'SMS/WhatsApp Gateway: Not Connected (Offline Stub)')} ${window.hmsSimBadge ? window.hmsSimBadge('sms_whatsapp_gateway') : ''}
             </div>
             <div>${listHtml}</div>
         </div>
     `);
+};
+
+window.hmsSimBadge = function(key) {
+    const f = (window.HMS_SIMULATED_FEATURES || {})[key];
+    if (!f) return '';
+    return `<span class="badge badge-warning" title="${escapeHtml(f.note || '')}" style="margin-left:4px;font-size:10px;">${escapeHtml(f.label || 'Simulated')}</span>`;
 };
 
 window.hmsPortalLang = localStorage.getItem('hms-portal-lang') || 'en';

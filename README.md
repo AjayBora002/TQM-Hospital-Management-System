@@ -146,6 +146,7 @@ In accordance with the **Base Project Guideline (Sections 1 to 26)**, the system
 | [`docs/REVIEW_DEFENSE_GUIDE.md`](docs/REVIEW_DEFENSE_GUIDE.md) | Review-1 & Review-2 Defense Dossier | 7-step live demo script, 5 verified negative error-prevention tests, Top 10 viva Q&As. |
 | [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) | Live Demonstration & 7-Minute Script | Role-by-role directory (What to Click / What to Show) + 7-minute OPD walkthrough. |
 | [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md) | Clinical Editorial UI Architecture & Accessibility | Paper/Ink design tokens, offline WOFF2 typography (`~202.4 KB`), hairline tables, dot+text semantics, A4 print sheets. |
+| [`docs/HIS_COVERAGE_MAP.md`](docs/HIS_COVERAGE_MAP.md) | Honest HIS Coverage Map (29 Areas, P0–P4) | Single-source-of-truth inventory generated from `COVERAGE_MAP` in `src/config.py` (`Deep`, `Working`, `Prototype`, `Simulated`, `Not built`). |
 
 ---
 
