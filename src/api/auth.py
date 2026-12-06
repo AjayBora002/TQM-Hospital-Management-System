@@ -219,7 +219,22 @@ def demo_login():
         return jsonify({"error": "Username is required"}), 400
 
     if username not in SEEDED_DEMO_USERNAMES:
-        return jsonify({"error": "Demo login is only allowed for seeded demo accounts"}), 403
+        conn_chk = get_connection()
+        try:
+            is_seeded_desk = conn_chk.execute(
+                """
+                SELECT 1 FROM users u
+                JOIN opd_desk_users odu ON odu.user_id = u.user_id
+                WHERE u.username = ? AND u.role = 'OPD Desk Attendant'
+                  AND u.email LIKE 'desk.%@hospital.local' AND COALESCE(u.is_active, 1) = 1
+                LIMIT 1
+                """,
+                (username,),
+            ).fetchone()
+        finally:
+            conn_chk.close()
+        if not is_seeded_desk:
+            return jsonify({"error": "Demo login is only allowed for seeded demo accounts"}), 403
 
     conn = get_connection()
     try:

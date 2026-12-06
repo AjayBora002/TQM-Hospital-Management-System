@@ -1279,14 +1279,20 @@ async function loadAppointments() {
     const tbody = document.getElementById('appts-table-body');
     if (!tbody) return;
     const data = Array.isArray(raw) ? [...raw].sort((a, b) => hmsUrgencyRank(a.status) - hmsUrgencyRank(b.status)) : [];
+    const canBook = window.hasFinePerm && window.hasFinePerm('front_office.appointment.book');
     if (data.length === 0) {
         const msg = window.hmsUiPolish
-            ? window.hmsUiPolish.renderEmptyStateHtml(
-                'No appointments scheduled',
-                'Select a patient and doctor slot on the left to book a visit.',
-                'Book appointment',
-                "window.hmsFocusTabForm('appointments','appt-patient-name','resetApptForm')"
-            )
+            ? (canBook
+                ? window.hmsUiPolish.renderEmptyStateHtml(
+                    'No appointments scheduled',
+                    'Select a patient and doctor slot on the left to book a visit.',
+                    'Book appointment',
+                    "window.hmsFocusTabForm('appointments','appt-patient-name','resetApptForm')"
+                )
+                : window.hmsUiPolish.renderEmptyStateHtml(
+                    'No appointments scheduled',
+                    'No appointments scheduled for your department.'
+                ))
             : 'No appointments found.';
         tbody.innerHTML = `<tr><td colspan="7">${msg}</td></tr>`;
         return;
@@ -4895,8 +4901,8 @@ window.hmsLoadOpdDesks = async function() {
                 <td class="mono-num"><strong>${escapeHtml(d.desk_code)}</strong></td>
                 <td><strong>${escapeHtml(d.desk_name)}</strong> ${d.is_general_fallback ? '<span class="badge badge-info">Fallback</span>' : ''}</td>
                 <td>${escapeHtml(d.location || '-')}</td>
-                <td>${d.is_general_fallback ? 'All unmapped OPD clinics' : ((d.departments || []).map(x => escapeHtml(x.code)).join(', ') || 'None')}</td>
-                <td>${(d.users || []).map(u => escapeHtml(u.username)).join(', ') || 'Unassigned'}</td>
+                <td>${d.is_general_fallback ? 'All unmapped OPD clinics' : ((d.departments || []).map(x => `${escapeHtml(x.name)} (${escapeHtml(x.code)})`).join(', ') || 'None')}</td>
+                <td>${(d.users || []).map(u => `${escapeHtml(u.full_name || u.username)} <span class="mono-num" style="font-size:11px;color:var(--color-text-muted);">(${escapeHtml(u.username)})</span>`).join('<br>') || 'Unassigned'}</td>
                 <td><span class="badge ${d.is_active ? 'badge-success' : 'badge-neutral'}">${d.is_active ? 'Active' : 'Inactive'}</span></td>
                 <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleOpdDesk(${d.desk_id})">${d.is_active ? 'Deactivate' : 'Activate'}</button></td>
             </tr>

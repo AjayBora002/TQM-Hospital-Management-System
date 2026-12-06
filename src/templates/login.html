@@ -684,6 +684,29 @@
                     </div>
                     {% endif %}
 
+                    {% if dept_desk_cards %}
+                    <details style="margin-top:14px; border:1px solid var(--color-bg-muted); border-radius:6px; padding:10px 12px; background:var(--color-bg-subtle);">
+                        <summary style="cursor:pointer; font-size:12px; font-weight:600; color:var(--color-primary);">
+                            All Department Desks (Database) · {{ dept_desk_cards|length }} Counters
+                        </summary>
+                        <div class="demo-grid" style="margin-top:10px;">
+                            {% for dk in dept_desk_cards %}
+                            <button type="button"
+                                    class="demo-role-card"
+                                    data-username="{{ dk.username }}"
+                                    onclick="demoLogin('{{ dk.username }}', this)"
+                                    aria-label="Sign in as {{ dk.dept_names }} OPD Desk ({{ dk.username }})">
+                                <span class="demo-role-name">{{ dk.dept_names }}</span>
+                                <span class="demo-user-display">{{ dk.desk_code }} · {{ dk.username }}</span>
+                                <span class="demo-card-meta">
+                                    <span class="demo-landing-tag">{{ dk.location or 'OPD Desk' }}</span>
+                                </span>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    {% endif %}
+
                     <div class="demo-empty-state" id="demoEmptyState">
                         No matching role entries found. Clear the filter or search another term.
                     </div>

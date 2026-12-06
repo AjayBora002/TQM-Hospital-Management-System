@@ -286,11 +286,29 @@ def login_page():
     demo_enabled = is_demo_mode()
     demo_cards = get_demo_cards_from_db() if demo_enabled else []
     grouped_cards = {}
+    dept_desk_cards = []
     if demo_enabled:
         for grp in DEMO_ROLE_GROUPS:
             items = [c for c in demo_cards if c["group"] == grp]
             if items:
                 grouped_cards[grp] = items
+        conn = get_connection()
+        try:
+            drows = conn.execute("""
+                SELECT u.username, u.full_name, od.desk_code, od.location,
+                       COALESCE(GROUP_CONCAT(dep.name, ', '), 'General OPD') AS dept_names
+                FROM opd_desks od
+                JOIN opd_desk_users odu ON odu.desk_id = od.desk_id
+                JOIN users u ON u.user_id = odu.user_id
+                LEFT JOIN opd_desk_departments odd ON odd.desk_id = od.desk_id
+                LEFT JOIN departments dep ON dep.department_id = odd.department_id
+                WHERE od.is_active = 1 AND COALESCE(u.is_active, 1) = 1
+                GROUP BY u.user_id, od.desk_id
+                ORDER BY od.is_general_fallback DESC, dept_names ASC
+            """).fetchall()
+            dept_desk_cards = [dict(r) for r in drows]
+        finally:
+            conn.close()
     return render_template(
         "login.html",
         title=APP_TITLE,
@@ -298,6 +316,7 @@ def login_page():
         demo_cards=demo_cards,
         demo_grouped_cards=grouped_cards,
         demo_groups=DEMO_ROLE_GROUPS,
+        dept_desk_cards=dept_desk_cards,
         csrf_token=session.get("csrf_token", "")
     )
 
