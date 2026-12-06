@@ -106,6 +106,28 @@ def get_user_assigned_departments(user_id: int):
         conn.close()
 
 
+def get_user_department_names(user_id: int) -> set:
+    """Returns lowercase department names covered by the given user/desk attendant."""
+    if not user_id:
+        return set()
+    return {
+        (d.get("name") or "").strip().lower()
+        for d in get_user_assigned_departments(int(user_id))
+        if d.get("name")
+    }
+
+
+def get_user_department_ids(user_id: int) -> set:
+    """Returns department_id integers covered by the given user/desk attendant."""
+    if not user_id:
+        return set()
+    return {
+        int(d["department_id"])
+        for d in get_user_assigned_departments(int(user_id))
+        if d.get("department_id") is not None
+    }
+
+
 def get_user_assigned_wards(user_id: int):
     """Returns list of ward dicts assigned to the given user."""
     conn = get_connection()

@@ -36,6 +36,12 @@ def get_doctors():
         if not depts:
             return jsonify([])
         docs = [d for d in docs if (d.get("department") or "").strip().lower() in depts]
+    elif session.get("role") == "OPD Desk Attendant":
+        from models import opd_desk as desk_model
+        depts = desk_model.get_user_department_names(session.get("user_id"))
+        if not depts:
+            return jsonify([])
+        docs = [d for d in docs if (d.get("department") or "").strip().lower() in depts]
     return jsonify(docs)
 
 
@@ -44,6 +50,10 @@ def get_doctors():
 def get_specialized_doctors():
     department = request.args.get("department")
     docs = doc_profile_model.list_specialized_doctors(department=department)
+    if session.get("role") == "OPD Desk Attendant":
+        from models import opd_desk as desk_model
+        depts = desk_model.get_user_department_names(session.get("user_id"))
+        docs = [d for d in docs if (d.get("department") or "").strip().lower() in depts]
     return jsonify(docs), 200
 
 
@@ -70,6 +80,10 @@ def get_doctor_choices():
             params.extend([f"%{q}%", f"%{q}%"])
         sql += " ORDER BY d.department, d.full_name"
         rows = conn.execute(sql, tuple(params)).fetchall()
+        if session.get("role") == "OPD Desk Attendant":
+            from models import opd_desk as desk_model
+            depts = desk_model.get_user_department_names(session.get("user_id"))
+            rows = [r for r in rows if (r["department"] or "").strip().lower() in depts]
         return jsonify([
             {
                 "id": r["doctor_id"],

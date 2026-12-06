@@ -146,6 +146,14 @@ def list_nurse_assignments():
         if shift:
             sql += " AND na.shift = ?"
             params.append(shift)
+        if session.get("role") == "OPD Desk Attendant":
+            from models import opd_desk as desk_model
+            d_ids = sorted(desk_model.get_user_department_ids(session.get("user_id")))
+            if not d_ids:
+                return jsonify({"assignments": [], "uncovered_shifts": []}), 200
+            ph = ",".join("?" for _ in d_ids)
+            sql += f" AND na.department_id IN ({ph})"
+            params.extend(d_ids)
         sql += " ORDER BY na.id DESC"
         rows = [dict(r) for r in conn.execute(sql, tuple(params)).fetchall()]
 

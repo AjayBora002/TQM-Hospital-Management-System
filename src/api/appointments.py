@@ -17,10 +17,29 @@ appointments_bp = Blueprint("appointments", __name__)
 @require_any_permission("front_office.appointment.view", "patient_portal.self.book")
 def get_appointments():
     appts = rows_to_list(appointment_model.list_all())
-    if session.get("role") == "Patient":
+    role = session.get("role")
+    if role == "Patient":
         from api.patient_portal_api import _resolve_current_patient_id
         pid = _resolve_current_patient_id()
         appts = [a for a in appts if a.get("patient_id") == pid]
+    elif role == "OPD Desk Attendant":
+        from models import opd_desk as desk_model
+        from database.db_manager import get_connection
+        depts = desk_model.get_user_department_names(session.get("user_id"))
+        if not depts:
+            return jsonify([])
+        conn = get_connection()
+        try:
+            allowed_ids = {
+                r["appointment_id"]
+                for r in conn.execute(
+                    "SELECT a.appointment_id, d.department FROM appointments a JOIN doctors d ON d.doctor_id = a.doctor_id"
+                ).fetchall()
+                if (r["department"] or "").strip().lower() in depts
+            }
+        finally:
+            conn.close()
+        appts = [a for a in appts if a.get("appointment_id") in allowed_ids]
     return jsonify(appts)
 
 

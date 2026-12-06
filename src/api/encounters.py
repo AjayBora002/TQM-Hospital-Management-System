@@ -116,6 +116,14 @@ def list_follow_ups():
                 sql += " AND f.doctor_id = ?"
                 params.append(int(doc_f))
         else:
+            if role == "OPD Desk Attendant":
+                from models import opd_desk as desk_model
+                depts = sorted(desk_model.get_user_department_names(session.get("user_id")))
+                if not depts:
+                    return jsonify([]), 200
+                ph = ",".join("?" for _ in depts)
+                sql += f" AND LOWER(TRIM(d.department)) IN ({ph})"
+                params.extend(depts)
             if doc_f:
                 sql += " AND f.doctor_id = ?"
                 params.append(int(doc_f))
