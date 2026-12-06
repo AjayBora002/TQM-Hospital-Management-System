@@ -294,6 +294,8 @@ DASHBOARD_WIDGETS = {
         "no_show_rate",
         "dpmo_sigma",
         "open_capa",
+        "capa_overdue_rate",
+        "billing_turnaround",
         "defect_pareto",
     ],
     "Hospital Administrator": [
@@ -321,6 +323,8 @@ DASHBOARD_WIDGETS = {
         "appointment_status_breakdown",
         "room_status_breakdown",
         "dpmo_sigma",
+        "billing_turnaround",
+        "capa_overdue_rate",
         "recent_audit",
     ],
     "System Administrator": [
@@ -337,6 +341,8 @@ DASHBOARD_WIDGETS = {
         "appointment_status_breakdown",
         "room_status_breakdown",
         "dpmo_sigma",
+        "billing_turnaround",
+        "capa_overdue_rate",
         "recent_audit",
     ],
     "Hospital Owner": [
@@ -361,6 +367,8 @@ DASHBOARD_WIDGETS = {
         "recent_audit",
         "dpmo_sigma",
         "open_capa",
+        "capa_overdue_rate",
+        "billing_turnaround",
         "defect_pareto",
     ],
     "Demo Evaluator": [

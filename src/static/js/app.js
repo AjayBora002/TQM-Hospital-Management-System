@@ -558,6 +558,27 @@ async function loadDashboardData() {
                 );
                 setSpark('spark-kpi-bed-occupancy', [occ.available_beds || 0, occ.occupied_beds || 0, occ.total_beds || 0], occRatio);
             }
+            const bt = stats.kpis.billing_turnaround;
+            if (bt) {
+                const btRatio = bt.threshold > 0 ? bt.average / bt.threshold : 0;
+                applyKpiCardState(
+                    'card-kpi-billing-tat', 'stat-kpi-billing-tat', 'kpi-sub-billing-tat', 'kpi-status-billing-tat',
+                    `${bt.average}m`,
+                    `Median: ${bt.median}m · Breach >${bt.threshold}m: ${bt.breach_percentage}%`,
+                    btRatio
+                );
+                setSpark('spark-kpi-billing-tat', bt.values, btRatio);
+            }
+            const co = stats.kpis.capa_overdue_rate;
+            if (co) {
+                const coRatio = co.threshold_pct > 0 ? co.overdue_rate_pct / co.threshold_pct : 0;
+                applyKpiCardState(
+                    'card-kpi-capa-overdue', 'stat-kpi-capa-overdue', 'kpi-sub-capa-overdue', 'kpi-status-capa-overdue',
+                    `${co.overdue_rate_pct}%`,
+                    `${co.overdue_count} of ${co.open_count} open (Target ≤${co.threshold_pct}%)`,
+                    coRatio
+                );
+            }
         }
 
         if (window.hmsUiPolish) {
@@ -791,11 +812,15 @@ function renderRoleSpecificDashboard(container, stats) {
         const sig = w.dpmo_sigma || { current_sigma_level: 0, dpmo: 0 };
         const capa = w.open_capa || { count: 0, open_incidents_count: 0, items: [] };
         const pareto = w.defect_pareto || { total_defects: 0, categories: [] };
+        const bt = w.billing_turnaround || { average: 0, median: 0, breach_percentage: 0 };
+        const co = w.capa_overdue_rate || { overdue_rate_pct: 0, overdue_count: 0, open_count: 0 };
         addStat('OPD Wait (Avg)', `${wait.average || 0}m`, `Breach: ${wait.breach_percentage || 0}%`, '');
         addStat('Lab TAT (Avg)', `${tat.average || 0}m`, `Breach: ${tat.breach_percentage || 0}%`, 'teal');
         addStat('No-Show Rate', `${ns.noshow_rate_pct || 0}%`, 'Appointment adherence', 'amber');
         addStat('Process Sigma / DPMO', `${sig.current_sigma_level || 0}σ`, `DPMO: ${Number(sig.dpmo || 0).toLocaleString('en-IN')}`, 'green');
         addStat('Open CAPA Actions', capa.count || 0, `${capa.open_incidents_count || 0} open incidents`, (capa.count || 0) > 0 ? 'amber' : 'green');
+        addStat('Billing Turnaround', `${bt.average || 0}m`, `Median: ${bt.median || 0}m · Breach: ${bt.breach_percentage || 0}%`, 'teal');
+        addStat('CAPA Overdue Rate', `${co.overdue_rate_pct || 0}%`, `${co.overdue_count || 0} of ${co.open_count || 0} open`, co.breached ? 'danger' : 'green');
 
         panels.push(`
             <div class="chart-card">
