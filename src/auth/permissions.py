@@ -124,7 +124,7 @@ ROLE_FINE_PERMISSIONS = {
         "clinical.soap_note.view", "clinical.prescription.create",
         "clinical.prescription.view", "clinical.order.create",
         "clinical.order.view", "clinical.diagnosis.edit",
-        "clinical.discharge.decide", "clinical.vitals.view",
+        "clinical.discharge.decide", "clinical.vitals.view", "clinical.vitals.record",
         "clinical.mar.view", "clinical.summary.view", "clinical.triage.manage",
         "clinical.referral.create", "clinical.emergency.register",
         "clinical.certificate.issue", "clinical.mlc.register",

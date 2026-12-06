@@ -293,3 +293,63 @@ def create_facility_ticket():
     finally:
         conn.close()
 
+
+@support_bp.route("/support/diet-orders/<int:order_id>/acknowledge", methods=["PUT"])
+@require_any_permission("support.dietetics.manage", "support.diet.request")
+def acknowledge_diet_order(order_id):
+    user = session.get("username", "dietitian")
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            "UPDATE diet_orders SET status = 'Delivered', delivery_date = COALESCE(delivery_date, ?) WHERE order_id = ?",
+            (now_str, order_id),
+        )
+        if cur.rowcount == 0:
+            return jsonify({"error": "Diet order not found"}), 404
+        log_audit(conn, "diet_orders", order_id, "UPDATE", f"Diet order #{order_id} acknowledged as Delivered", user)
+        conn.commit()
+        return jsonify({"message": "Diet meal delivery acknowledged", "order_id": order_id, "status": "Delivered"}), 200
+    finally:
+        conn.close()
+
+
+@support_bp.route("/support/biomedical/<int:asset_id>/verify", methods=["PUT"])
+@require_permission("support.biomedical.manage")
+def verify_biomedical_asset(asset_id):
+    user = session.get("username", "biomed")
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            "UPDATE biomedical_equipment SET status = 'Operational', last_service_date = ? WHERE equip_id = ?",
+            (today_str, asset_id),
+        )
+        if cur.rowcount == 0:
+            return jsonify({"error": "Biomedical asset not found"}), 404
+        log_audit(conn, "biomedical_equipment", asset_id, "UPDATE", f"Calibration certificate verified for asset #{asset_id}", user)
+        conn.commit()
+        return jsonify({"message": "Calibration certificate verified", "equip_id": asset_id, "status": "Operational"}), 200
+    finally:
+        conn.close()
+
+
+@support_bp.route("/support/facility-tickets/<int:ticket_id>/resolve", methods=["PUT"])
+@require_any_permission("support.facility_ticket.raise", "support.biomedical.manage", "support.housekeeping.manage")
+def resolve_facility_ticket(ticket_id):
+    user = session.get("username", "facility")
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            "UPDATE facility_tickets SET status = 'Resolved', resolved_at = ? WHERE ticket_id = ?",
+            (now_str, ticket_id),
+        )
+        if cur.rowcount == 0:
+            return jsonify({"error": "Facility ticket not found"}), 404
+        log_audit(conn, "facility_tickets", ticket_id, "UPDATE", f"Facility work order #{ticket_id} resolved", user)
+        conn.commit()
+        return jsonify({"message": "Facility work order resolved", "ticket_id": ticket_id, "status": "Resolved"}), 200
+    finally:
+        conn.close()
+

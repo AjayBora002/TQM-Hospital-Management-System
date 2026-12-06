@@ -414,8 +414,12 @@ def admin_reset_password():
     performed_by = session.get("username", "admin")
 
     try:
-        user_model.admin_reset_password(target_username, new_pw, performed_by)
-        return jsonify({"message": f"Password reset successfully for user '{target_username}'"}), 200
+        temp_pw = user_model.admin_reset_password(target_username, new_pw, performed_by)
+        return jsonify({
+            "message": f"Temporary password generated for '{target_username}'. User must change it on next login.",
+            "temporary_password": temp_pw,
+            "must_change_password": True,
+        }), 200
     except ValidationError as err:
         return jsonify({"error": err.message, "field": err.field}), 400
 

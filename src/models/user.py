@@ -267,9 +267,11 @@ def change_password(user_id: int, current_password: str, new_password: str):
         conn.close()
 
 
-def admin_reset_password(target_username: str, new_password: str, performed_by: str = "admin"):
-    """Allows Administrator to reset password and unlock a user account."""
-    if not new_password or len(new_password) < 6:
+def admin_reset_password(target_username: str, new_password: str = "", performed_by: str = "admin"):
+    """Allows Administrator to reset password (generating a temporary one if omitted) and force change on next login."""
+    import secrets
+    temp_pw = (new_password or "").strip() or f"Tmp@{secrets.token_hex(4)}"
+    if len(temp_pw) < 6:
         raise ValidationError("New password must be at least 6 characters", field="new_password")
 
     conn = get_connection()
@@ -278,16 +280,20 @@ def admin_reset_password(target_username: str, new_password: str, performed_by: 
         if not user_row:
             raise ValidationError(f"User '{target_username}' not found", field="target_username")
 
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+        if "must_change_password" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0")
+
         user_id = user_row["user_id"]
-        new_hash = hash_password(new_password)
-        conn.execute("UPDATE users SET password_hash = ? WHERE user_id = ?", (new_hash, user_id))
+        new_hash = hash_password(temp_pw)
+        conn.execute("UPDATE users SET password_hash = ?, must_change_password = 1 WHERE user_id = ?", (new_hash, user_id))
 
         # Clear any lockouts
         _ensure_attempts_table(conn)
         conn.execute("DELETE FROM login_attempts WHERE username = ?", (target_username.strip().lower(),))
 
-        log_audit(conn, "users", user_id, "UPDATE", f"Admin reset password for user '{target_username}'", performed_by)
+        log_audit(conn, "users", user_id, "UPDATE", f"Admin reset password (temporary, forced change) for user '{target_username}'", performed_by)
         conn.commit()
-        return True
+        return temp_pw
     finally:
         conn.close()

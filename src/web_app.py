@@ -12,6 +12,7 @@ Serves an interactive modern web UI on http://127.0.0.1:5000 with:
 import os
 import sys
 import secrets
+import sqlite3
 from flask import Flask, render_template, redirect, url_for, session, request as flask_request
 
 # Ensure src directory is in Python path
@@ -377,6 +378,15 @@ def handle_server_error(e):
         heading="Something went wrong",
         message="We could not complete your request safely. Return to your workspace and retry the action, or contact support if this continues."
     ), 500
+
+
+@app.errorhandler(sqlite3.IntegrityError)
+def handle_sqlite_integrity_error(e):
+    from flask import jsonify
+    msg = str(e)
+    if "UNIQUE" in msg.upper():
+        return jsonify({"error": "Duplicate record", "message": "Duplicate record: this entry already exists."}), 409
+    return jsonify({"error": "Database constraint error", "message": msg}), 400
 
 
 if __name__ == "__main__":

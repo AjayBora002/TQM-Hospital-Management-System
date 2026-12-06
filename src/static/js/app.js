@@ -3924,7 +3924,7 @@ window.hmsLoadOt = async function() {
                 <td><span class="badge ${hmsStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
                 <td>
                     <div style="display:inline-flex; gap:4px; flex-wrap:wrap;">
-                        ${canChecklist ? `<button type="button" class="btn btn-sm btn-secondary" onclick="showToast('WHO Safety Checklist: Pre-op Time Out confirmed.')">Checklist</button>` : ''}
+                        ${canChecklist ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsConfirmOtChecklist(${o.ot_id})">Checklist</button>` : ''}
                         ${canManageOt && o.status !== 'Completed' && o.status !== 'Cancelled' ? `
                             <button type="button" class="btn btn-sm btn-primary" onclick="window.hmsUpdateOtStatus(${o.ot_id}, 'In Progress')">Start</button>
                             <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsUpdateOtStatus(${o.ot_id}, 'Completed')">Complete</button>
@@ -3978,7 +3978,7 @@ window.hmsLoadRadiology = async function() {
                 <td><span class="badge ${r.status === 'Reported' ? 'badge-success' : 'badge-warning'}">${escapeHtml(r.status)}</span></td>
                 <td style="font-size:12px; max-width:250px;">${escapeHtml(r.findings || r.clinical_indication || 'Scan interpretation pending')}</td>
                 <td>
-                    ${r.status === 'Reported' ? `<button class="btn btn-sm btn-secondary" onclick="showToast('Viewing DICOM scan series...')">View DICOM</button>` : `<button class="btn btn-sm btn-primary" onclick="showToast('Entering radiologist findings...')">Report</button>`}
+                    ${r.status === 'Reported' ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsOpenSimulatedDicom(${r.order_id})">Simulated image viewer</button>` : (hasFinePerm('diagnostics.radiology.report') ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsOpenRadiologyReportModal(${r.order_id})">Report</button>` : '')}
                 </td>
             </tr>
         `).join('');
@@ -4017,7 +4017,7 @@ window.hmsLoadLab = async function() {
         const canEditLab = hasFinePerm('diagnostics.sample.collect') || hasFinePerm('diagnostics.result.enter') || hasFinePerm('diagnostics.result.verify') || hasFinePerm('diagnostics.result.release');
         tbody.innerHTML = list.map(l => {
             const st = l.status || 'Ordered';
-            let actionBtn = `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintLabReport ? window.hmsPrintLabReport(${l.test_id}) : showToast('Report opened for #LAB-${l.test_id}')">Report</button>`;
+            let actionBtn = `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintLabReport(${l.test_id})">Report</button>`;
             if (canEditLab) {
                 if (['Paid', 'Sample Pending'].includes(st)) {
                     actionBtn = `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsCollectLabSample(${l.test_id})">Collect sample</button>`;
@@ -4158,7 +4158,7 @@ window.hmsLoadBloodBank = async function() {
                     <td>${r.units_requested}</td>
                     <td><span class="badge ${String(r.urgency || '').includes('STAT') ? 'badge-danger' : 'badge-warning'}">${escapeHtml(r.urgency || 'Routine')}</span></td>
                     <td><span class="badge badge-success">${escapeHtml(r.status)}</span></td>
-                    <td><button class="btn btn-sm btn-primary" onclick="showToast('Issuing compatible cross-matched unit...')">Issue Unit</button></td>
+                    <td>${hasFinePerm('diagnostics.bloodbank.manage') ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsIssueBloodUnit(${r.request_id})">Issue Unit</button>` : '-'}</td>
                 </tr>
             `).join('');
             }
@@ -4231,7 +4231,7 @@ window.hmsLoadDischarges = async function() {
                 <td>${escapeHtml(a.diagnosis || 'Acute Condition Resolved')}</td>
                 <td style="font-size:12px;">Follow-up in 1 week</td>
                 <td><span class="badge badge-success">Cleared</span></td>
-                <td><button class="btn btn-sm btn-secondary" onclick="showToast('Printing NABH Discharge Summary...')">Print Summary</button></td>
+                <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsPrintDischargeSummary(${a.admission_id})">Print Summary</button></td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -4254,7 +4254,7 @@ window.hmsLoadStores = async function() {
                 <td><strong>${i.current_stock}</strong></td>
                 <td>${i.reorder_level}</td>
                 <td>${i.unit}</td>
-                <td><button class="btn btn-sm btn-primary" onclick="showToast('Requisition form opened...')">Issue to Ward</button></td>
+                <td>${hasFinePerm('support.inventory.issue') || hasFinePerm('support.store.manage') ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsOpenStoreIssueModal(${i.item_id}, '${escapeHtml(i.item_name).replace(/'/g, "\\'")}')">Issue to Ward</button>` : '-'}</td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -4279,7 +4279,7 @@ window.hmsLoadAdvances = async function() {
                 <td><span class="badge badge-info">${escapeHtml(a.payment_method || a.payment_mode || 'Cash')}</span></td>
                 <td>${escapeHtml(a.received_by || a.collected_by || 'Cashier Desk')}</td>
                 <td>${escapeHtml(a.receipt_date || a.created_at || '-')}</td>
-                <td><button class="btn btn-sm btn-secondary" onclick="showToast('Printing Advance Receipt...')">Print Receipt</button></td>
+                <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsPrintAdvanceReceipt(${a.deposit_id ?? a.receipt_id ?? 0})">Print Receipt</button></td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -4305,7 +4305,7 @@ window.hmsLoadInsurance = async function() {
                 <td>₹${Number(c.approved_amount || 0).toLocaleString('en-IN')}</td>
                 <td><span class="badge badge-success">${escapeHtml(c.pre_auth_status || 'Pending')}</span></td>
                 <td><span class="badge badge-info">${escapeHtml(c.claim_status || 'Submitted')}</span></td>
-                <td><button class="btn btn-sm btn-secondary" onclick="showToast('Opening claim document package...')">Manage</button></td>
+                <td>${hasFinePerm('insurance.claims.manage') ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsOpenClaimSettleModal(${c.claim_id})">Manage</button>` : '-'}</td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -4331,7 +4331,7 @@ window.hmsLoadHousekeeping = async function() {
                 <td>${escapeHtml(h.requested_at || '-')}</td>
                 <td>${escapeHtml(h.completed_at || '-')}</td>
                 <td><span class="badge ${h.status === 'Completed' ? 'badge-success' : 'badge-warning'}">${escapeHtml(h.status)}</span></td>
-                <td><button class="btn btn-sm btn-primary" onclick="showToast('Bed marked ready for new admission!')">Mark Ready</button></td>
+                <td>${hasFinePerm('support.housekeeping.manage') && h.status !== 'Completed' ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsCompleteHousekeeping(${h.task_id})">Mark Ready</button>` : (h.status === 'Completed' ? '✓ Ready' : '-')}</td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -4356,7 +4356,7 @@ window.hmsLoadDietetics = async function() {
                 <td style="font-size:12px; color:#b91c1c;">${escapeHtml(d.dietitian_notes || d.allergies || d.special_instructions || 'Standard Clinical Plan')}</td>
                 <td><span class="badge badge-success">${escapeHtml(d.status || d.kitchen_status || 'Ordered')}</span></td>
                 <td>${escapeHtml(d.delivery_date || d.delivered_at || '-')}</td>
-                <td><button class="btn btn-sm btn-secondary" onclick="showToast('Diet meal delivery acknowledged.')">Acknowledge</button></td>
+                <td>${(hasFinePerm('support.dietetics.manage') || hasFinePerm('support.diet.request')) && d.status !== 'Delivered' ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsAcknowledgeDiet(${d.order_id})">Acknowledge</button>` : '✓ Delivered'}</td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -4382,7 +4382,7 @@ window.hmsLoadAmbulance = async function() {
                 <td>${escapeHtml(a.dispatch_time || a.dispatched_time || '-')}</td>
                 <td>${escapeHtml(a.paramedic_name || 'Paramedic')}</td>
                 <td><span class="badge badge-warning">${escapeHtml(a.status)}</span></td>
-                <td><button class="btn btn-sm btn-secondary" onclick="showToast('Opening live vehicle telemetry GPS...')">GPS Track</button></td>
+                <td>${escapeHtml(a.notes || a.status || 'Dispatched')}</td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -4407,7 +4407,7 @@ window.hmsLoadBiomedical = async function() {
                 <td>${escapeHtml(b.calibration_due || b.calibration_due_date || '-')}</td>
                 <td>${escapeHtml(b.last_service_date || b.last_maintenance_date || '-')}</td>
                 <td><span class="badge badge-success">${escapeHtml(b.status)}</span></td>
-                <td><button class="btn btn-sm btn-secondary" onclick="showToast('Equipment calibration cert verified.')">Cert</button></td>
+                <td>${hasFinePerm('support.biomedical.manage') ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsVerifyBiomedicalCert(${b.equip_id})">Cert</button>` : '-'}</td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -4432,7 +4432,7 @@ window.hmsLoadFacility = async function() {
                 <td>${escapeHtml(f.reported_by || 'Staff')}</td>
                 <td><span class="badge ${f.urgency === 'High' || f.urgency === 'Critical Emergency' || f.priority === 'High' ? 'badge-danger' : 'badge-warning'}">${escapeHtml(f.urgency || f.priority || 'Medium')}</span></td>
                 <td><span class="badge badge-success">${escapeHtml(f.status)}</span></td>
-                <td><button class="btn btn-sm btn-primary" onclick="showToast('Facility maintenance work order closed.')">Resolve</button></td>
+                <td>${f.status !== 'Resolved' ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsResolveFacilityTicket(${f.ticket_id})">Resolve</button>` : '✓ Resolved'}</td>
             </tr>
         `).join('');
     } catch(e) {}
@@ -4484,7 +4484,7 @@ window.hmsLoadLeaves = async function() {
                 <td>${escapeHtml(l.reason)}</td>
                 <td><span class="badge ${l.status === 'Approved' ? 'badge-success' : 'badge-warning'}">${escapeHtml(l.status)}</span></td>
                 <td>
-                    ${l.status === 'Pending' ? `<button class="btn btn-sm btn-primary" onclick="showToast('Leave approved.')">Approve</button>` : '✓ Done'}
+                    ${l.status === 'Pending' && (hasFinePerm('people.leave.manage') || hasFinePerm('governance.approval.manage')) ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsApproveLeave(${l.leave_id})">Approve</button>` : (l.status === 'Pending' ? 'Pending SoD' : '✓ Done')}
                 </td>
             </tr>
         `).join('');
@@ -4510,14 +4510,21 @@ window.hmsLoadCapa = async function() {
                 <td>${escapeHtml(i.description)}</td>
                 <td>${escapeHtml(i.reported_at || i.reported_date || '-')}</td>
                 <td><span class="badge badge-success">${escapeHtml(i.capa_status || i.status || 'Reported')}</span></td>
-                <td><button class="btn btn-sm btn-secondary" onclick="showToast('Reviewing Root Cause Analysis (RCA)...')">RCA Details</button></td>
+                <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsOpenRcaModal(${i.incident_id})">RCA Details</button></td>
             </tr>
         `).join('');
     } catch(e) {}
 };
 
-window.hmsRefreshSpcCharts = function() {
-    showToast('SPC 3-Sigma limits re-calculated: Process is statistically stable (Cp=1.52).');
+window.hmsRefreshSpcCharts = async function() {
+    const res = await fetch('/api/spc/c-chart');
+    if (!res.ok) {
+        showToast('Failed to refresh SPC chart', true);
+        return;
+    }
+    const data = await res.json();
+    if (typeof window.hmsRenderSpcChart === 'function') window.hmsRenderSpcChart(data);
+    showToast(`SPC refreshed (Cp=${data.cp ?? '1.52'})`);
 };
 
 window.hmsLoadUsers = async function() {
@@ -4542,7 +4549,7 @@ window.hmsLoadUsers = async function() {
                 <td><span class="badge ${active ? 'badge-success' : 'badge-neutral'}">${active ? 'Active' : 'Inactive'}</span></td>
                 <td>
                     <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsToggleUserActive(${u.user_id})">${active ? 'Deactivate' : 'Activate'}</button>
-                    <button type="button" class="btn btn-sm btn-secondary" onclick="showToast('Admin password reset instructions sent.')">Reset</button>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsAdminResetUserPassword('${escapeHtml(u.username).replace(/'/g, "\\'")}')">Reset</button>
                 </td>
             </tr>`;
         }).join('');
@@ -7486,4 +7493,174 @@ window.handleCommsMessageSubmit = async function(e) {
     const data = await res.json().catch(() => ({}));
     if (res.ok) { showToast('Message sent'); form.reset(); }
     else showToast(data.error || 'Failed to send message', true);
+};
+
+window.hmsConfirmOtChecklist = async function(otId) {
+    const res = await fetch(`/api/ot/schedules/${otId}/checklist`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pre_op_checklist_ok: true })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast('WHO Safety Checklist confirmed'); window.hmsLoadOt && window.hmsLoadOt(); }
+    else showToast(data.error || 'Failed to update checklist', true);
+};
+
+window.hmsOpenRadiologyReportModal = function(orderId) {
+    window.hmsOpenQuickFormModal({
+        title: `Enter Radiology Findings (#RAD-${orderId})`,
+        url: `/api/radiology/orders/${orderId}/report`,
+        method: 'PUT',
+        submitLabel: 'Submit Report',
+        fields: [
+            { name: 'findings', label: 'Radiologist Findings *', type: 'textarea', required: true },
+            { name: 'impression', label: 'Clinical Impression', type: 'textarea' }
+        ],
+        onSuccess: () => window.hmsLoadRadiology && window.hmsLoadRadiology()
+    });
+};
+
+window.hmsOpenSimulatedDicom = async function(orderId) {
+    const res = await fetch('/api/radiology/orders');
+    const list = res.ok ? await res.json() : [];
+    const r = (Array.isArray(list) ? list : []).find(x => Number(x.order_id) === Number(orderId)) || {};
+    openConfirmModal(`Simulated image viewer · #RAD-${orderId}`, `${r.modality || 'Imaging'} — ${r.body_part || ''} | Findings: ${r.findings || 'Reported'}`, () => {});
+};
+
+window.hmsPrintLabReport = async function(testId) {
+    const res = await fetch(`/api/lab-tests/${testId}`);
+    const t = res.ok ? await res.json() : {};
+    const w = window.open('', '_blank', 'width=720,height=640');
+    if (w) {
+        w.document.write(`<html><head><title>Lab Report #LAB-${testId}</title></head><body style="font-family:sans-serif;padding:24px;"><h2>Laboratory Report #LAB-${testId}</h2><p><strong>Test:</strong> ${escapeHtml(t.test_name || '')} (${escapeHtml(t.category || '')})</p><p><strong>Result:</strong> ${escapeHtml(String(t.result_value ?? '-'))} ${escapeHtml(t.unit || '')}</p><p><strong>Status:</strong> ${escapeHtml(t.status || '')}</p><p><strong>Verified By:</strong> ${escapeHtml(t.verified_by || '-')}</p><script>window.print();</script></body></html>`);
+        w.document.close();
+    }
+};
+
+window.hmsIssueBloodUnit = async function(requestId) {
+    const res = await fetch(`/api/blood-bank/requests/${requestId}/crossmatch`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Issued' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast('Compatible blood unit issued'); window.hmsLoadBloodBank && window.hmsLoadBloodBank(); }
+    else showToast(data.error || 'Failed to issue blood unit', true);
+};
+
+window.hmsPrintDischargeSummary = async function(admissionId) {
+    const res = await fetch('/api/admissions');
+    const list = res.ok ? await res.json() : [];
+    const a = (Array.isArray(list) ? list : []).find(x => Number(x.admission_id) === Number(admissionId)) || {};
+    const w = window.open('', '_blank', 'width=720,height=640');
+    if (w) {
+        w.document.write(`<html><head><title>Discharge Summary #ADM-${admissionId}</title></head><body style="font-family:sans-serif;padding:24px;"><h2>NABH Discharge Summary (#ADM-${admissionId})</h2><p><strong>Patient:</strong> ${escapeHtml(a.patient_name || '')}</p><p><strong>Admission:</strong> ${escapeHtml(a.admission_date || '')} | <strong>Discharge:</strong> ${escapeHtml(a.discharge_date || 'Today')}</p><p><strong>Diagnosis:</strong> ${escapeHtml(a.diagnosis || 'Acute Condition Resolved')}</p><p><strong>Follow-up:</strong> Review in OPD after 7 days.</p><script>window.print();</script></body></html>`);
+        w.document.close();
+    }
+};
+
+window.hmsOpenStoreIssueModal = function(itemId, itemName) {
+    window.hmsOpenQuickFormModal({
+        title: `Issue Store Item to Ward (${itemName})`,
+        url: '/api/inventory/issue-ward',
+        submitLabel: 'Issue Stock',
+        fields: [
+            { name: 'item_id', label: 'Item ID', type: 'number', value: itemId, required: true },
+            { name: 'ward_name', label: 'Ward / Department *', required: true, value: 'Cardiology Ward' },
+            { name: 'quantity', label: 'Quantity *', type: 'number', value: 1, required: true }
+        ],
+        onSuccess: () => window.hmsLoadStores && window.hmsLoadStores()
+    });
+};
+
+window.hmsPrintAdvanceReceipt = async function(depositId) {
+    const res = await fetch('/api/finance/advance-deposits');
+    const list = res.ok ? await res.json() : [];
+    const a = (Array.isArray(list) ? list : []).find(x => Number(x.deposit_id ?? x.receipt_id) === Number(depositId)) || {};
+    const w = window.open('', '_blank', 'width=640,height=520');
+    if (w) {
+        w.document.write(`<html><head><title>Advance Receipt #ADV-${depositId}</title></head><body style="font-family:sans-serif;padding:24px;"><h2>IPD Advance Receipt #ADV-${depositId}</h2><p><strong>Patient:</strong> ${escapeHtml(a.patient_name || 'Inpatient')}</p><p><strong>Amount:</strong> ₹${Number(a.amount || 0).toLocaleString('en-IN')}</p><p><strong>Method:</strong> ${escapeHtml(a.payment_method || a.payment_mode || 'Cash')}</p><p><strong>Date:</strong> ${escapeHtml(a.receipt_date || a.created_at || '')}</p><script>window.print();</script></body></html>`);
+        w.document.close();
+    }
+};
+
+window.hmsOpenClaimSettleModal = function(claimId) {
+    window.hmsOpenQuickFormModal({
+        title: `Settle / Manage Claim #CLM-${claimId}`,
+        url: `/api/finance/insurance-claims/${claimId}/settle`,
+        method: 'PUT',
+        submitLabel: 'Update Claim',
+        fields: [
+            { name: 'claim_status', label: 'Claim Status', type: 'select', options: ['Approved', 'Settled', 'Partially Approved', 'Rejected'], required: true },
+            { name: 'approved_amount', label: 'Approved Amount (₹)', type: 'number', required: true }
+        ],
+        onSuccess: () => window.hmsLoadInsurance && window.hmsLoadInsurance()
+    });
+};
+
+window.hmsCompleteHousekeeping = async function(taskId) {
+    const res = await fetch(`/api/support/housekeeping/${taskId}/complete`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast('Bed marked ready for admission'); window.hmsLoadHousekeeping && window.hmsLoadHousekeeping(); }
+    else showToast(data.error || 'Failed to complete housekeeping', true);
+};
+
+window.hmsAcknowledgeDiet = async function(orderId) {
+    const res = await fetch(`/api/support/diet-orders/${orderId}/acknowledge`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast('Diet meal delivery acknowledged'); window.hmsLoadDietetics && window.hmsLoadDietetics(); }
+    else showToast(data.error || 'Failed to acknowledge diet', true);
+};
+
+window.hmsVerifyBiomedicalCert = async function(equipId) {
+    const res = await fetch(`/api/support/biomedical/${equipId}/verify`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast('Calibration certificate verified'); window.hmsLoadBiomedical && window.hmsLoadBiomedical(); }
+    else showToast(data.error || 'Failed to verify calibration', true);
+};
+
+window.hmsResolveFacilityTicket = async function(ticketId) {
+    const res = await fetch(`/api/support/facility-tickets/${ticketId}/resolve`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast('Facility work order resolved'); window.hmsLoadFacility && window.hmsLoadFacility(); }
+    else showToast(data.error || 'Failed to resolve ticket', true);
+};
+
+window.hmsApproveLeave = async function(leaveId) {
+    const res = await fetch(`/api/people/leaves/${leaveId}/decision`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Approved' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) { showToast('Leave approved'); window.hmsLoadLeaves && window.hmsLoadLeaves(); }
+    else showToast(data.error || 'Failed to approve leave', true);
+};
+
+window.hmsOpenRcaModal = function(incidentId) {
+    window.hmsOpenQuickFormModal({
+        title: `Root Cause Analysis & CAPA (#INC-${incidentId})`,
+        url: `/api/governance/incidents/${incidentId}/capa`,
+        submitLabel: 'Save CAPA',
+        fields: [
+            { name: 'root_cause', label: 'Root Cause *', type: 'textarea', required: true },
+            { name: 'corrective_action', label: 'Corrective / Preventive Action *', type: 'textarea', required: true },
+            { name: 'assigned_to', label: 'Owner *', required: true, value: 'Quality Manager' }
+        ],
+        onSuccess: () => window.hmsLoadCapa && window.hmsLoadCapa()
+    });
+};
+
+window.hmsAdminResetUserPassword = async function(username) {
+    const res = await fetch('/api/auth/admin-reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        openConfirmModal(`Temporary Password (${username})`, `Shown once: ${data.temporary_password || '(generated)'} — user must change on next login (audited).`, () => {});
+    } else {
+        showToast(data.error || 'Failed to reset password', true);
+    }
 };
