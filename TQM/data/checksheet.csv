@@ -1,41 +1,41 @@
-date,module,error_category,count,remarks
-2026-10-04,Patient Registration,Data Entry,5,Phone numbers entered without +91 prefix; format rejected by PhoneMaskEntry post-fix
-2026-10-04,Patient Registration,Data Entry,3,Blood group entered as free text (e.g. 'b positive'); fixed by Combobox enforcement
-2026-10-04,Appointments,Data Entry,2,Patient name typed incorrectly causing duplicate record; intercepted by AutocompleteEntry
-2026-10-05,Patient Registration,Validation,4,Date of birth field accepted future dates; validator updated to reject DOB > today
-2026-10-05,Billing,Validation,3,Total bill amount manually overridden by user; auto-calc enforced, field set read-only
-2026-10-05,Rooms/Wards,Data Entry,2,Room number duplicated on re-entry; UNIQUE constraint now enforced at DB level
-2026-10-06,Appointments,UI,2,Delete appointment button triggered without confirmation; ConfirmDialog integrated
-2026-10-06,Patient Registration,UI,1,Record updated without confirmation prompt; ConfirmDialog now required for all UPDATE ops
-2026-10-06,Pharmacy,Validation,3,Medicine quantity entered as negative value; validator now enforces qty >= 1
-2026-10-07,Billing,Business Logic,2,Bill total computed incorrectly when medicine charges were null; null coerced to 0.0
-2026-10-07,Pharmacy,Data Entry,1,Medicine name saved with leading/trailing spaces causing search mismatch; strip() added
-2026-10-08,Audit Log,Validation,1,Audit entry missing record_id for one DELETE action; log_audit() call corrected in model
-2026-10-08,Staff,Data Entry,1,Staff shift entered as free text ('morning'); fixed by read-only Combobox binding
-2026-10-09,Appointments,Validation,2,Doctor double-booking not prevented; slot conflict checker implemented in appointment model
-2026-10-10,Patient Registration,Validation,1,Allergy field accepted free text; now restricted to predefined ALLERGIES list in config
-2026-11-20,Security,Security & Auth,3,Unsalted SHA-256 hashes and missing CSRF token protection on web API routes; upgraded to Werkzeug salted hashes and CSRF middleware
-2026-11-21,Appointments,Concurrency & Data Integrity,4,Doctor schedule double-booking possible in race condition; resolved with partial UNIQUE index and BEGIN IMMEDIATE
-2026-11-22,Lab Workflow,Business Logic & Compliance,3,Lab samples collected and processed prior to bill payment; enforced strict state machine and SR-LAB-05 poka-yoke
-2026-11-23,Lab Workflow,Clinical Safety,2,Lab test results released without pathologist verification; blocked release until verified_at and verified_by recorded
-2026-11-24,Patient Identity,Data Entry & Duplicate,3,Duplicate patients created without cross-check; implemented server-side fuzzy match (name+DOB/phone) with HTTP 409 and masked entries
-2026-11-25,Operational Reporting,Data Visibility & SLA,2,Absence of automated timestamp KPI tracking for OPD waiting times and Lab TAT; built timestamp-derived KPI engine
-2026-12-04,App Shell Navigation,UI Layout Defect,1,Duplicate sidebar toggle button rendered in index.html instead of single header toggle
-2026-12-04,Extended Services & Ops UI,Broken API Integration,1,Frontend module loaders called 15 unprefixed/missing API routes (/api/visitors /api/icu /api/radiology /api/transfers /api/advances /api/insurance /api/housekeeping /api/dietetics /api/ambulance /api/biomedical /api/facility /api/rosters /api/leaves /api/capa /api/patient-portal/my-records) resulting in 404 console errors
-2026-12-04,RBAC & Cross-Module Loaders,Authorization & JS Error,1,Cross-module background fetches and audit route permission gaps (5 endpoints) caused HTTP 403 and uncaught TypeError in audit log renderer
-2026-12-04,Patient Feedback Form,Validation Gap,1,feedbackForm comments textarea lacked required attribute permitting blank complaint/feedback submission
-2026-12-04,Search & Filter Controls,Accessibility Defect,1,Six visible table search and filter inputs lacked programmatic label or aria-label attributes
-2026-12-04,Operational Tables,Empty State UX,1,Six table bodies (triageTableBody otTableBody defects-table-body dischargeSummariesTableBody bloodRequestsTableBody staff-table-body) rendered zero rows without a visible empty-state indicator
-2026-12-04,RBAC Permissions,Privilege Creep,1,System Administrator held coarse inpatient/opd/formulary/support/mortuary/cssd write grants outside IT administration scope
-2026-12-04,Clinical Role Separation,Over-Broad Clinical Grant,1,Nurse shared coarse clinical:create permission allowing SOAP note and prescription API calls instead of Nursing Station-only rights
-2026-12-04,Record-Level Access,Missing Row Scope,1,Patient vitals and encounter GET endpoints lacked department/ward/patient scope enforcement allowing out-of-scope ID lookups
-2026-12-04,Prescriptions & Orders,Wrong Author Attribution,1,Prescription and encounter endpoints accepted client-supplied doctor_id instead of deriving author from logged-in session
-2026-12-04,Doctor & Master Tables,Duplicate Records,1,Missing UNIQUE index on doctors(full_name department) allowed duplicate doctor entries in booking dropdowns
-2026-12-04,Demo Database Hygiene,Test Data Pollution,1,Playwright UX and role tests initialized and wrote UX Audit Patient rows directly into src/database/hms.db instead of temp HMS_DB_PATH
-2026-12-04,UI Permission Trimming,Over-Broad UI Surface,1,Sidebar items form-cards and My Tasks shortcuts used display:none or generic fallbacks exposing Radiologist/Owner/Lab/Vendor/Admin to 403 tabs and forms
-2026-12-04,Dashboard & Search UI,Unauthorized Cross-Links,1,Global Patient Search and Dashboard Audit/Backup cards were visible to roles lacking patient or log permissions
-2026-12-04,Receptionist Role Scope,Over-Trimmed Permissions,1,Receptionist lacked opd_desk.checkin and opd_desk.queue.view while health-packages/referrals leaked into sidebar and My Tasks lacked Issue visitor pass
-2026-12-04,Dashboard Quick-Links,Unfiltered Workspace Links,1,renderRoleWorkspace rendered role quick-link cards without filtering against ROLE_FINE_PERMISSIONS
-2026-12-05,RBAC Enforcement,Legacy Module-Level Bypass,159,Legacy @require_permission decorators and coarse ROLE_FINE_PERMISSIONS allowed cross-domain mutations (159 audit failures reduced to 0)
-2026-12-05,Patient & Appointment Deletion,Hard Delete Exposure,2,DELETE /patients/<id> and DELETE /appointments/<id> bypassed SoD soft-deactivation and mandatory cancellation reason
-2026-12-05,Scope Enforcement,Fail-Open Default,1,get_user_scope and Nurse patient scope allowed fallback access when ward/assignment was absent
+date,module,error_category,count,remarks,defect_type
+2026-10-04,Patient Registration,Data Entry,5,Phone numbers entered without +91 prefix; format rejected by PhoneMaskEntry post-fix,operational_data_entry
+2026-10-04,Patient Registration,Data Entry,3,Blood group entered as free text (e.g. 'b positive'); fixed by Combobox enforcement,operational_data_entry
+2026-10-04,Appointments,Data Entry,2,Patient name typed incorrectly causing duplicate record; intercepted by AutocompleteEntry,operational_data_entry
+2026-10-05,Patient Registration,Validation,4,Date of birth field accepted future dates; validator updated to reject DOB > today,operational_data_entry
+2026-10-05,Billing,Validation,3,Total bill amount manually overridden by user; auto-calc enforced, field set read-only,operational_data_entry
+2026-10-05,Rooms/Wards,Data Entry,2,Room number duplicated on re-entry; UNIQUE constraint now enforced at DB level,operational_data_entry
+2026-10-06,Appointments,UI,2,Delete appointment button triggered without confirmation; ConfirmDialog integrated,operational_data_entry
+2026-10-06,Patient Registration,UI,1,Record updated without confirmation prompt; ConfirmDialog now required for all UPDATE ops,operational_data_entry
+2026-10-06,Drug Formulary,Validation,3,Medicine quantity entered as negative value; validator now enforces qty >= 1,operational_data_entry
+2026-10-07,Billing,Business Logic,2,Bill total computed incorrectly when medicine charges were null; null coerced to 0.0,operational_data_entry
+2026-10-07,Drug Formulary,Data Entry,1,Medicine name saved with leading/trailing spaces causing search mismatch; strip() added,operational_data_entry
+2026-10-08,Audit Log,Validation,1,Audit entry missing record_id for one DELETE action; log_audit() call corrected in model,operational_data_entry
+2026-10-08,Staff,Data Entry,1,Staff shift entered as free text ('morning'); fixed by read-only Combobox binding,operational_data_entry
+2026-10-09,Appointments,Validation,2,Doctor double-booking not prevented; slot conflict checker implemented in appointment model,operational_data_entry
+2026-10-10,Patient Registration,Validation,1,Allergy field accepted free text; now restricted to predefined ALLERGIES list in config,operational_data_entry
+2026-11-20,Security,Security & Auth,3,Unsalted SHA-256 hashes and missing CSRF token protection on web API routes; upgraded to Werkzeug salted hashes and CSRF middleware,software_audit
+2026-11-21,Appointments,Concurrency & Data Integrity,4,Doctor schedule double-booking possible in race condition; resolved with partial UNIQUE index and BEGIN IMMEDIATE,software_audit
+2026-11-22,Lab Workflow,Business Logic & Compliance,3,Lab samples collected and processed prior to bill payment; enforced strict state machine and SR-LAB-05 poka-yoke,software_audit
+2026-11-23,Lab Workflow,Clinical Safety,2,Lab test results released without pathologist verification; blocked release until verified_at and verified_by recorded,software_audit
+2026-11-24,Patient Identity,Data Entry & Duplicate,3,Duplicate patients created without cross-check; implemented server-side fuzzy match (name+DOB/phone) with HTTP 409 and masked entries,software_audit
+2026-11-25,Operational Reporting,Data Visibility & SLA,2,Absence of automated timestamp KPI tracking for OPD waiting times and Lab TAT; built timestamp-derived KPI engine,software_audit
+2026-12-04,App Shell Navigation,UI Layout Defect,1,Duplicate sidebar toggle button rendered in index.html instead of single header toggle,software_audit
+2026-12-04,Extended Services & Ops UI,Broken API Integration,1,Frontend module loaders called 15 unprefixed/missing API routes (/api/visitors /api/icu /api/radiology /api/transfers /api/advances /api/insurance /api/housekeeping /api/dietetics /api/ambulance /api/biomedical /api/facility /api/rosters /api/leaves /api/capa /api/patient-portal/my-records) resulting in 404 console errors,software_audit
+2026-12-04,RBAC & Cross-Module Loaders,Authorization & JS Error,1,Cross-module background fetches and audit route permission gaps (5 endpoints) caused HTTP 403 and uncaught TypeError in audit log renderer,software_audit
+2026-12-04,Patient Feedback Form,Validation Gap,1,feedbackForm comments textarea lacked required attribute permitting blank complaint/feedback submission,software_audit
+2026-12-04,Search & Filter Controls,Accessibility Defect,1,Six visible table search and filter inputs lacked programmatic label or aria-label attributes,software_audit
+2026-12-04,Operational Tables,Empty State UX,1,Six table bodies (triageTableBody otTableBody defects-table-body dischargeSummariesTableBody bloodRequestsTableBody staff-table-body) rendered zero rows without a visible empty-state indicator,software_audit
+2026-12-04,RBAC Permissions,Privilege Creep,1,System Administrator held coarse inpatient/opd/formulary/support/mortuary/cssd write grants outside IT administration scope,software_audit
+2026-12-04,Clinical Role Separation,Over-Broad Clinical Grant,1,Nurse shared coarse clinical:create permission allowing SOAP note and prescription API calls instead of Nursing Station-only rights,software_audit
+2026-12-04,Record-Level Access,Missing Row Scope,1,Patient vitals and encounter GET endpoints lacked department/ward/patient scope enforcement allowing out-of-scope ID lookups,software_audit
+2026-12-04,Prescriptions & Orders,Wrong Author Attribution,1,Prescription and encounter endpoints accepted client-supplied doctor_id instead of deriving author from logged-in session,software_audit
+2026-12-04,Doctor & Master Tables,Duplicate Records,1,Missing UNIQUE index on doctors(full_name department) allowed duplicate doctor entries in booking dropdowns,software_audit
+2026-12-04,Demo Database Hygiene,Test Data Pollution,1,Playwright UX and role tests initialized and wrote UX Audit Patient rows directly into src/database/hms.db instead of temp HMS_DB_PATH,software_audit
+2026-12-04,UI Permission Trimming,Over-Broad UI Surface,1,Sidebar items form-cards and My Tasks shortcuts used display:none or generic fallbacks exposing Radiologist/Owner/Lab/Vendor/Admin to 403 tabs and forms,software_audit
+2026-12-04,Dashboard & Search UI,Unauthorized Cross-Links,1,Global Patient Search and Dashboard Audit/Backup cards were visible to roles lacking patient or log permissions,software_audit
+2026-12-04,Receptionist Role Scope,Over-Trimmed Permissions,1,Receptionist lacked opd_desk.checkin and opd_desk.queue.view while health-packages/referrals leaked into sidebar and My Tasks lacked Issue visitor pass,software_audit
+2026-12-04,Dashboard Quick-Links,Unfiltered Workspace Links,1,renderRoleWorkspace rendered role quick-link cards without filtering against ROLE_FINE_PERMISSIONS,software_audit
+2026-12-05,RBAC Enforcement,Legacy Module-Level Bypass,159,Legacy @require_permission decorators and coarse ROLE_FINE_PERMISSIONS allowed cross-domain mutations (159 audit failures reduced to 0),software_audit
+2026-12-05,Patient & Appointment Deletion,Hard Delete Exposure,2,DELETE /patients/<id> and DELETE /appointments/<id> bypassed SoD soft-deactivation and mandatory cancellation reason,software_audit
+2026-12-05,Scope Enforcement,Fail-Open Default,1,get_user_scope and Nurse patient scope allowed fallback access when ward/assignment was absent,software_audit

@@ -38,7 +38,10 @@ This directly justified implementing:
 python sqc/pareto_chart.py
 ```
 
-Output: `sqc/pareto_chart.png`
+Output: `sqc/pareto_chart.png` (`operational_data_entry` defects only).
+
+### Software Audit Pareto (`software_audit` defects)
+All engineering/RBAC/UI audit findings in `TQM/data/checksheet.csv` are tagged `defect_type=software_audit` and plotted separately in `sqc/pareto_software_audit.png` so operational SPC c-chart limits and Six Sigma yield remain strictly unskewed by software audit remediation counts.
 
 ---
 

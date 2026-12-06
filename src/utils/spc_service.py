@@ -29,6 +29,9 @@ def calculate_spc_metrics(csv_path=None):
             for row in reader:
                 if not row:
                     continue
+                dtype = (row.get("defect_type") or "operational_data_entry").strip()
+                if dtype != "operational_data_entry":
+                    continue
                 d = (row.get("date") or "").strip()
                 if not d:
                     continue

@@ -47,7 +47,7 @@ def _ensure_csv_headers():
     files_headers = [
         (AUDIT_LOG_CSV, ["timestamp", "user_id", "role", "module", "action", "record_id", "result", "description"]),
         (ERROR_LOG_CSV, ["timestamp", "error_id", "module", "error_type", "severity", "user_id", "action", "status", "message_reference"]),
-        (CHECKSHEET_CSV, ["date", "module", "error_category", "count", "remarks"]),
+        (CHECKSHEET_CSV, ["date", "module", "error_category", "count", "remarks", "defect_type"]),
         (QUALITY_METRICS_CSV, ["date", "metric_id", "metric_name", "value", "target", "status", "evidence_reference"]),
         (PROCESS_METRICS_CSV, ["timestamp", "phase", "metric", "expected", "actual", "variance", "status"])
     ]

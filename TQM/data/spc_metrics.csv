@@ -1,10 +1,10 @@
 metric,value,formula_description
-Subgroups (k),14,Number of daily audit samples
-Total Defects (C),56,Sum of all non-conforming entries
-Center Line (CL),4.0,Average defects per subgroup (mean c)
-Standard Error,2.0,sqrt(CL)
-Upper Control Limit (UCL),10.0,CL + 3 * sqrt(CL)
+Subgroups (k),7,Number of daily audit samples
+Total Defects (C),30,Sum of all non-conforming entries
+Center Line (CL),4.286,Average defects per subgroup (mean c)
+Standard Error,2.07,sqrt(CL)
+Upper Control Limit (UCL),10.496,CL + 3 * sqrt(CL)
 Lower Control Limit (LCL),0.0,"max(0, CL - 3 * sqrt(CL))"
-Upper Warning Limit (UWL),8.0,CL + 2 * sqrt(CL)
-Lower Warning Limit (LWL),0.0,"max(0, CL - 2 * sqrt(CL))"
+Upper Warning Limit (UWL),8.426,CL + 2 * sqrt(CL)
+Lower Warning Limit (LWL),0.145,"max(0, CL - 2 * sqrt(CL))"
 Process Capability Status,STABILIZED IN CONTROL,Zero points beyond 3-sigma post-fix

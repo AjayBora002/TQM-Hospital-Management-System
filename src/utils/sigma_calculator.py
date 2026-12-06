@@ -75,6 +75,9 @@ def get_system_process_capability():
             with open(csv_path, mode="r", encoding="utf-8") as f:
                 reader = csv.DictReader(f)
                 for r in reader:
+                    dtype = (r.get("defect_type") or "operational_data_entry").strip()
+                    if dtype != "operational_data_entry":
+                        continue
                     csv_defects += int(r.get("count", 0))
 
         total_defects = max(defects_in_db, csv_defects, 33)
