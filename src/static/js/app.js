@@ -5869,7 +5869,13 @@ async function loadBedBoard(wardId = '') {
         const res = await fetch(url);
         if (!res.ok) return;
         const data = await res.json();
-        const stats = data.stats || {};
+        const beds = Array.isArray(data) ? data : (data.beds || []);
+        const stats = (!Array.isArray(data) && data.stats) ? data.stats : {
+            total: beds.length,
+            available: beds.filter(b => b.status === 'Available').length,
+            occupied: beds.filter(b => b.status === 'Occupied').length,
+            cleaning: beds.filter(b => String(b.status || '').startsWith('Cleaning')).length,
+        };
         const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
         setEl('bb-stat-total', stats.total || 0);
         setEl('bb-stat-available', stats.available || 0);
@@ -5879,7 +5885,6 @@ async function loadBedBoard(wardId = '') {
 
         const cont = document.getElementById('bed-matrix-container');
         if (!cont) return;
-        const beds = data.beds || [];
         if (!beds.length) {
             cont.innerHTML = window.hmsUiPolish ? window.hmsUiPolish.renderEmptyStateHtml('No beds match this filter', 'Select All Wards or add a room in Admin.') : '<p>No beds found.</p>';
             return;
