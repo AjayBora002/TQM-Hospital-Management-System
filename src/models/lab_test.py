@@ -253,6 +253,10 @@ def collect_sample(test_id: int, collected_by: str = "phlebotomist", notes: str 
     return update_status(test_id, "Collected", changed_by=collected_by, reason=notes or "Sample collected")
 
 
+def accept_sample(test_id: int, accepted_by: str = "lab_technician", notes: str = ""):
+    return update_status(test_id, "Accepted", changed_by=accepted_by, reason=notes or "Sample received in lab")
+
+
 def verify_result(test_id: int, verified_by: str = "pathologist", notes: str = ""):
     return update_status(test_id, "Verified", changed_by=verified_by, verified_by=verified_by, reason=notes or "Result verified")
 

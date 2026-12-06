@@ -50,6 +50,8 @@ def admit_patient(patient_id: int, room_id: int, admission_date=None, diagnosis=
             raise ValidationError(f"Room #{room_id} not found", field="room_id")
         if r["status"] == "Occupied":
             raise ValidationError(f"Room #{r['room_number']} is currently occupied", field="room_id")
+        if r["status"] == "Isolation":
+            raise ValidationError(f"Room #{r['room_number']} is in Isolation and cannot be allocated", field="room_id")
 
         cursor = conn.cursor()
         now_ts = _now()

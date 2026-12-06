@@ -85,6 +85,13 @@ def create_appointment():
     appt_time = data.get("appt_time")
     status = data.get("status", "Scheduled")
 
+    # Doctor leave check
+    if appointment_model.is_doctor_on_leave(doctor_id, appt_date):
+        return jsonify({
+            "error": "Doctor on leave",
+            "message": "Doctor on leave for the selected date.",
+        }), 409
+
     # Poka-Yoke Check 1: Doctor double-booking prevention
     doc_conflict = appointment_model.has_conflict(doctor_id, appt_date, appt_time)
     if doc_conflict:
@@ -148,6 +155,11 @@ def update_appointment(appointment_id):
 
     # Poka-Yoke Check: Doctor double-booking prevention excluding current appointment
     if status not in ("Cancelled", "No-show"):
+        if appointment_model.is_doctor_on_leave(doctor_id, appt_date):
+            return jsonify({
+                "error": "Doctor on leave",
+                "message": "Doctor on leave for the selected date.",
+            }), 409
         doc_conflict = appointment_model.has_conflict(doctor_id, appt_date, appt_time, exclude_id=appointment_id)
         if doc_conflict:
             return jsonify({

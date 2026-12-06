@@ -264,7 +264,7 @@ CREATE TABLE IF NOT EXISTS lab_tests (
     unit           TEXT NOT NULL,
     ref_min        REAL NOT NULL,
     ref_max        REAL NOT NULL,
-    status         TEXT NOT NULL DEFAULT 'Ordered' CHECK(status IN ('Ordered', 'Billing Pending', 'Paid', 'Sample Pending', 'Collected', 'Processing', 'Verified', 'Released', 'Completed', 'Cancelled', 'Pending')),
+    status         TEXT NOT NULL DEFAULT 'Ordered' CHECK(status IN ('Ordered', 'Billing Pending', 'Paid', 'Sample Pending', 'Collected', 'Accepted', 'Processing', 'Verified', 'Released', 'Completed', 'Cancelled', 'Pending')),
     abnormal_flag  INTEGER NOT NULL DEFAULT 0 CHECK(abnormal_flag IN (0, 1)),
     notes          TEXT,
     sample_collected_at TEXT,

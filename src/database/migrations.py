@@ -732,6 +732,57 @@ def _mig_014_normalized_entities(conn):
                     )
 
 
+def _mig_015_phase2_workflow_states(conn):
+    """
+    Rebuilds lab_tests idempotently if its status CHECK constraint does not yet include 'Accepted'.
+    """
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='lab_tests'").fetchone()
+    if row and row["sql"] and "'Accepted'" not in row["sql"]:
+        cols_info = conn.execute("PRAGMA table_info(lab_tests)").fetchall()
+        col_names = [c["name"] for c in cols_info]
+        col_list = ", ".join(col_names)
+        extra_defs = []
+        for c in cols_info:
+            cname = c["name"]
+            if cname in ("test_id", "patient_id", "doctor_id", "test_name", "category", "result_value",
+                         "unit", "ref_min", "ref_max", "status", "abnormal_flag", "notes",
+                         "sample_collected_at", "verified_by", "verified_at", "bill_id", "created_at", "completed_at"):
+                continue
+            ctype = c["type"] or "TEXT"
+            extra_defs.append(f"{cname} {ctype}")
+        extra_sql = (",\n            " + ",\n            ".join(extra_defs)) if extra_defs else ""
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("DROP TABLE IF EXISTS lab_tests_new")
+        conn.execute(f"""
+            CREATE TABLE lab_tests_new (
+                test_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id     INTEGER NOT NULL,
+                doctor_id      INTEGER NOT NULL,
+                test_name      TEXT NOT NULL,
+                category       TEXT NOT NULL,
+                result_value   REAL,
+                unit           TEXT NOT NULL,
+                ref_min        REAL NOT NULL,
+                ref_max        REAL NOT NULL,
+                status         TEXT NOT NULL DEFAULT 'Ordered' CHECK(status IN ('Ordered', 'Billing Pending', 'Paid', 'Sample Pending', 'Collected', 'Accepted', 'Processing', 'Verified', 'Released', 'Completed', 'Cancelled', 'Pending')),
+                abnormal_flag  INTEGER NOT NULL DEFAULT 0 CHECK(abnormal_flag IN (0, 1)),
+                notes          TEXT,
+                sample_collected_at TEXT,
+                verified_by    TEXT,
+                verified_at    TEXT,
+                bill_id        INTEGER,
+                created_at     TEXT NOT NULL,
+                completed_at   TEXT{extra_sql},
+                FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
+                FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute(f"INSERT INTO lab_tests_new ({col_list}) SELECT {col_list} FROM lab_tests")
+        conn.execute("DROP TABLE lab_tests")
+        conn.execute("ALTER TABLE lab_tests_new RENAME TO lab_tests")
+        conn.execute("PRAGMA foreign_keys = ON")
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -747,6 +798,7 @@ MIGRATIONS = [
     (12, "012_dedup_doctors_and_masters", _mig_012_dedup_doctors_and_masters),
     (13, "013_patient_soft_delete_and_nurse_assignments", _mig_013_patient_soft_delete_and_nurse_assignments),
     (14, "014_normalized_entities", _mig_014_normalized_entities),
+    (15, "015_phase2_workflow_states", _mig_015_phase2_workflow_states),
 ]
 
 

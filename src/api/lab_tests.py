@@ -94,6 +94,16 @@ def collect_lab_sample(test_id):
     return jsonify({"message": "Sample collected successfully", "lab_test": updated}), 200
 
 
+@lab_tests_bp.route("/lab-tests/<int:test_id>/accept", methods=["POST"])
+@require_any_permission("diagnostics.result.enter", "diagnostics.result.verify", "diagnostics.result.release")
+def accept_lab_sample(test_id):
+    data = request.get_json() or {}
+    user = session.get("username", "lab_technician")
+    notes = data.get("notes", "")
+    updated = lab_model.accept_sample(test_id=test_id, accepted_by=user, notes=notes)
+    return jsonify({"message": "Sample accepted in lab", "lab_test": updated}), 200
+
+
 @lab_tests_bp.route("/lab-tests/<int:test_id>/verify", methods=["POST"])
 @require_permission("diagnostics.result.verify")
 def verify_lab_result(test_id):

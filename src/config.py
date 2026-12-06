@@ -66,8 +66,8 @@ DOCTOR_SPECIALIZATIONS = [
 APPT_STATUS = ["Scheduled", "Confirmed", "Checked-in", "Waiting", "In consultation", "Completed", "Cancelled", "No-show"]
 ROOM_TYPES = ["General Ward", "Semi-Private", "Private", "ICU", "Operation Theatre", "Emergency Observation"]
 # Aligned with NABH & Base Project Guideline: Available -> Reserved -> Occupied -> Cleaning -> Maintenance / Blocked
-ROOM_STATUS = ["Available", "Occupied", "Under Maintenance", "Cleaning / Sanitizing", "Reserved", "Blocked"]
-LAB_ORDER_STATUS = ["Ordered", "Billing Pending", "Paid", "Sample Pending", "Collected", "Processing", "Verified", "Released", "Completed", "Cancelled"]
+ROOM_STATUS = ["Available", "Occupied", "Under Maintenance", "Cleaning / Sanitizing", "Reserved", "Blocked", "Isolation"]
+LAB_ORDER_STATUS = ["Ordered", "Billing Pending", "Paid", "Sample Pending", "Collected", "Accepted", "Processing", "Verified", "Released", "Completed", "Cancelled"]
 STAFF_ROLES = [
     "Nurse", "Head Nurse", "Ward Manager", "Receptionist", "OPD Desk Attendant",
     "Lab Technician", "Radiology Technician", "Cashier", "Ward Boy", "Administrator"

@@ -240,8 +240,43 @@ def get_doctor_slots_from_schedule(doctor_id, appt_date):
         conn.close()
 
 
+def is_doctor_on_leave(doctor_id: int, appt_date: str, conn=None) -> bool:
+    """Returns True if the given doctor has an Approved leave covering appt_date."""
+    if not doctor_id or not appt_date:
+        return False
+    own_conn = conn is None
+    if own_conn:
+        conn = get_connection()
+    try:
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "staff_leaves" not in tbls or "staff" not in tbls:
+            return False
+        doc = conn.execute("SELECT doctor_id, full_name FROM doctors WHERE doctor_id = ?", (int(doctor_id),)).fetchone()
+        if not doc:
+            return False
+        d_date = str(appt_date)[:10]
+        row = conn.execute(
+            """
+            SELECT sl.leave_id
+            FROM staff_leaves sl
+            JOIN staff st ON st.staff_id = sl.staff_id
+            WHERE sl.status = 'Approved'
+              AND sl.start_date <= ? AND sl.end_date >= ?
+              AND LOWER(TRIM(st.full_name)) = LOWER(TRIM(?))
+            LIMIT 1
+            """,
+            (d_date, d_date, doc["full_name"]),
+        ).fetchone()
+        return row is not None
+    finally:
+        if own_conn:
+            conn.close()
+
+
 def get_doctor_available_slots(doctor_id, appt_date):
     """Return status of all schedule slots for a given doctor on a date."""
+    if is_doctor_on_leave(doctor_id, appt_date):
+        return []
     all_slots = get_doctor_slots_from_schedule(doctor_id, appt_date)
     booked = set(get_doctor_booked_slots(doctor_id, appt_date))
     return [

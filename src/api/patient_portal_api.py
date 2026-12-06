@@ -200,6 +200,10 @@ def reschedule_my_appointment(appt_id):
         if appt["status"] in ("Cancelled", "Completed"):
             return jsonify({"error": f"Cannot reschedule appointment with status {appt['status']}"}), 409
 
+        from models import appointment as appointment_model
+        if appointment_model.is_doctor_on_leave(appt["doctor_id"], new_date, conn=conn):
+            return jsonify({"error": "Doctor on leave", "message": "Doctor on leave for the selected date"}), 409
+
         conflict = conn.execute(
             """
             SELECT appt_id FROM appointments

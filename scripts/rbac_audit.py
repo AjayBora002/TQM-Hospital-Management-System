@@ -50,6 +50,7 @@ ONLY_ROLES = {
     "POST /radiology/orders": {"Doctor", "Telemedicine Doctor"},
     "* /radiology/orders/*/report": {"Radiologist"},
     "POST /lab-tests": {"Doctor", "Telemedicine Doctor"},
+    "POST /lab-tests/*/accept": {"Lab Technician"},
     "POST /emergency": {"Doctor", "Nurse", "Receptionist"},
     "POST /certificates": {"Doctor", "Telemedicine Doctor", "MRD Officer"},
     "POST /mlc": {"Doctor", "MRD Officer"},

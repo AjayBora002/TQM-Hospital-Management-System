@@ -143,6 +143,33 @@ def approve_or_reject_leave(leave_id):
         cursor.execute("UPDATE staff_leaves SET status = ?, approved_by = ? WHERE leave_id = ?", (status, user, leave_id))
         if cursor.rowcount == 0:
             return jsonify({"error": "Leave request not found"}), 404
+        if status == "Approved":
+            lrow = conn.execute(
+                "SELECT sl.start_date, sl.end_date, st.full_name FROM staff_leaves sl JOIN staff st ON st.staff_id = sl.staff_id WHERE sl.leave_id = ?",
+                (leave_id,),
+            ).fetchone()
+            if lrow:
+                doc = conn.execute(
+                    "SELECT doctor_id FROM doctors WHERE LOWER(TRIM(full_name)) = LOWER(TRIM(?)) LIMIT 1",
+                    (lrow["full_name"],),
+                ).fetchone()
+                if doc:
+                    appts = conn.execute(
+                        "SELECT appointment_id, appt_date, appt_time FROM appointments "
+                        "WHERE doctor_id = ? AND appt_date BETWEEN ? AND ? AND status NOT IN ('Cancelled', 'No-Show', 'Completed') "
+                        "ORDER BY appt_date, appt_time",
+                        (doc["doctor_id"], lrow["start_date"], lrow["end_date"]),
+                    ).fetchall()
+                    if appts:
+                        from database.db_manager import notify_doctor_by_id
+                        summary = ", ".join(f"#{a['appointment_id']} ({a['appt_date']} {a['appt_time']})" for a in appts[:10])
+                        notify_doctor_by_id(
+                            conn,
+                            doc["doctor_id"],
+                            "Approved Leave — Existing Appointments in Range",
+                            f"Approved leave {lrow['start_date']}..{lrow['end_date']} overlaps {len(appts)} existing appointment(s): {summary}",
+                            link="#appointments",
+                        )
         log_audit(conn, "staff_leaves", leave_id, "UPDATE", f"Leave decision: {status} by {user}", user)
         conn.commit()
         return jsonify({"message": f"Leave {status.lower()} successfully"}), 200

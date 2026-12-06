@@ -4055,6 +4055,8 @@ window.hmsLoadLab = async function() {
                 } else if (['Ordered', 'Billing Pending', 'Pending'].includes(st)) {
                     actionBtn = `<button type="button" class="btn btn-secondary btn-sm" disabled title="SR-LAB-05: Linked bill must be Paid before sample collection">Awaiting billing</button>`;
                 } else if (st === 'Collected') {
+                    actionBtn = `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsAcceptLabSample(${l.test_id})">Receive in lab</button> <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenLabResultEntry(${l.test_id}, '${escapeHtml(l.test_name).replace(/'/g, "\\'")}', '${escapeHtml(l.unit || '')}')">Enter result</button>`;
+                } else if (st === 'Accepted') {
                     actionBtn = `<button type="button" class="btn btn-primary btn-sm" onclick="window.hmsOpenLabResultEntry(${l.test_id}, '${escapeHtml(l.test_name).replace(/'/g, "\\'")}', '${escapeHtml(l.unit || '')}')">Enter result</button>`;
                 } else if (st === 'Processing') {
                     actionBtn = l.result_value !== null && l.result_value !== undefined
@@ -4098,6 +4100,21 @@ window.hmsCollectLabSample = async function(testId) {
         window.hmsLoadLab();
     } catch (_) {
         showToast('Network error collecting sample', true);
+    }
+};
+
+window.hmsAcceptLabSample = async function(testId) {
+    try {
+        const res = await fetch(`/api/lab-tests/${testId}/accept`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            showToast(data.error || 'Cannot receive sample in lab', true);
+            return;
+        }
+        showToast(`Sample received in lab for #LAB-${String(testId).padStart(4, '0')}`);
+        window.hmsLoadLab();
+    } catch (_) {
+        showToast('Network error receiving sample', true);
     }
 };
 
@@ -5849,11 +5866,25 @@ async function loadBedBoard(wardId = '') {
                     <span class="badge ${hmsStatusBadgeClass(b.status)}">${escapeHtml(b.status)}</span>
                 </div>
                 <div style="font-size:12px; color:var(--color-text-muted);">${escapeHtml(b.room_type)} · ${escapeHtml(b.ward_name || 'Ward')}</div>
-                <div style="font-size:13px; font-weight:600; margin-top:4px;">${b.patient_name ? escapeHtml(b.patient_name) : 'Available'}</div>
+                <div style="font-size:13px; font-weight:600; margin-top:4px;">${b.patient_name ? escapeHtml(b.patient_name) : (b.status === 'Isolation' ? 'Isolation (Blocked)' : 'Available')}</div>
+                ${hasFinePerm('inpatient.bed.status_update') && b.status !== 'Occupied' ? `<div style="margin-top:6px;"><button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsToggleIsolationBed(${b.room_id}, '${b.status === 'Isolation' ? 'Available' : 'Isolation'}')">${b.status === 'Isolation' ? 'Clear Isolation' : 'Set Isolation'}</button></div>` : ''}
             </div>
         `).join('');
     } catch (_) {}
 }
+window.hmsToggleIsolationBed = async function(roomId, nextStatus) {
+    try {
+        const res = await fetch(`/api/wards/beds/${roomId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: nextStatus })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to update bed status', true); return; }
+        showToast(`Bed updated to ${nextStatus}`);
+        loadBedBoard();
+    } catch (_) { showToast('Network error updating bed', true); }
+};
 window.loadBedBoard = loadBedBoard;
 
 async function loadCommsData() {

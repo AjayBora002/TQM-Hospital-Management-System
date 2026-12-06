@@ -248,7 +248,8 @@ ROLE_FINE_PERMISSIONS = {
     "CSSD Technician": {"support.cssd.manage", "communication.send"},
     "Infection Control Nurse": {
         "support.infection_control.manage", "support.housekeeping.request",
-        "quality.audit.manage", "quality.view", "inpatient.bed.view", "communication.send",
+        "quality.audit.manage", "quality.view", "inpatient.bed.view",
+        "inpatient.bed.status_update", "communication.send",
     },
     "Patient": {
         "patient_portal.self.view", "patient_portal.self.book",
