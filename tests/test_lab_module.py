@@ -29,6 +29,8 @@ class TestLabModule(unittest.TestCase):
             except Exception:
                 pass
         init_db()
+        cls.p_id = patient_model.add("Pooja Sharma", "Female", "1995-04-12", "B+", "9876543210", "Noida", None, "None")
+        cls.d_id = doctor_model.add("Dr. Vikram Rathore", "General Medicine", "9876543211")
 
     @classmethod
     def tearDownClass(cls):
@@ -39,8 +41,8 @@ class TestLabModule(unittest.TestCase):
                 pass
 
     def setUp(self):
-        self.p_id = patient_model.add("Pooja Sharma", "Female", "1995-04-12", "B+", "9876543210", "Noida", None, "None")
-        self.d_id = doctor_model.add("Dr. Vikram Rathore", "General Medicine", "9876543211")
+        self.p_id = self.__class__.p_id
+        self.d_id = self.__class__.d_id
 
     def test_01_order_lab_test_with_template(self):
         test_id = lab_model.order_test(
