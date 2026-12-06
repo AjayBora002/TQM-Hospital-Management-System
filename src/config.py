@@ -208,7 +208,7 @@ ROLE_LANDING = {
     "HR Admin": "staff",
     "Compliance Officer": "audit",
     "Demo Evaluator": "dashboard",
-    "Vendor Support": "backup",
+    "Vendor Support": "audit",
     "Doctor": "emr",
     "Nurse": "nursing",
     "Ward Manager": "bedboard",
@@ -364,6 +364,7 @@ DASHBOARD_WIDGETS = {
         "defect_pareto",
     ],
     "Demo Evaluator": [
+        "welcome_modules",
         "total_patients",
         "total_doctors",
         "scheduled_appts",

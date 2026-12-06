@@ -202,6 +202,11 @@ def inject_hospital_context():
     }
 
 
+@app.route("/favicon.ico")
+def favicon():
+    return ("", 204)
+
+
 @app.route("/healthz")
 @app.route("/api/healthz")
 def healthz():

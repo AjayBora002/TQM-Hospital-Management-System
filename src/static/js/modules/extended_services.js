@@ -180,21 +180,26 @@ window.hmsLoadTelemedicine = async function() {
             tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">No telemedicine appointments found.</td></tr>';
             return;
         }
-        tbody.innerHTML = list.map(t => `
+        tbody.innerHTML = list.map(t => {
+            const tid = t.telemed_id || t.tele_id;
+            const link = t.platform_link || t.meeting_link || '#';
+            const when = t.appointment_datetime || t.scheduled_time || '';
+            const plat = t.platform || (link.includes('meet') ? 'Google Meet' : 'Video Consult');
+            return `
             <tr>
-                <td>#TEL-${t.tele_id}</td>
+                <td>#TEL-${tid}</td>
                 <td><code>${esc(t.uhid)}</code></td>
                 <td><strong>${esc(t.patient_name)}</strong></td>
                 <td>${esc(t.doctor_name)}</td>
-                <td>${esc(t.scheduled_time)}</td>
-                <td>${esc(t.platform)}</td>
+                <td>${esc(when)}</td>
+                <td>${esc(plat)}</td>
                 <td><span class="badge ${t.status === 'Completed' ? 'badge-success' : 'badge-primary'}">${esc(t.status)}</span></td>
-                <td><a href="${esc(t.meeting_link)}" target="_blank" class="btn btn-sm btn-primary">Join Room</a></td>
+                <td><a href="${esc(link)}" target="_blank" class="btn btn-sm btn-primary">Join Room</a></td>
                 <td>
-                    <button class="btn btn-sm btn-secondary" onclick="window.hmsUpdateTelemedicineStatus(${t.tele_id}, 'Completed')">Mark Done</button>
+                    <button class="btn btn-sm btn-secondary" onclick="window.hmsUpdateTelemedicineStatus(${tid}, 'Completed')">Mark Done</button>
                 </td>
-            </tr>
-        `).join('');
+            </tr>`;
+        }).join('');
     } catch(e) {}
 };
 
@@ -545,20 +550,27 @@ window.hmsLoadCssd = async function() {
             tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">No sterilization cycles found.</td></tr>';
             return;
         }
-        tbody.innerHTML = list.map(c => `
+        tbody.innerHTML = list.map(c => {
+            const passed = (c.chemical_indicator_passed !== undefined)
+                ? Boolean(c.chemical_indicator_passed)
+                : !/fail|positive|reject/i.test(String(c.bio_indicator || c.status || ''));
+            const packs = c.items_count ?? c.set_code ?? c.set_name ?? '1';
+            const when = c.started_at || c.cycle_date || c.created_at || '';
+            const canRelease = passed && c.status !== 'Released';
+            return `
             <tr>
                 <td>#CYCLE-${c.cycle_id}</td>
                 <td><strong>${esc(c.autoclave_id)}</strong></td>
                 <td>${esc(c.cycle_type)}</td>
-                <td>${c.items_count} packs</td>
-                <td><span class="badge ${c.chemical_indicator_passed ? 'badge-success' : 'badge-danger'}">${c.chemical_indicator_passed ? 'Passed (Class 5)' : 'Failed (Reject)'}</span></td>
-                <td><small>${esc(c.started_at)}</small></td>
+                <td>${esc(String(packs))} ${typeof packs === 'number' ? 'packs' : ''}</td>
+                <td><span class="badge ${passed ? 'badge-success' : 'badge-danger'}">${passed ? 'Passed (Class 5)' : 'Failed (Reject)'}</span></td>
+                <td><small>${esc(when)}</small></td>
                 <td><span class="badge ${c.status === 'Released' ? 'badge-success' : 'badge-primary'}">${esc(c.status)}</span></td>
                 <td>
-                    <button class="btn btn-sm btn-secondary" onclick="window.hmsUpdateCssdStatus(${c.cycle_id}, 'Released')">Release Packs</button>
+                    ${canRelease ? `<button class="btn btn-sm btn-secondary" onclick="window.hmsUpdateCssdStatus(${c.cycle_id}, 'Released')">Release Packs</button>` : '-'}
                 </td>
-            </tr>
-        `).join('');
+            </tr>`;
+        }).join('');
     } catch(e) {}
 };
 
@@ -665,21 +677,27 @@ window.hmsLoadMortuary = async function() {
             tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">No mortuary entries found.</td></tr>';
             return;
         }
-        tbody.innerHTML = list.map(m => `
+        tbody.innerHTML = list.map(m => {
+            const mid = m.case_id || m.entry_id;
+            const dname = m.patient_name || m.deceased_name || '-';
+            const chamber = m.freezer_number || m.cold_chamber_no || '-';
+            const dt = m.date_time_of_death || m.received_at || m.created_at || '';
+            const relTo = m.claimant_name || m.released_to || 'In Chamber';
+            return `
             <tr>
-                <td>#MOR-${m.entry_id}</td>
+                <td>#MOR-${mid}</td>
                 <td><code>${esc(m.deceased_uhid)}</code></td>
-                <td><strong>${esc(m.deceased_name)}</strong></td>
+                <td><strong>${esc(dname)}</strong></td>
                 <td><small>${esc(m.cause_of_death)}</small></td>
-                <td><strong>${esc(m.cold_chamber_no)}</strong></td>
-                <td><small>${esc(m.received_at)}</small></td>
+                <td><strong>${esc(chamber)}</strong></td>
+                <td><small>${esc(dt)}</small></td>
                 <td><span class="badge ${m.status === 'Released' ? 'badge-secondary' : 'badge-danger'}">${esc(m.status)}</span></td>
-                <td>${esc(m.released_to || 'In Chamber')}</td>
+                <td>${esc(relTo)}</td>
                 <td>
-                    <button class="btn btn-sm btn-secondary" onclick="window.hmsUpdateMortuaryStatus(${m.entry_id}, 'Released', 'Next of Kin / Police Clearance')">Release</button>
+                    ${m.status !== 'Released' ? `<button class="btn btn-sm btn-secondary" onclick="window.hmsUpdateMortuaryStatus(${mid}, 'Released', 'Next of Kin / Police Clearance')">Release</button>` : '-'}
                 </td>
-            </tr>
-        `).join('');
+            </tr>`;
+        }).join('');
     } catch(e) {}
 };
 
@@ -850,22 +868,27 @@ window.hmsLoadInfectionControl = async function() {
             tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">No active HAI surveillance cases found.</td></tr>';
             return;
         }
-        tbody.innerHTML = list.map(i => `
+        tbody.innerHTML = list.map(i => {
+            const hid = i.surveillance_id || i.case_id;
+            const iso = Boolean(i.isolation_flag ?? i.isolation_required);
+            const lvl = i.alert_level || i.status || 'Active';
+            const dt = i.onset_date || i.reported_at || i.created_at || '';
+            return `
             <tr>
-                <td>#HAI-${i.case_id}</td>
+                <td>#HAI-${hid}</td>
                 <td><code>${esc(i.uhid)}</code></td>
                 <td><strong>${esc(i.patient_name)}</strong></td>
                 <td>${esc(i.ward_name)}</td>
                 <td><span class="badge badge-warning">${esc(i.infection_type)}</span></td>
                 <td><em>${esc(i.organism_isolated || 'Pending Culture')}</em></td>
-                <td><span class="badge ${i.isolation_required ? 'badge-danger' : 'badge-secondary'}">${i.isolation_required ? 'Isolation Active' : 'Standard'}</span></td>
-                <td><span class="badge ${i.alert_level === 'High' ? 'badge-danger' : 'badge-warning'}">${esc(i.alert_level)}</span></td>
-                <td><small>${esc(i.reported_at)}</small></td>
+                <td><span class="badge ${iso ? 'badge-danger' : 'badge-secondary'}">${iso ? 'Isolation Active' : 'Standard'}</span></td>
+                <td><span class="badge ${lvl === 'High' ? 'badge-danger' : 'badge-warning'}">${esc(lvl)}</span></td>
+                <td><small>${esc(dt)}</small></td>
                 <td>
-                    <button class="btn btn-sm btn-secondary" onclick="window.hmsUpdateInfectionStatus(${i.case_id}, 'Resolved')">Resolve</button>
+                    <button class="btn btn-sm btn-secondary" onclick="window.hmsUpdateInfectionStatus(${hid}, 'Resolved')">Resolve</button>
                 </td>
-            </tr>
-        `).join('');
+            </tr>`;
+        }).join('');
     } catch(e) {}
 };
 

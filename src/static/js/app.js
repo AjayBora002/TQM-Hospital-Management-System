@@ -2445,9 +2445,10 @@ function applyRolePermissions(role, permissions) {
     // Enforce max 7 visible items per group and remove empty section headers/groups from DOM
     document.querySelectorAll('.sidebar-section-header').forEach(header => {
         const groupKey = header.getAttribute('data-group');
-        const groupEl = document.querySelector(`.sidebar-group[data-module="${groupKey}"]`);
+        const nextEl = (header.nextElementSibling && header.nextElementSibling.classList.contains('sidebar-group')) ? header.nextElementSibling : null;
+        const groupEl = nextEl || document.querySelector(`.sidebar-group[data-module="${groupKey}"]`);
         if (groupEl) {
-            const visibleItems = Array.from(groupEl.querySelectorAll('.nav-item'));
+            const visibleItems = Array.from(groupEl.querySelectorAll('.nav-item')).filter(el => el.style.display !== 'none');
             visibleItems.forEach((item, idx) => {
                 if (idx >= 7) item.style.display = 'none';
             });
@@ -2458,6 +2459,8 @@ function applyRolePermissions(role, permissions) {
                 header.style.display = 'flex';
                 groupEl.style.display = 'block';
             }
+        } else {
+            header.remove();
         }
     });
 
@@ -2560,6 +2563,11 @@ function applyRolePermissions(role, permissions) {
 
     syncModuleLayoutState();
 }
+
+function hasFinePerm(p) {
+    return Array.isArray(window.currentFinePermissions) && window.currentFinePermissions.includes(p);
+}
+window.hasFinePerm = hasFinePerm;
 
 function hasModulePermission(permissions, moduleKey, action = 'create') {
     const actions = permissions && permissions[moduleKey];
@@ -4122,14 +4130,17 @@ window.hmsLoadBloodBank = async function() {
         const inv = await invRes.json();
         const invTbody = document.getElementById('bloodInventoryTableBody');
         if (invTbody) {
-            invTbody.innerHTML = inv.map(i => `
+            invTbody.innerHTML = inv.map(i => {
+                const comp = i.component_type || i.component || 'Whole Blood';
+                const units = i.units_available ?? 1;
+                return `
                 <tr>
-                    <td><strong style="color:#b91c1c;">${i.blood_group}</strong></td>
-                    <td>${i.component}</td>
-                    <td><span class="badge ${i.units_available > 5 ? 'badge-success' : 'badge-danger'}">${i.units_available} Units</span></td>
-                    <td style="font-size:12px; color:#64748b;">35 Days</td>
-                </tr>
-            `).join('');
+                    <td><strong style="color:#b91c1c;">${escapeHtml(i.blood_group || '-')}</strong></td>
+                    <td>${escapeHtml(comp)}</td>
+                    <td><span class="badge ${units > 5 ? 'badge-success' : 'badge-danger'}">${units} Units</span></td>
+                    <td style="font-size:12px; color:#64748b;">${escapeHtml(i.expiry_date || '35 Days')}</td>
+                </tr>`;
+            }).join('');
         }
 
         const reqRes = await fetch('/api/blood-bank/requests');
@@ -4984,10 +4995,7 @@ window.hmsVerifyBackup = async function(filename) {
 window.hmsLoadHospitalProfile && window.hmsLoadHospitalProfile();
 
 window.hmsRefreshPatientPortal = async function() {
-    if (window.hmsModules?.patient_portal?.loadPatientPortalDashboard) {
-        return window.hmsModules.patient_portal.loadPatientPortalDashboard();
-    }
-    if (!hasModulePermission(currentPermissions, 'patient_portal', 'view')) {
+    if (!hasFinePerm('patient_portal.self.view')) {
         const el = document.getElementById('portalAppointmentsList');
         if (el) el.innerText = 'Please sign in with a patient account to view personal records.';
         return;
@@ -5199,7 +5207,7 @@ function renderRoleWorkspace(user) {
 
     const specs = {
         'Doctor': {
-            title: `Clinical Command · Dr. ${user.full_name || user.username}`,
+            title: `Clinical Command · ${/^Dr\./i.test(user.full_name || '') ? '' : 'Dr. '}${user.full_name || user.username}`,
             sub: 'OPD Queue · Diagnostic Orders · Vitals & EMR',
             status: 'Active On Duty',
             tone: 'badge-success',
@@ -5454,6 +5462,37 @@ function renderRoleWorkspace(user) {
                 ['rosters', 'Shift Rosters', 'Scheduling', 'Manage department shift rosters →'],
                 ['nurse-assignments', 'Nurse Assignments', 'Coverage', 'Assign nurses to doctors & shifts →'],
                 ['payroll', 'Payroll', 'Compensation', 'Process monthly staff payroll →']
+            ]
+        },
+        'Radiologist': {
+            title: `Radiology & PACS · ${user.full_name || user.username}`,
+            sub: 'Imaging Worklist · Diagnostic Reporting · Scoped Patients',
+            status: 'Radiology Active',
+            tone: 'badge-info',
+            cards: [
+                ['radiology', 'Radiology & PACS', 'Imaging Queue', 'Review imaging orders and submit reports →'],
+                ['patients', 'Patients', 'Scoped Patients', 'View imaging-ordered patient profiles →']
+            ]
+        },
+        'Vendor Support': {
+            title: `L3 Vendor Diagnostics · ${user.full_name || user.username}`,
+            sub: 'System Audit Logs · Time-Limited Support Session',
+            status: 'Support Session',
+            tone: 'badge-warning',
+            cards: [
+                ['audit', 'Audit Trail', 'System Logs', 'Inspect diagnostic and error audit logs →']
+            ]
+        },
+        'Demo Evaluator': {
+            title: `TQM Evaluation Tour · ${user.full_name || user.username}`,
+            sub: 'Read-Only Walkthrough · Zero Write Mutations Allowed',
+            status: 'Read-Only Evaluator',
+            tone: 'badge-neutral',
+            cards: [
+                ['patients', 'Patients & UHID', 'Directory', 'Browse master patient index →'],
+                ['appointments', 'Appointments', 'Schedule', 'Inspect clinical scheduling →'],
+                ['bedboard', 'Bed Board', 'Ward Matrix', 'Inspect real-time bed occupancy →'],
+                ['audit', 'Audit Trail', 'Traceability', 'Verify immutable audit logs →']
             ]
         }
     };
