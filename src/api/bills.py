@@ -312,6 +312,17 @@ def collect_consultation_fee():
             (appt["patient_id"], int(appt_id), inv_no, fee, fee, payment_mode, f"OPD Consultation - {appt['doctor_name']} {ref}".strip(), now_iso),
         )
         bid = cur.lastrowid
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "bill_items" in tbls:
+            conn.execute(
+                "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) VALUES (?, NULL, 'Consultation', ?, 1, ?, ?)",
+                (bid, f"OPD Consultation - {appt['doctor_name']}", fee, fee),
+            )
+        if "payments" in tbls:
+            conn.execute(
+                "INSERT INTO payments (bill_id, amount, method, reference, status, paid_at, received_by, created_at) VALUES (?, ?, ?, ?, 'Paid', ?, ?, ?)",
+                (bid, fee, payment_mode, inv_no, now_iso, actor, now_iso),
+            )
         log_audit(conn, "bills", bid, "INSERT", f"Front-desk consultation fee {inv_no}: Rs.{fee:.2f} via {payment_mode} (Appt #{appt_id})", actor)
         conn.commit()
         return jsonify({"message": "Consultation fee collected", "bill_id": bid, "invoice_no": inv_no, "amount": fee, "receipt_ready": True}), 201
@@ -323,8 +334,29 @@ def collect_consultation_fee():
 @require_permission("billing.payment.take")
 def update_bill_status(bill_id):
     data = request.json or {}
-    bill_model.update_status(bill_id, data.get("payment_status", "Paid"))
+    bill_model.update_status(
+        bill_id,
+        data.get("payment_status", "Paid"),
+        payment_method=data.get("payment_method"),
+        performed_by=session.get("username", "cashier"),
+        reference=data.get("reference", ""),
+    )
     return jsonify({"status": "updated"})
+
+
+@bills_bp.route("/bills/<int:bill_id>/payments", methods=["POST"])
+@require_permission("billing.payment.take")
+def record_bill_payment(bill_id):
+    data = request.get_json() or {}
+    payment, bill_status = bill_model.record_payment(
+        bill_id=bill_id,
+        amount=float(data.get("amount") or 0),
+        method=(data.get("method") or data.get("payment_method") or "Cash").strip(),
+        reference=(data.get("reference") or "").strip(),
+        received_by=session.get("username", "cashier"),
+        idempotency_key=data.get("idempotency_key"),
+    )
+    return jsonify({"payment": payment, "payment_status": bill_status}), 201
 
 
 @bills_bp.route("/bills/<int:bill_id>", methods=["DELETE"])

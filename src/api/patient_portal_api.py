@@ -244,6 +244,20 @@ def pay_my_bill(bill_id):
             "UPDATE bills SET payment_status = 'Paid', payment_method = ? WHERE bill_id = ?",
             (method, bill_id),
         )
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "payments" in tbls:
+            from datetime import datetime
+            now_ts = datetime.now().isoformat(timespec="seconds")
+            already = float(conn.execute(
+                "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE bill_id = ? AND status IN ('Paid', 'Partial')",
+                (bill_id,),
+            ).fetchone()[0] or 0)
+            rem = round(max(0.0, float(bill["total_amount"] or 0) - already), 2)
+            if rem > 0 or not conn.execute("SELECT 1 FROM payments WHERE bill_id = ?", (bill_id,)).fetchone():
+                conn.execute(
+                    "INSERT INTO payments (bill_id, amount, method, reference, status, paid_at, received_by, created_at) VALUES (?, ?, ?, ?, 'Paid', ?, ?, ?)",
+                    (bill_id, rem if rem > 0 else float(bill["total_amount"] or 0), method, f"PORTAL-{bill_id}", now_ts, session.get("username", "patient"), now_ts),
+                )
         conn.commit()
         log_audit("PAY_SELF", "bills", bill_id, f"Patient {pid} simulated payment via {method}")
         return jsonify({"bill_id": bill_id, "payment_status": "Paid", "payment_method": method}), 200

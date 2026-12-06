@@ -559,6 +559,179 @@ def _mig_013_patient_soft_delete_and_nurse_assignments(conn):
             conn.execute("ALTER TABLE bills ADD COLUMN collection_source TEXT DEFAULT 'billing'")
 
 
+def _mig_014_normalized_entities(conn):
+    """
+    Additive-only normalized entities (payments, bill_items, encounter_diagnoses, follow_ups)
+    with idempotent backfill from existing bills and encounters.
+    """
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS payments (
+            payment_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+            bill_id         INTEGER NOT NULL,
+            amount          REAL NOT NULL DEFAULT 0,
+            method          TEXT NOT NULL DEFAULT 'Cash',
+            reference       TEXT DEFAULT '',
+            status          TEXT NOT NULL DEFAULT 'Paid' CHECK(status IN ('Paid', 'Partial', 'Refunded')),
+            paid_at         TEXT NOT NULL,
+            received_by     TEXT DEFAULT 'system',
+            idempotency_key TEXT DEFAULT NULL,
+            created_at      TEXT NOT NULL,
+            FOREIGN KEY (bill_id) REFERENCES bills(bill_id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_payments_bill ON payments(bill_id)")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS bill_items (
+            item_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+            bill_id     INTEGER NOT NULL,
+            service_id  INTEGER DEFAULT NULL,
+            item_type   TEXT NOT NULL DEFAULT 'Other' CHECK(item_type IN ('Consultation','Room','Medicine','Lab','Radiology','Procedure','Other')),
+            description TEXT NOT NULL,
+            quantity    REAL NOT NULL DEFAULT 1,
+            unit_price  REAL NOT NULL DEFAULT 0,
+            amount      REAL NOT NULL DEFAULT 0,
+            FOREIGN KEY (bill_id) REFERENCES bills(bill_id) ON DELETE CASCADE,
+            FOREIGN KEY (service_id) REFERENCES service_tariffs(tariff_id) ON DELETE SET NULL
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_bill_items_bill ON bill_items(bill_id)")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS encounter_diagnoses (
+            diagnosis_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+            encounter_id   INTEGER NOT NULL,
+            diagnosis_text TEXT NOT NULL,
+            icd10_code     TEXT DEFAULT NULL,
+            is_primary     INTEGER NOT NULL DEFAULT 1,
+            created_by     TEXT DEFAULT 'doctor',
+            created_at     TEXT NOT NULL,
+            FOREIGN KEY (encounter_id) REFERENCES encounters(encounter_id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_enc_diag_enc ON encounter_diagnoses(encounter_id)")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS follow_ups (
+            follow_up_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+            encounter_id   INTEGER NOT NULL,
+            patient_id     INTEGER NOT NULL,
+            doctor_id      INTEGER NOT NULL,
+            due_date       TEXT NOT NULL,
+            reason         TEXT DEFAULT '',
+            status         TEXT NOT NULL DEFAULT 'Planned' CHECK(status IN ('Planned','Booked','Completed','Missed','Cancelled')),
+            appointment_id INTEGER DEFAULT NULL,
+            created_at     TEXT NOT NULL,
+            FOREIGN KEY (encounter_id) REFERENCES encounters(encounter_id) ON DELETE CASCADE,
+            FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
+            FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE,
+            FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id) ON DELETE SET NULL
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_follow_ups_due ON follow_ups(due_date, status)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_follow_ups_doc ON follow_ups(doctor_id, status)")
+
+    now_ts = _now()
+    b_cols = _table_columns(conn, "bills")
+    if b_cols:
+        has_inv = "invoice_no" in b_cols
+        has_titems = "tariff_items_json" in b_cols
+        bills_rows = conn.execute("SELECT * FROM bills").fetchall()
+        for b in bills_rows:
+            bid = b["bill_id"]
+            p_status = b["payment_status"] or "Pending"
+            total_amt = float(b["total_amount"] or 0.0)
+            created_ts = b["created_at"] or now_ts
+            method = (b["payment_method"] or "Cash").strip() or "Cash"
+            ref = (b["invoice_no"] if has_inv else "") or f"BILL-{bid}"
+
+            # Backfill payments for Paid / Refunded bills
+            if p_status in ("Paid", "Refunded"):
+                has_pay = conn.execute("SELECT 1 FROM payments WHERE bill_id = ?", (bid,)).fetchone()
+                if not has_pay:
+                    pay_st = "Refunded" if p_status == "Refunded" else "Paid"
+                    conn.execute(
+                        "INSERT INTO payments (bill_id, amount, method, reference, status, paid_at, received_by, created_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (bid, total_amt, method, ref, pay_st, created_ts, "migration_014", created_ts),
+                    )
+
+            # Backfill bill_items
+            has_bi = conn.execute("SELECT 1 FROM bill_items WHERE bill_id = ?", (bid,)).fetchone()
+            if not has_bi:
+                running = 0.0
+                for col, itype, desc in (
+                    ("room_charges", "Room", "Room & Bed Charges"),
+                    ("consultation_charges", "Consultation", "Consultation Charges"),
+                    ("medicine_charges", "Medicine", "Medicine Charges"),
+                ):
+                    val = float(b[col] or 0.0) if col in b.keys() else 0.0
+                    if val > 0:
+                        conn.execute(
+                            "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) "
+                            "VALUES (?, NULL, ?, ?, 1, ?, ?)",
+                            (bid, itype, desc, val, val),
+                        )
+                        running += val
+                if has_titems and b["tariff_items_json"]:
+                    try:
+                        t_items = json.loads(b["tariff_items_json"])
+                        if isinstance(t_items, list):
+                            valid_types = {"Consultation", "Room", "Medicine", "Lab", "Radiology", "Procedure", "Other"}
+                            for ti in t_items:
+                                if not isinstance(ti, dict):
+                                    continue
+                                qty = float(ti.get("quantity") or ti.get("qty") or 1)
+                                price = float(ti.get("unit_price") or ti.get("price") or ti.get("amount") or 0)
+                                amt = float(ti.get("amount") or ti.get("total") or round(qty * price, 2))
+                                raw_t = str(ti.get("item_type") or ti.get("category") or "Procedure").strip()
+                                itype = raw_t if raw_t in valid_types else "Procedure"
+                                desc = str(ti.get("description") or ti.get("service_name") or ti.get("name") or "Service Charge")
+                                sid = ti.get("service_id") or ti.get("tariff_id")
+                                conn.execute(
+                                    "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) "
+                                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                    (bid, sid, itype, desc, qty, price, amt),
+                                )
+                                running += amt
+                    except Exception:
+                        pass
+                delta = round(total_amt - running, 2)
+                if abs(delta) > 0.01 or (total_amt > 0 and running == 0):
+                    adj_desc = "Additional / Discount Adjustment" if running > 0 else "Hospital Service Charges"
+                    conn.execute(
+                        "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) "
+                        "VALUES (?, NULL, 'Other', ?, 1, ?, ?)",
+                        (bid, adj_desc, delta, delta),
+                    )
+
+    # Backfill encounter_diagnoses and follow_ups from encounters
+    if _table_columns(conn, "encounters"):
+        enc_rows = conn.execute("SELECT * FROM encounters").fetchall()
+        for e in enc_rows:
+            eid = e["encounter_id"]
+            diag = (e["diagnosis"] or "").strip()
+            created_ts = e["created_at"] or now_ts
+            if diag:
+                has_ed = conn.execute("SELECT 1 FROM encounter_diagnoses WHERE encounter_id = ?", (eid,)).fetchone()
+                if not has_ed:
+                    conn.execute(
+                        "INSERT INTO encounter_diagnoses (encounter_id, diagnosis_text, icd10_code, is_primary, created_by, created_at) "
+                        "VALUES (?, ?, NULL, 1, 'migration_014', ?)",
+                        (eid, diag, created_ts),
+                    )
+            fdate = (e["follow_up_date"] or "").strip()
+            if fdate:
+                has_fu = conn.execute("SELECT 1 FROM follow_ups WHERE encounter_id = ?", (eid,)).fetchone()
+                if not has_fu:
+                    reason = (e["plan"] or diag or "Scheduled follow-up").strip()
+                    conn.execute(
+                        "INSERT INTO follow_ups (encounter_id, patient_id, doctor_id, due_date, reason, status, appointment_id, created_at) "
+                        "VALUES (?, ?, ?, ?, ?, 'Planned', NULL, ?)",
+                        (eid, e["patient_id"], e["doctor_id"], fdate, reason, created_ts),
+                    )
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -573,6 +746,7 @@ MIGRATIONS = [
     (11, "011_safety_and_data_quality_net", _mig_011_safety_and_data_quality_net),
     (12, "012_dedup_doctors_and_masters", _mig_012_dedup_doctors_and_masters),
     (13, "013_patient_soft_delete_and_nurse_assignments", _mig_013_patient_soft_delete_and_nurse_assignments),
+    (14, "014_normalized_entities", _mig_014_normalized_entities),
 ]
 
 

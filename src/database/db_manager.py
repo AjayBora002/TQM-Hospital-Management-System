@@ -2394,6 +2394,17 @@ def seed_demo_sample_data():
                 (p2, 1500.0, 600.0, 200.0, 2300.0, "Card", "Pending", now_str)
             )
             unpaid_bill_id = cur2.lastrowid
+            tbls_seed = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "payments" in tbls_seed:
+                conn.execute(
+                    "INSERT INTO payments (bill_id, amount, method, reference, status, paid_at, received_by, created_at) VALUES (?, ?, 'UPI', ?, 'Paid', ?, 'seed', ?)",
+                    (paid_bill_id, 1150.0, f"BILL-{paid_bill_id}", now_str, now_str),
+                )
+            if "bill_items" in tbls_seed:
+                for itype, desc, amt in (("Consultation", "Consultation Charges", 800.0), ("Medicine", "Medicine Charges", 350.0)):
+                    conn.execute("INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) VALUES (?, NULL, ?, ?, 1, ?, ?)", (paid_bill_id, itype, desc, amt, amt))
+                for itype, desc, amt in (("Room", "Room & Bed Charges", 1500.0), ("Consultation", "Consultation Charges", 600.0), ("Medicine", "Medicine Charges", 200.0)):
+                    conn.execute("INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) VALUES (?, NULL, ?, ?, 1, ?, ?)", (unpaid_bill_id, itype, desc, amt, amt))
         else:
             b_paid = conn.execute("SELECT bill_id FROM bills WHERE payment_status = 'Paid' LIMIT 1").fetchone()
             b_pend = conn.execute("SELECT bill_id FROM bills WHERE payment_status != 'Paid' LIMIT 1").fetchone()

@@ -44,6 +44,8 @@ ONLY_ROLES = {
     "POST /opd-queue/token": {"Receptionist", "OPD Desk Attendant"},
     "POST /health-packages": {"Finance Admin", "Hospital Administrator", "System Administrator"},
     "POST /referrals": {"Doctor", "Telemedicine Doctor"},
+    "GET /follow-ups": {"Doctor", "Telemedicine Doctor", "Receptionist", "OPD Desk Attendant"},
+    "PUT /follow-ups/*/status": {"Doctor", "Telemedicine Doctor", "Receptionist", "OPD Desk Attendant"},
     # clinical orders and records
     "POST /radiology/orders": {"Doctor", "Telemedicine Doctor"},
     "* /radiology/orders/*/report": {"Radiologist"},
@@ -72,6 +74,7 @@ ONLY_ROLES = {
     "POST /finance/insurance-claims": {"Insurance/TPA Desk", "Finance Admin"},
     "PUT /finance/insurance-claims/*/settle": {"Insurance/TPA Desk", "Finance Admin"},
     "POST /bills/consultation-fee": {"Receptionist", "Cashier"},
+    "POST /bills/*/payments": {"Cashier", "Finance Admin"},
     # support services: one owner per domain
     "POST /support/ambulance-trips": {"Ambulance Dispatcher"},
     "POST /support/biomedical": {"Biomedical Engineer"},

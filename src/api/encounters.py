@@ -71,6 +71,87 @@ def post_encounter():
         follow_up_date=follow_up,
         specialty=specialty,
         specialty_data=specialty_data,
+        diagnoses=data.get("diagnoses"),
         performed_by=user
     )
     return jsonify({"message": "Consultation record saved", "encounter_id": enc_id, "specialty": specialty}), 201
+
+
+@encounters_bp.route("/follow-ups", methods=["GET"])
+@require_any_permission("clinical.followup.manage", "front_office.followup.view")
+def list_follow_ups():
+    from database.db_manager import get_connection
+    role = session.get("role", "")
+    status_f = request.args.get("status", "").strip()
+    dept_f = request.args.get("department", "").strip()
+    doc_f = request.args.get("doctor_id")
+    conn = get_connection()
+    try:
+        sql = """
+            SELECT f.*, p.full_name AS patient_name, p.uhid, p.phone AS patient_phone,
+                   d.full_name AS doctor_name, d.department
+            FROM follow_ups f
+            JOIN patients p ON p.patient_id = f.patient_id
+            JOIN doctors d ON d.doctor_id = f.doctor_id
+            WHERE 1=1
+        """
+        params = []
+        if role in ("Doctor", "Telemedicine Doctor"):
+            uname = session.get("username", "")
+            uid = session.get("user_id")
+            drow = None
+            if uid:
+                ucols = {r["name"] for r in conn.execute("PRAGMA table_info(doctors)").fetchall()}
+                if "user_id" in ucols:
+                    drow = conn.execute("SELECT doctor_id FROM doctors WHERE user_id = ? LIMIT 1", (uid,)).fetchone()
+            if not drow and uname:
+                drow = conn.execute(
+                    "SELECT d.doctor_id FROM doctors d JOIN users u ON LOWER(u.full_name)=LOWER(d.full_name) WHERE u.username = ? LIMIT 1",
+                    (uname,),
+                ).fetchone()
+            if drow:
+                sql += " AND f.doctor_id = ?"
+                params.append(drow["doctor_id"])
+            elif doc_f:
+                sql += " AND f.doctor_id = ?"
+                params.append(int(doc_f))
+        else:
+            if doc_f:
+                sql += " AND f.doctor_id = ?"
+                params.append(int(doc_f))
+            if dept_f:
+                sql += " AND d.department = ?"
+                params.append(dept_f)
+        if status_f:
+            sql += " AND f.status = ?"
+            params.append(status_f)
+        sql += " ORDER BY f.due_date ASC, f.follow_up_id DESC"
+        rows = conn.execute(sql, tuple(params)).fetchall()
+        return jsonify([dict(r) for r in rows]), 200
+    finally:
+        conn.close()
+
+
+@encounters_bp.route("/follow-ups/<int:follow_up_id>/status", methods=["PUT"])
+@require_any_permission("clinical.followup.manage", "front_office.followup.view")
+def update_follow_up_status(follow_up_id):
+    from database.db_manager import get_connection, log_audit
+    data = request.get_json() or {}
+    new_status = (data.get("status") or "").strip()
+    if new_status not in ("Planned", "Booked", "Completed", "Missed", "Cancelled"):
+        return jsonify({"error": "Invalid follow-up status"}), 400
+    appt_id = data.get("appointment_id")
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM follow_ups WHERE follow_up_id = ?", (follow_up_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "Follow-up not found"}), 404
+        conn.execute(
+            "UPDATE follow_ups SET status = ?, appointment_id = COALESCE(?, appointment_id) WHERE follow_up_id = ?",
+            (new_status, int(appt_id) if appt_id else None, follow_up_id),
+        )
+        log_audit(conn, "follow_ups", follow_up_id, "UPDATE", f"Follow-up #{follow_up_id} status -> {new_status}", session.get("username", "staff"))
+        conn.commit()
+        return jsonify({"follow_up_id": follow_up_id, "status": new_status}), 200
+    finally:
+        conn.close()

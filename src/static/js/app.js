@@ -679,6 +679,8 @@ function renderRoleSpecificDashboard(container, stats) {
             { label: 'Doctor', key: 'doctor_name' },
             { label: 'Status', render: r => `<span class="badge badge-warning">${escapeHtml(r.status)}</span>` }
         ], cw.items || [], 'Register Patient', 'patients'));
+        panels.push(`<div id="followUpsDuePanel" class="card"><div class="card-header"><h4>Follow-ups Due</h4></div><p style="font-size:12px;color:var(--color-text-muted);">Loading follow-ups...</p></div>`);
+        setTimeout(() => window.hmsLoadFollowUpsDuePanel && window.hmsLoadFollowUpsDuePanel(), 10);
     } else if (role === 'OPD Desk Attendant') {
         const dq = w.department_queue || { waiting_count: 0, in_consultation_count: 0, completed_count: 0, departments: [], items: [] };
         const wait = w.opd_waiting_time || { average: 0, median: 0, threshold: 30 };
@@ -715,6 +717,8 @@ function renderRoleSpecificDashboard(container, stats) {
             { label: 'Patient', key: 'patient_name' },
             { label: 'Status', render: r => `<span class="badge badge-info">${escapeHtml(r.status)}</span>` }
         ], labs.items || [], 'Clinical Orders', 'orders'));
+        panels.push(`<div id="followUpsDuePanel" class="card"><div class="card-header"><h4>Follow-ups Due</h4></div><p style="font-size:12px;color:var(--color-text-muted);">Loading follow-ups...</p></div>`);
+        setTimeout(() => window.hmsLoadFollowUpsDuePanel && window.hmsLoadFollowUpsDuePanel(), 10);
     } else if (role === 'Nurse' || role === 'Ward Manager') {
         const occ = w.ward_bed_occupancy || { occupancy_pct: 0, occupied_beds: 0, total_beds: 0, wards: [] };
         const tasks = w.pending_nursing_tasks || { count: 0, items: [] };
@@ -1736,6 +1740,7 @@ async function loadBills() {
     const tbody = document.getElementById('bills-table-body');
     if (!tbody) return;
     const data = Array.isArray(raw) ? [...raw].sort((a, b) => hmsUrgencyRank(a.payment_status) - hmsUrgencyRank(b.payment_status)) : [];
+    window._lastLoadedBills = data;
     if (data.length === 0) {
         const msg = window.hmsUiPolish
             ? window.hmsUiPolish.renderEmptyStateHtml(
@@ -1762,6 +1767,7 @@ async function loadBills() {
             <td>
                 <div style="display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap;">
                     ${canEdit ? `<button type="button" class="btn btn-primary btn-sm" onclick="togglePaymentStatus(${b.bill_id}, '${b.payment_status}')">${b.payment_status === 'Paid' ? 'Mark Pending' : 'Mark Paid'}</button>` : ''}
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsShowBillDetails && window.hmsShowBillDetails(${b.bill_id})">Details</button>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenBillReceipt(${b.bill_id})">Receipt</button>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsShowUpiQr && window.hmsShowUpiQr(${b.bill_id})">UPI QR</button>
                     ${canEdit && b.payment_status !== 'Paid' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsRequestBillDiscount && window.hmsRequestBillDiscount(${b.bill_id})">Disc Req</button>` : ''}
@@ -1850,6 +1856,29 @@ async function saveBill(e) {
     if (window.hmsUiPolish) await window.hmsUiPolish.runWithSubmitLock(form, submitTask);
     else await submitTask();
 }
+
+window.hmsShowBillDetails = function(billId) {
+    const b = (window._lastLoadedBills || []).find(x => Number(x.bill_id) === Number(billId));
+    if (!b) return;
+    const items = Array.isArray(b.bill_items) ? b.bill_items : [];
+    const pays = Array.isArray(b.payments) ? b.payments : [];
+    const html = `
+        <div style="font-family:system-ui,sans-serif;padding:18px;max-width:680px;margin:auto;">
+            <h3 style="margin:0 0 6px;">Invoice ${escapeHtml(b.invoice_no || `#${b.bill_id}`)} — ${escapeHtml(b.patient_name || '')}</h3>
+            <p style="font-size:13px;color:#555;margin:0 0 14px;">Status: <strong>${escapeHtml(b.payment_status)}</strong> | Total: <strong>₹${parseFloat(b.total_amount || 0).toFixed(2)}</strong> | Paid: <strong>₹${parseFloat(b.amount_paid || 0).toFixed(2)}</strong></p>
+            <h4 style="margin:12px 0 6px;">Line Items (Read-only)</h4>
+            <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
+                <thead><tr style="background:#f5f5f5;"><th style="text-align:left;padding:6px;border:1px solid #ddd;">Type</th><th style="text-align:left;padding:6px;border:1px solid #ddd;">Description</th><th style="text-align:right;padding:6px;border:1px solid #ddd;">Qty</th><th style="text-align:right;padding:6px;border:1px solid #ddd;">Amount</th></tr></thead>
+                <tbody>${items.length ? items.map(it => `<tr><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(it.item_type)}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(it.description)}</td><td style="text-align:right;padding:6px;border:1px solid #ddd;">${it.quantity}</td><td style="text-align:right;padding:6px;border:1px solid #ddd;">₹${parseFloat(it.amount || 0).toFixed(2)}</td></tr>`).join('') : '<tr><td colspan="4" style="padding:6px;border:1px solid #ddd;color:#777;">No line items</td></tr>'}</tbody>
+            </table>
+            <h4 style="margin:12px 0 6px;">Payments (Read-only)</h4>
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                <thead><tr style="background:#f5f5f5;"><th style="text-align:left;padding:6px;border:1px solid #ddd;">Date</th><th style="text-align:left;padding:6px;border:1px solid #ddd;">Method</th><th style="text-align:left;padding:6px;border:1px solid #ddd;">Status</th><th style="text-align:right;padding:6px;border:1px solid #ddd;">Amount</th></tr></thead>
+                <tbody>${pays.length ? pays.map(p => `<tr><td style="padding:6px;border:1px solid #ddd;">${escapeHtml((p.paid_at || '').slice(0, 16))}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(p.method)}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(p.status)}</td><td style="text-align:right;padding:6px;border:1px solid #ddd;">₹${parseFloat(p.amount || 0).toFixed(2)}</td></tr>`).join('') : '<tr><td colspan="4" style="padding:6px;border:1px solid #ddd;color:#777;">No payments recorded</td></tr>'}</tbody>
+            </table>
+        </div>`;
+    if (typeof openPrintPreview === 'function') openPrintPreview(html);
+};
 
 window.hmsOpenBillReceipt = async function(billId) {
     try {
@@ -3726,8 +3755,10 @@ window.hmsLoadPatientTimeline = async function(patientId) {
                                 <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 8px; font-size:11px;" onclick="window.hmsPrintEncounter(${idx})">Print Note</button>
                             </div>
                             <div style="font-weight:600; color:var(--color-primary); margin-top:2px;">Diagnosis: ${escapeHtml(e.diagnosis)} (${escapeHtml(e.doctor_name || 'Attending')})</div>
+                            ${Array.isArray(e.diagnoses) && e.diagnoses.length > 1 ? `<div style="margin-top:2px;font-size:11px;color:var(--color-text-muted);">Coded/Additional: ${e.diagnoses.map(d => `<span class="badge badge-neutral">${escapeHtml(d.diagnosis_text)}${d.icd10_code ? ` (${escapeHtml(d.icd10_code)})` : ''}</span>`).join(' ')}</div>` : ''}
                             <div style="margin-top:2px;"><strong>Subjective:</strong> ${escapeHtml(e.chief_complaint)}</div>
                             ${e.plan ? `<div style="margin-top:2px; color:var(--color-ok);"><strong>Plan:</strong> ${escapeHtml(e.plan)}</div>` : ''}
+                            ${e.follow_up ? `<div style="margin-top:3px; font-size:11px;"><strong>Follow-up Due:</strong> <span class="mono-num">${escapeHtml(e.follow_up.due_date)}</span> <span class="badge badge-info">${escapeHtml(e.follow_up.status)}</span></div>` : ''}
                             ${specHtml}
                         </div>`;
                     }).join('')}
@@ -6413,6 +6444,64 @@ window.hmsRenderSpecialtyFields = function(specialty) {
     }).join('');
 };
 
+window.hmsAddDiagnosisRow = function() {
+    const wrap = document.getElementById('encAdditionalDiagnoses');
+    if (!wrap) return;
+    const row = document.createElement('div');
+    row.style.cssText = 'display:grid; grid-template-columns: 2fr 1fr auto; gap:6px; align-items:center;';
+    row.innerHTML = `
+        <input type="text" class="form-control enc-extra-diag-text" placeholder="Additional diagnosis">
+        <input type="text" class="form-control enc-extra-diag-icd" placeholder="ICD-10 (optional)">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="this.parentElement.remove()">Remove</button>
+    `;
+    wrap.appendChild(row);
+};
+
+window.hmsLoadFollowUpsDuePanel = async function() {
+    const panel = document.getElementById('followUpsDuePanel');
+    if (!panel) return;
+    try {
+        const res = await fetch('/api/follow-ups?status=Planned');
+        if (!res.ok) { panel.innerHTML = '<div class="card-header"><h4>Follow-ups Due</h4></div><p style="font-size:12px;color:var(--color-text-muted);">No follow-ups available.</p>'; return; }
+        const rows = await res.json();
+        panel.innerHTML = `
+            <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+                <h4>Follow-ups Due</h4>
+                <span class="badge badge-info">${rows.length}</span>
+            </div>
+            ${rows.length === 0 ? '<p style="font-size:12px;color:var(--color-text-muted);margin:8px 0 0;">No follow-ups due.</p>' : `
+            <table class="data-table" style="font-size:12px;">
+                <thead><tr><th>Due Date</th><th>Patient</th><th>Doctor</th><th>Action</th></tr></thead>
+                <tbody>
+                    ${rows.slice(0, 8).map(f => `
+                        <tr>
+                            <td class="mono-num">${escapeHtml(f.due_date)}</td>
+                            <td>${escapeHtml(f.patient_name || `#${f.patient_id}`)}</td>
+                            <td>${escapeHtml(f.doctor_name || `#${f.doctor_id}`)}</td>
+                            <td><button type="button" class="btn btn-primary btn-sm" onclick="window.hmsBookFromFollowUp(${Number(f.patient_id)}, ${Number(f.doctor_id)}, '${escapeHtml(f.patient_name || '').replace(/'/g, "\\'")}', ${Number(f.follow_up_id)})">Book</button></td>
+                        </tr>`).join('')}
+                </tbody>
+            </table>`}
+        `;
+    } catch (_) {
+        panel.innerHTML = '<div class="card-header"><h4>Follow-ups Due</h4></div><p style="font-size:12px;color:var(--color-text-muted);">Unable to load follow-ups.</p>';
+    }
+};
+
+window.hmsBookFromFollowUp = function(patientId, doctorId, patientName, followUpId) {
+    if (typeof switchTab === 'function') switchTab('appointments');
+    setTimeout(() => {
+        const pidEl = document.getElementById('appt-patient-id');
+        const pnameEl = document.getElementById('appt-patient-name');
+        const docEl = document.getElementById('appt-doctor-id');
+        if (pidEl) pidEl.value = patientId;
+        if (pnameEl) pnameEl.value = patientName || `Patient #${patientId}`;
+        if (docEl) docEl.value = String(doctorId);
+        window._pendingFollowUpId = followUpId;
+        if (typeof loadApptSlots === 'function') loadApptSlots();
+    }, 60);
+};
+
 window.hmsSaveConsultation = async function(ev) {
     ev.preventDefault();
     const pid = document.getElementById('enc-patient-id')?.value;
@@ -6421,6 +6510,7 @@ window.hmsSaveConsultation = async function(ev) {
     const chief = document.getElementById('enc-chief-complaint')?.value?.trim() || '';
     const diag = document.getElementById('enc-diagnosis')?.value?.trim() || '';
     const plan = document.getElementById('enc-plan')?.value?.trim() || '';
+    const followUpDate = document.getElementById('enc-follow-up-date')?.value || null;
     if (!pid) {
         showToast('Search and select a patient in EMR before saving consultation.', true);
         return;
@@ -6429,6 +6519,13 @@ window.hmsSaveConsultation = async function(ev) {
     document.querySelectorAll('#specialtyFieldsContainer [data-spec-key]').forEach(el => {
         const val = (el.value || '').trim();
         if (val !== '') specialty_data[el.getAttribute('data-spec-key')] = val;
+    });
+    const diagnoses = [];
+    if (diag) diagnoses.push({ diagnosis_text: diag, is_primary: 1 });
+    document.querySelectorAll('#encAdditionalDiagnoses > div').forEach(row => {
+        const txt = row.querySelector('.enc-extra-diag-text')?.value?.trim() || '';
+        const icd = row.querySelector('.enc-extra-diag-icd')?.value?.trim() || '';
+        if (txt) diagnoses.push({ diagnosis_text: txt, icd10_code: icd || null, is_primary: 0 });
     });
 
     try {
@@ -6442,7 +6539,9 @@ window.hmsSaveConsultation = async function(ev) {
                 specialty_data,
                 chief_complaint: chief,
                 diagnosis: diag,
+                diagnoses,
                 plan,
+                follow_up_date: followUpDate,
             }),
         });
         const data = await res.json();
@@ -6452,6 +6551,8 @@ window.hmsSaveConsultation = async function(ev) {
         }
         showToast(`${specialty} consultation saved (#${data.encounter_id}).`);
         document.getElementById('consultation-composer-form')?.reset();
+        const extraWrap = document.getElementById('encAdditionalDiagnoses');
+        if (extraWrap) extraWrap.innerHTML = '';
         await window.hmsLoadPatientTimeline(Number(pid));
     } catch (e) {
         showToast('Failed to save consultation record', true);

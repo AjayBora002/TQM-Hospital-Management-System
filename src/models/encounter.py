@@ -135,13 +135,39 @@ def create_encounter(patient_id: int, doctor_id: int, chief_complaint: str, diag
                      appointment_id: int = None, history_illness: str = "", examination: str = "",
                      plan: str = "", doctor_notes: str = "", follow_up_date: str = None,
                      specialty: str = "General SOAP", specialty_data=None,
-                     performed_by: str = "doctor"):
+                     diagnoses=None, performed_by: str = "doctor"):
     """
-    Records a clinical encounter / consultation note with validated specialty JSON.
+    Records a clinical encounter / consultation note with validated specialty JSON,
+    plus normalized encounter_diagnoses and follow_ups rows in the same transaction.
     """
     if not chief_complaint or not chief_complaint.strip():
         raise ValidationError("Chief complaint cannot be empty", field="chief_complaint")
-    if not diagnosis or not diagnosis.strip():
+
+    norm_diags = []
+    if isinstance(diagnoses, list):
+        for idx, d in enumerate(diagnoses):
+            if isinstance(d, str) and d.strip():
+                norm_diags.append({"diagnosis_text": d.strip(), "icd10_code": None, "is_primary": 1 if idx == 0 else 0})
+            elif isinstance(d, dict) and str(d.get("diagnosis_text") or "").strip():
+                norm_diags.append({
+                    "diagnosis_text": str(d["diagnosis_text"]).strip(),
+                    "icd10_code": (str(d.get("icd10_code") or "").strip() or None),
+                    "is_primary": 1 if d.get("is_primary", idx == 0) else 0,
+                })
+
+    joined_diag = (diagnosis or "").strip()
+    if norm_diags:
+        if not joined_diag:
+            joined_diag = "; ".join(d["diagnosis_text"] for d in norm_diags)
+        elif all(d["diagnosis_text"].lower() != joined_diag.lower() for d in norm_diags):
+            norm_diags.insert(0, {"diagnosis_text": joined_diag, "icd10_code": None, "is_primary": 1})
+            for d in norm_diags[1:]:
+                d["is_primary"] = 0
+            joined_diag = "; ".join(d["diagnosis_text"] for d in norm_diags)
+    elif joined_diag:
+        norm_diags = [{"diagnosis_text": joined_diag, "icd10_code": None, "is_primary": 1}]
+
+    if not joined_diag:
         raise ValidationError("Diagnosis cannot be empty", field="diagnosis")
 
     clean_spec, clean_spec_data = validate_specialty_payload(specialty, specialty_data)
@@ -150,6 +176,7 @@ def create_encounter(patient_id: int, doctor_id: int, chief_complaint: str, diag
 
     conn = get_connection()
     try:
+        conn.execute("BEGIN IMMEDIATE")
         cursor = conn.cursor()
         cols = [r["name"] for r in conn.execute("PRAGMA table_info(encounters)").fetchall()]
         if "specialty" in cols and "specialty_data" in cols:
@@ -159,7 +186,7 @@ def create_encounter(patient_id: int, doctor_id: int, chief_complaint: str, diag
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (patient_id, doctor_id, appointment_id, today_str,
                   chief_complaint.strip(), history_illness.strip(),
-                  examination.strip(), diagnosis.strip(), plan.strip(),
+                  examination.strip(), joined_diag, plan.strip(),
                   doctor_notes.strip(), follow_up_date, clean_spec, json.dumps(clean_spec_data), now_str))
         else:
             cursor.execute("""
@@ -168,13 +195,29 @@ def create_encounter(patient_id: int, doctor_id: int, chief_complaint: str, diag
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
             """, (patient_id, doctor_id, appointment_id, today_str,
                   chief_complaint.strip(), history_illness.strip(),
-                  examination.strip(), diagnosis.strip(), plan.strip(),
+                  examination.strip(), joined_diag, plan.strip(),
                   doctor_notes.strip(), follow_up_date, now_str))
 
         new_id = cursor.lastrowid
-        log_audit(conn, "encounters", new_id, "INSERT", f"Clinical consultation ({clean_spec}) recorded for patient #{patient_id}: {diagnosis}", performed_by)
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "encounter_diagnoses" in tbls:
+            for d in norm_diags:
+                conn.execute(
+                    "INSERT INTO encounter_diagnoses (encounter_id, diagnosis_text, icd10_code, is_primary, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (new_id, d["diagnosis_text"], d["icd10_code"], d["is_primary"], performed_by, now_str),
+                )
+        if "follow_ups" in tbls and follow_up_date and str(follow_up_date).strip():
+            reason = (plan or joined_diag or "Scheduled follow-up").strip()
+            conn.execute(
+                "INSERT INTO follow_ups (encounter_id, patient_id, doctor_id, due_date, reason, status, appointment_id, created_at) VALUES (?, ?, ?, ?, ?, 'Planned', NULL, ?)",
+                (new_id, patient_id, doctor_id, str(follow_up_date).strip(), reason, now_str),
+            )
+        log_audit(conn, "encounters", new_id, "INSERT", f"Clinical consultation ({clean_spec}) recorded for patient #{patient_id}: {joined_diag}", performed_by)
         conn.commit()
         return new_id
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -192,6 +235,19 @@ def get_patient_encounters(patient_id: int):
             WHERE e.patient_id = ?
             ORDER BY e.encounter_id DESC
         """, (patient_id,)).fetchall()
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        diag_map = {}
+        if "encounter_diagnoses" in tbls:
+            for dr in conn.execute(
+                "SELECT ed.* FROM encounter_diagnoses ed JOIN encounters e ON e.encounter_id = ed.encounter_id WHERE e.patient_id = ? ORDER BY ed.is_primary DESC, ed.diagnosis_id ASC",
+                (patient_id,),
+            ).fetchall():
+                diag_map.setdefault(dr["encounter_id"], []).append(dict(dr))
+        fu_map = {}
+        if "follow_ups" in tbls:
+            for fr in conn.execute("SELECT * FROM follow_ups WHERE patient_id = ? ORDER BY follow_up_id DESC", (patient_id,)).fetchall():
+                fu_map.setdefault(fr["encounter_id"], dict(fr))
+
         out = []
         for r in rows:
             item = dict(r)
@@ -200,6 +256,8 @@ def get_patient_encounters(patient_id: int):
                 item["specialty_data"] = json.loads(item.get("specialty_data") or "{}")
             except Exception:
                 item["specialty_data"] = {}
+            item["diagnoses"] = diag_map.get(item["encounter_id"], [])
+            item["follow_up"] = fu_map.get(item["encounter_id"])
             out.append(item)
         return out
     finally:
