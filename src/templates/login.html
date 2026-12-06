@@ -707,6 +707,29 @@
                     </details>
                     {% endif %}
 
+                    {% if nurse_cards %}
+                    <details style="margin-top:10px; border:1px solid var(--color-bg-muted); border-radius:6px; padding:10px 12px; background:var(--color-bg-subtle);">
+                        <summary style="cursor:pointer; font-size:12px; font-weight:600; color:var(--color-primary);">
+                            All Nurses (Database) · {{ nurse_cards|length }} Accounts
+                        </summary>
+                        <div class="demo-grid" style="margin-top:10px;">
+                            {% for nr in nurse_cards %}
+                            <button type="button"
+                                    class="demo-role-card"
+                                    data-username="{{ nr.username }}"
+                                    onclick="demoLogin('{{ nr.username }}', this)"
+                                    aria-label="Sign in as {{ nr.full_name }} ({{ nr.username }})">
+                                <span class="demo-role-name">{{ nr.full_name }}</span>
+                                <span class="demo-user-display">{{ nr.username }}</span>
+                                <span class="demo-card-meta">
+                                    <span class="demo-landing-tag">{{ nr.scope_label or 'Nursing Pool' }}</span>
+                                </span>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    {% endif %}
+
                     <div class="demo-empty-state" id="demoEmptyState">
                         No matching role entries found. Clear the filter or search another term.
                     </div>

@@ -287,6 +287,7 @@ def login_page():
     demo_cards = get_demo_cards_from_db() if demo_enabled else []
     grouped_cards = {}
     dept_desk_cards = []
+    nurse_cards = []
     if demo_enabled:
         for grp in DEMO_ROLE_GROUPS:
             items = [c for c in demo_cards if c["group"] == grp]
@@ -307,6 +308,19 @@ def login_page():
                 ORDER BY od.is_general_fallback DESC, dept_names ASC
             """).fetchall()
             dept_desk_cards = [dict(r) for r in drows]
+            nrows = conn.execute("""
+                SELECT u.username, u.full_name,
+                       COALESCE(NULLIF(GROUP_CONCAT(DISTINCT w.name), ''), NULLIF(GROUP_CONCAT(DISTINCT dep.name), ''), 'Nursing Pool') AS scope_label
+                FROM users u
+                LEFT JOIN user_wards uw ON uw.user_id = u.user_id
+                LEFT JOIN wards w ON w.ward_id = uw.ward_id
+                LEFT JOIN nurse_assignments na ON na.nurse_user_id = u.user_id AND COALESCE(na.is_active, 1) = 1
+                LEFT JOIN departments dep ON dep.department_id = na.department_id
+                WHERE u.role = 'Nurse' AND COALESCE(u.is_active, 1) = 1
+                GROUP BY u.user_id
+                ORDER BY u.user_id ASC
+            """).fetchall()
+            nurse_cards = [dict(r) for r in nrows]
         finally:
             conn.close()
     return render_template(
@@ -317,6 +331,7 @@ def login_page():
         demo_grouped_cards=grouped_cards,
         demo_groups=DEMO_ROLE_GROUPS,
         dept_desk_cards=dept_desk_cards,
+        nurse_cards=nurse_cards,
         csrf_token=session.get("csrf_token", "")
     )
 

@@ -231,9 +231,18 @@ def demo_login():
                 """,
                 (username,),
             ).fetchone()
+            is_seeded_nurse = conn_chk.execute(
+                """
+                SELECT 1 FROM users u
+                WHERE u.username = ? AND u.role = 'Nurse'
+                  AND u.email LIKE 'nurse%@hospital.local' AND COALESCE(u.is_active, 1) = 1
+                LIMIT 1
+                """,
+                (username,),
+            ).fetchone()
         finally:
             conn_chk.close()
-        if not is_seeded_desk:
+        if not is_seeded_desk and not is_seeded_nurse:
             return jsonify({"error": "Demo login is only allowed for seeded demo accounts"}), 403
 
     conn = get_connection()
