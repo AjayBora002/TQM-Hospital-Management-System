@@ -106,24 +106,51 @@ def get_user_assigned_departments(user_id: int):
         conn.close()
 
 
-def get_user_department_names(user_id: int) -> set:
-    """Returns lowercase department names covered by the given user/desk attendant."""
+def _get_user_primary_departments(user_id: int) -> list:
+    """Returns only explicitly assigned primary departments (user_departments + opd_desk_departments, excluding fallback)."""
     if not user_id:
-        return set()
+        return []
+    conn = get_connection()
+    try:
+        by_id = {}
+        for r in conn.execute("""
+            SELECT d.department_id, d.name, d.code, d.location
+            FROM user_departments ud
+            JOIN departments d ON d.department_id = ud.department_id
+            WHERE ud.user_id = ?
+        """, (int(user_id),)).fetchall():
+            by_id[r["department_id"]] = dict(r)
+        try:
+            for r in conn.execute("""
+                SELECT d.department_id, d.name, d.code, d.location
+                FROM opd_desk_users odu
+                JOIN opd_desks od ON od.desk_id = odu.desk_id AND od.is_active = 1
+                JOIN opd_desk_departments odd ON odd.desk_id = od.desk_id
+                JOIN departments d ON d.department_id = odd.department_id
+                WHERE odu.user_id = ?
+            """, (int(user_id),)).fetchall():
+                by_id[r["department_id"]] = dict(r)
+        except Exception:
+            pass
+        return list(by_id.values())
+    finally:
+        conn.close()
+
+
+def get_user_department_names(user_id: int) -> set:
+    """Returns lowercase primary department names covered by the given user/desk attendant."""
     return {
         (d.get("name") or "").strip().lower()
-        for d in get_user_assigned_departments(int(user_id))
+        for d in _get_user_primary_departments(user_id)
         if d.get("name")
     }
 
 
 def get_user_department_ids(user_id: int) -> set:
-    """Returns department_id integers covered by the given user/desk attendant."""
-    if not user_id:
-        return set()
+    """Returns primary department_id integers covered by the given user/desk attendant."""
     return {
         int(d["department_id"])
-        for d in get_user_assigned_departments(int(user_id))
+        for d in _get_user_primary_departments(user_id)
         if d.get("department_id") is not None
     }
 
