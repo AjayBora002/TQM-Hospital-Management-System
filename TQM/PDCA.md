@@ -40,25 +40,6 @@ This document logs the continuous-improvement cycles driven by empirical defect 
 - **Standardization:** Adopted the Q07 widget and validation pattern as the mandatory architecture standard for all existing and future modules in the HMS application.
 ---
 
-## Cycle 3 — Governance, Specialty Workflows & Clinical Safety Net (Phases 1–7)
-
-### 1. PLAN
-- **Audit & Gap Identification:** Full-role Playwright crawl (`tests/audit_crawl.py`) and stakeholder review identified gaps in: Four-Eyes Separation of Duties (SoD), tamper-evident audit hash chaining, L1 Executive zero-PII isolation, specialty clinical note templates, early-warning clinical deterioration (NEWS2), critical diagnostic SLA tracking, prescribing DDI/duplicate/max-dose checks, and Data Quality Index (DQI) per-module/per-user visibility.
-- **Target Objectives:** Achieve `0` crawl defects across all roles, enforce server-side Four-Eyes SoD and immutable SHA-256 audit chain, deploy automated NEWS2 & critical-value alerts, enforce prescribing override documentation, and reach `>= 95%` DQI visibility with `<= 5` clicks for core workflows.
-
-### 2. DO
-- **Governance & Audit Hardening:** Implemented SHA-256 `audit_logs` hash chain with SQLite `UPDATE`/`DELETE` prevention triggers, Four-Eyes `pending_approvals` queue (`403 SELF_APPROVAL_FORBIDDEN`), L1 `Hospital Owner` zero-PII isolation, and `Hospital Profile` / `OPD Desks` / `Tariffs` masters.
-- **Clinical Safety Net & DQI Command Centre:** Built `compute_news2_score()`, `CRITICAL_LAB`/`CRITICAL_RADIOLOGY` 15m SLA alerts, `PrescribingSafetyConflict` (DDI + duplicate therapy + max-dose -> HTTP `409` requiring `override_reason`), `patient_merge_history` with 24h Undo, Auto-CAPA (48h SLA) on patient feedback `<= 2`, and live SPC/Pareto charts.
-- **Usability & Accessibility:** Enforced `<= 5` clicks for core tasks across 6 roles, `>= 44px` touch targets at `390px`, WCAG AA contrast `>= 4.5:1` in light/dark themes, and `0` horizontal overflow at `390/820/1440px`.
-
-### 3. CHECK
-- **Automated Verification:** `246` unit & integration tests passing, Playwright UX & role tests (`5/5`) passing with `0` console/HTTP errors, and `16/16` FMEA failure modes mitigated (`>90%` RPN reduction).
-
-### 4. ACT
-- **Standardization:** Locked all Phase 1–7 quality gates into CI-ready test suites (`tests/test_*.py` + `tests/audit_crawl.py`) and updated `docs/FMEA_RiskAudit.xlsx`, `docs/STAKEHOLDER_PLAN.md`, `docs/FEATURE_AUDIT.md`, and `docs/UX_AUDIT.md`.
-
----
-
 ## Cycle 2 — Clinical Reliability, Security & Concurrency Hardening (Tasks 1–5)
 
 ### 1. PLAN
@@ -95,6 +76,29 @@ This document logs the continuous-improvement cycles driven by empirical defect 
 - **Architectural Layering (Task 6):** Refactored `hospital_services_api.py` into a clean service layer (`src/services/hospital_service.py`), replacing 52 raw SQL executes with domain services.
 - **Business Continuity & Disaster Recovery (Task 7):** Developed `scripts/restore_backup.py` with automated `PRAGMA integrity_check` validation and atomic restoration; published comprehensive hospital downtime SOP in `docs/DOWNTIME_PLAN.md`.
 - **Quality System Institutionalization (Task 8):** Synchronized FMEA risk audit matrices (`docs/FMEA_RiskAudit.xlsx` and `TQM/FMEA.md`), achieving >90% RPN risk reduction across all identified clinical failure modes.
+
+---
+
+---
+
+## Cycle 3 — Governance, Specialty Workflows & Clinical Safety Net (Phases 1–7)
+
+### 1. PLAN
+- **Audit & Gap Identification:** Full-role Playwright crawl (`tests/audit_crawl.py`) and stakeholder review identified gaps in: Four-Eyes Separation of Duties (SoD), tamper-evident audit hash chaining, L1 Executive zero-PII isolation, specialty clinical note templates, early-warning clinical deterioration (NEWS2), critical diagnostic SLA tracking, prescribing DDI/duplicate/max-dose checks, and Data Quality Index (DQI) per-module/per-user visibility.
+- **Target Objectives:** Achieve `0` crawl defects across all roles, enforce server-side Four-Eyes SoD and immutable SHA-256 audit chain, deploy automated NEWS2 & critical-value alerts, enforce prescribing override documentation, and reach `>= 95%` DQI visibility with `<= 5` clicks for core workflows.
+
+### 2. DO
+- **Governance & Audit Hardening:** Implemented SHA-256 `audit_logs` hash chain with SQLite `UPDATE`/`DELETE` prevention triggers, Four-Eyes `pending_approvals` queue (`403 SELF_APPROVAL_FORBIDDEN`), L1 `Hospital Owner` zero-PII isolation, and `Hospital Profile` / `OPD Desks` / `Tariffs` masters.
+- **Clinical Safety Net & DQI Command Centre:** Built `compute_news2_score()`, `CRITICAL_LAB`/`CRITICAL_RADIOLOGY` 15m SLA alerts, `PrescribingSafetyConflict` (DDI + duplicate therapy + max-dose -> HTTP `409` requiring `override_reason`), `patient_merge_history` with 24h Undo, Auto-CAPA (48h SLA) on patient feedback `<= 2`, and live SPC/Pareto charts.
+- **Usability & Accessibility:** Enforced `<= 5` clicks for core tasks across 6 roles, `>= 44px` touch targets at `390px`, WCAG AA contrast `>= 4.5:1` in light/dark themes, and `0` horizontal overflow at `390/820/1440px`.
+
+### 3. CHECK
+- **Automated Verification:** `246` unit & integration tests passing, Playwright UX & role tests (`5/5`) passing with `0` console/HTTP errors, and `16/16` FMEA failure modes mitigated (`>90%` RPN reduction).
+
+### 4. ACT
+- **Standardization:** Locked all Phase 1–7 quality gates into CI-ready test suites (`tests/test_*.py` + `tests/audit_crawl.py`) and updated `docs/FMEA_RiskAudit.xlsx`, `docs/STAKEHOLDER_PLAN.md`, `docs/FEATURE_AUDIT.md`, and `docs/UX_AUDIT.md`.
+
+---
 
 ---
 

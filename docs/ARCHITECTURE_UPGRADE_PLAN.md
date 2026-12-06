@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Historical Plan (Superseded):** This upgrade roadmap was the initial Phase 1–5 blueprint and is now superseded by `docs/RBAC_MATRIX.md`, `docs/PERMISSION_REVIEW.md`, and `docs/SRS.md`.
+
 # 🏥 Comprehensive Modern HMS Platform Upgrade Plan
 **Quality Goal: Q07 (Improve Data Accuracy) · NABH 6th Edition & ABDM Compliant Architecture**
 
@@ -13,10 +16,10 @@ The modern HMS organizes hospital capabilities into 11 coherent domain groups in
 | **2** | **Clinical Care** | Triage Station, EMR / Encounters (SOAP Notes & Timeline), e-Prescription (Allergy/Dose Poka-Yoke), Clinical Orders (STAT/Urgent/Routine), Emergency / Casualty Trauma Board, ICU Multi-parameter Monitoring Chart, Operation Theatre (OT Scheduling & Checklists), Radiology Orders & Reports, Dialysis / Daycare | Doctor, Nurse, OT Manager, Radiologist, Dietitian |
 | **3** | **Diagnostics (LIS & Blood)** | Laboratory Information System (Order → Billing Gate → Sample Collection → Processing → Verification → Release with TAT), Blood Bank (Donors, Inventory, Cross-match, Expiry) | Lab Technician, Blood Bank Tech, Doctor |
 | **4** | **Inpatient (IPD)** | Admissions & Stays, Ward Bed Board Matrix (Available/Occupied/Cleaning/Maintenance), Bed Transfers, Nursing Station & MAR (Medication Administration Record), Shift Handover Protocol, Clinical Discharge Summaries | Ward Manager, Nurse, Doctor, Housekeeping |
-| **5** | **Pharmacy & Supply** | Prescription Dispensing Desk, Medicine Inventory (Batch & Expiry alerts), Purchase Orders, Vendor Directory, General Store & Central Consumables Issue to Wards | Pharmacist, Store Manager, Cashier |
+| **5** | **Supply & Store** | General Store & Central Consumables Issue to Wards | Store Manager, Cashier |
 | **6** | **Finance & Billing** | Itemized Invoicing (OPD/IPD/Lab/Pharmacy), Advance Deposits, Payments & Refund Approval, Insurance / TPA Desk (Pre-auth → Claim → Settlement), Package Pricing, GST Invoice & Print | Cashier, Insurance Desk, Hospital Manager |
 | **7** | **Support Services** | Housekeeping (Auto-triggered Bed Cleaning on Discharge), Laundry Tracking, Diet & Kitchen Orders by Ward, Ambulance Fleet Dispatch & Trips, Biomedical Equipment (Asset Register, Maintenance & Calibration), Facility Maintenance Tickets | Housekeeping Sup, Dietitian, Ambulance Dispatcher, Biomedical Eng |
-| **8** | **Human Resources** | Staff Directory & Credentials, Duty Roster & Shift Scheduling, Attendance Tracking, Staff Leave Requests, Licence Expiry Alerter | HR Manager, Hospital Manager |
+| **8** | **Human Resources** | Staff Directory & Credentials, Duty Roster & Shift Scheduling, Attendance Tracking, Staff Leave Requests, Licence Expiry Alerter | HR Admin, Hospital Manager |
 | **9** | **Quality & Governance** | KPI Executive Dashboard (Wait Times, Lab TAT, Bed Occupancy, ALOS, Readmissions), Incident Reporting, RCA & CAPA Tracker, Quality Audits (NABH/ISO), Infection Control Log, SPC Control Charts | Quality Manager, Hospital Manager, Admin |
 | **10** | **Administration** | User & Role Management, Visual RBAC Matrix Editor, Audit Trail Explorer with CSV Export, Automated Database Backup & Restore, System Config & Notification Templates | Admin |
 | **11** | **Cross-Cutting Utilities** | Real-time Role Notification Centre, Global Omnisearch (`/` key, UHID/Name/Phone), Clinical Print Views, Simulated ABDM Gateway (ABHA Verification & Consent Stub) | All Authenticated Users |
@@ -36,7 +39,6 @@ Permissions: **V** (View/Read), **C** (Create), **E** (Edit/Update), **D** (Dele
 | **5** | **Nurse** | V | V, C, E | V | **V, C, E, A** | V | — *(Blocked)* | V, C *(Housekeeping)* | V | V, C *(Incident)* | — |
 | **6** | **Ward Manager** | V | V | V | **V, C, E, A** | V | — | V, C, E | V | V | — |
 | **7** | **Lab Technician** | — | V *(Lab orders)* | **V, C, E, A** | — | — | — | — | — | V | — |
-| **8** | **Pharmacist** | — | V *(Rx only)* | — | — | **V, C, E, A** | V | — | — | V | — |
 | **9** | **Cashier** | V | — *(Blocked)* | — *(Blocked)* | V | V *(Billing)* | **V, C, E, A** | — | — | — | — |
 | **10** | **Patient** | V, C *(Own)* | V *(Own reports)* | V *(Own reports)* | V *(Own stay)* | V *(Own Rx)* | V *(Own bills)* | — | — | V, C *(Feedback)* | — |
 | **11** | **Quality Manager** | V | V | V | V | V | V | V | V | **V, C, E, A** | V *(Audit only)* |
@@ -45,7 +47,6 @@ Permissions: **V** (View/Read), **C** (Create), **E** (Edit/Update), **D** (Dele
 | **14** | **Blood Bank Tech** | — | V *(Requests)* | **V, C, E, A** | — | — | — | — | — | V | — |
 | **15** | **Housekeeping Supervisor** | — | — | — | V | — | — | **V, C, E, A** | V | V | — |
 | **16** | **Biomedical Engineer** | — | V *(Equip status)* | V | V | — | — | **V, C, E, A** | V | V | — |
-| **17** | **HR Manager** | — | — | — | — | — | — | — | **V, C, E, D, A** | V | — |
 | **18** | **Store / Inventory Manager**| — | — | — | — | **V, C, E, A** | V | V | V | V | — |
 | **19** | **Insurance / TPA Desk** | V | — *(Blocked)* | — *(Blocked)* | V | — | **V, C, E, A** | — | — | V | — |
 | **20** | **Ambulance Dispatcher** | V *(Emergency)* | V *(Casualty)* | — | — | — | — | **V, C, E, A** | V | V | — |

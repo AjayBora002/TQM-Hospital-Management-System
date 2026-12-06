@@ -43,7 +43,7 @@ All accounts below appear automatically as clickable cards inside the **Demo Acc
 | **Quality** | Quality Manager | `quality_mgr` | `/#audit` | **Quality Audits** / **Defect Checksheet** / **SPC** | Immutable audit log (`DEMO LOGIN`, overrides, 403 blocks), defect checksheet synced to CSV, NABH compliance checklist. |
 | **Admin** | Admin | `admin` | `/#dashboard` | **Dashboard KPIs & Charts** / **Backup & Restore** | Timestamp-driven KPIs (OPD Wait, Cycle Time, Lab TAT, No-Show, Bed Occupancy), inline SVG charts, RBAC users (`#users`), atomic SQLite backups (`#backup`). Notice Admin has read-only oversight on clinical charts (`clinical: ["view"]`). |
 | **Admin** | Hospital Manager | `hospital_manager` | `/#dashboard` | **Dashboard** / **SPC & Audit Trail** | Executive operational dashboard oversight and throughput metrics. |
-| **Admin** | HR Manager | `hr_mgr` | `/#staff` | **Staff Directory** / **Shift Rosters** / **Leaves** | Staff onboarding, shift schedules, and leave approvals. |
+| **Admin** | HR Admin | `hr_admin` | `/#staff` | **Staff Directory** / **Shift Rosters** / **Leaves** | Staff onboarding, shift schedules, and leave approvals. |
 | **Admin** | Security Officer | `security_officer` | `/#security-log` | **Campus Security** | Gate visitor logs and campus security incident tracking. |
 
 ---

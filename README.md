@@ -42,7 +42,7 @@ python run.py
 python run.py --web --demo
 # Opens http://127.0.0.1:5000 with HMS_DEMO_MODE=1
 
-# 4. Run automated test suite (214 automated unit tests across 39 test suites + multi-role Playwright browser verification)
+# 4. Run automated test suite (275 automated unit tests across 53 test suites + multi-role Playwright browser verification)
 python -m unittest discover tests -p "test_[!p]*.py"
 
 # 5. Regenerate SQC Pareto & Fishbone charts
@@ -151,7 +151,7 @@ In accordance with the **Base Project Guideline (Sections 1 to 26)**, the system
 
 ## One-Click Demo Access & Visual Showcase
 
-Launch `python run.py --web --demo` (`HMS_DEMO_MODE=1`) to experience the **Clinical Editorial** interface (`Newsreader` headings, `Instrument Sans` UI, tabular `IBM Plex Mono` clinical data, self-hosted offline without CDN dependencies). Browse all **28 hospital roles (31 seeded accounts)** from the two-pane Demo Access directory (`POST /api/auth/demo-login`), jump directly into each role's dedicated workspace via `config.ROLE_LANDING`, toggle Paper (light) / Ink (dark) themes, inspect inline sparklines and SVG KPI charts, and hop between personas via the header **Switch Role** link. See [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) and [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md).
+Launch `python run.py --web --demo` (`HMS_DEMO_MODE=1`) to experience the **Clinical Editorial** interface (`Newsreader` headings, `Instrument Sans` UI, tabular `IBM Plex Mono` clinical data, self-hosted offline without CDN dependencies). Browse all **34 hospital roles (35 seeded demo accounts)** from the two-pane Demo Access directory (`POST /api/auth/demo-login`), jump directly into each role's dedicated workspace via `config.ROLE_LANDING`, toggle Paper (light) / Ink (dark) themes, inspect inline sparklines and SVG KPI charts, and hop between personas via the header **Switch Role** link. See [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) and [`docs/UI_DESIGN_SYSTEM.md`](docs/UI_DESIGN_SYSTEM.md).
 
 | View | Desktop (`1440px`) | Mobile (`390px`) |
 |---|---|---|
@@ -344,7 +344,7 @@ HMS_Project/
 │   ├── fishbone_diagram.py        # Ishikawa root-cause diagram generator
 │   └── fishbone_diagram.png       # Generated Fishbone diagram
 │
-└── tests/                         # 214 automated unit & integration tests across 39 test suites
+└── tests/                         # 275 automated unit & integration tests across 53 test suites
     ├── test_demo_login_task1.py   # One-click demo login cards, HMS_DEMO_MODE=0 404 gating, RBAC & audit log
     ├── test_ui_polish_task2.py    # Bed occupancy KPI, UHID/phone search, SVG charts & dark mode assets
     ├── test_demo_readiness_task3.py # Synthetic `--demo` seeding idempotency & timestamp KPI checks
