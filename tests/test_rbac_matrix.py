@@ -255,9 +255,9 @@ class TestRBACMatrix(unittest.TestCase):
             "HR Admin": ("GET", "/api/people/shifts", None),
             "Compliance Officer": ("GET", "/api/audit/verify", None),
             "Demo Evaluator": ("GET", "/api/patients", None),
-            "Vendor Support": ("GET", "/api/system/backups", None),
+            "Vendor Support": ("GET", "/api/audit", None),
             "Hospital Manager": ("GET", "/api/dashboard/stats", None),
-            "Doctor": ("GET", "/api/encounters/patient/1", None),
+            "Doctor": ("GET", "/api/care-team/mine", None),
             "Nurse": ("GET", "/api/nursing/inpatients", None),
             "Ward Manager": ("GET", "/api/wards/bed-board", None),
             "Receptionist": ("GET", "/api/appointments", None),
@@ -271,7 +271,7 @@ class TestRBACMatrix(unittest.TestCase):
             "Blood Bank Technician": ("GET", "/api/blood-bank/inventory", None),
             "Housekeeping Supervisor": ("GET", "/api/support/housekeeping", None),
             "Biomedical Engineer": ("GET", "/api/support/biomedical", None),
-            "HR Manager": ("GET", "/api/people/shifts", None),
+            "Hospital Administrator": ("GET", "/api/departments", None),
             "Store/Inventory Manager": ("GET", "/api/inventory/items", None),
             "Insurance/TPA Desk": ("GET", "/api/finance/insurance-claims", None),
             "Ambulance Dispatcher": ("GET", "/api/support/ambulance-trips", None),
@@ -285,6 +285,11 @@ class TestRBACMatrix(unittest.TestCase):
             "Telemedicine Doctor": ("GET", "/api/telemedicine", None),
         }
 
+        forbidden_probes["Hospital Administrator"] = [
+            ("POST", "/api/prescriptions", {"patient_id": 1, "doctor_id": 1, "medicine_id": 1, "dosage": "x"}),
+            ("POST", "/api/bills", {"patient_id": 1, "room_charges": 0, "consultation_charges": 100}),
+            ("POST", "/api/lab-tests", {"patient_id": 1, "doctor_id": 1, "test_name": "CBC", "category": "Hematology"}),
+        ]
         for role in ALL_ROLES:
             with self.subTest(role=role):
                 # Setup session for this role

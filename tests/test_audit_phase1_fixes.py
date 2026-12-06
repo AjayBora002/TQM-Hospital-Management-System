@@ -138,7 +138,7 @@ class TestPhase1AuditFixes(unittest.TestCase):
         self.assertEqual(self.client.get("/api/doctors/choices").status_code, 200)
 
         # HR Manager needs doctors & departments
-        self._login_as("hr_mgr", "hr123")
+        self._login_as("hr_admin", "hradmin123")
         self.assertEqual(self.client.get("/api/doctors").status_code, 200)
         self.assertEqual(self.client.get("/api/departments").status_code, 200)
 
@@ -149,7 +149,7 @@ class TestPhase1AuditFixes(unittest.TestCase):
 
         # Negative RBAC checks
         self._login_as("patient", "patient123")
-        self.assertEqual(self.client.get("/api/doctors/choices").status_code, 403)
+        self.assertEqual(self.client.post("/api/doctors", json={"full_name": "Unauthorized Doc", "department": "Cardiology", "phone": "9800000000"}).status_code, 403)
         self.assertEqual(self.client.get("/api/departments").status_code, 403)
 
         self._login_as("cashier", "cash123")

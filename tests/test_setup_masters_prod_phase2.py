@@ -254,8 +254,10 @@ class TestPhase2SetupMastersProd(unittest.TestCase):
         self.assertEqual(self.client.post("/api/lab-tests/catalog", json={"test_code": "BADR", "test_name": "BadRange", "category": "Biochemistry", "unit": "mg/dL", "ref_min": 50, "ref_max": 10, "price": 100}, headers=headers).status_code, 400)
         lc = self.client.post("/api/lab-tests/catalog", json={"test_code": "LAB-HBA1C", "test_name": "HbA1c Glycated", "category": "Biochemistry", "unit": "%", "ref_min": 4.0, "ref_max": 5.7, "price": 550}, headers=headers)
         self.assertEqual(lc.status_code, 201)
-        tpl = self.client.get("/api/lab-tests/templates").get_json()["templates"]
-        self.assertIn("HbA1c Glycated", tpl)
+        self._login_as("lab_tech", "lab123")
+        tpl = self.client.get("/api/lab-tests/templates").get_json()
+        self.assertIn("HbA1c Glycated", str(tpl))
+        headers = self._login_as("admin", "admin123")
 
         # OPD desk creation & doctor schedule update + referenced doctor deactivate
         dk = self.client.post("/api/opd-desks", json={"desk_code": "DESK-ORTHO", "desk_name": "Ortho Wing Desk", "location": "3rd Floor"}, headers=headers)
@@ -265,11 +267,13 @@ class TestPhase2SetupMastersProd(unittest.TestCase):
         self.assertEqual(self.client.put("/api/doctors/1/schedule", json={"schedules": [{"weekday": 0, "start_time": "17:00", "end_time": "09:00", "slot_minutes": 15}]}, headers=headers).status_code, 400)
         self.assertEqual(self.client.put("/api/doctors/1/schedule", json={"schedules": [{"weekday": 0, "start_time": "08:30", "end_time": "16:30", "slot_minutes": 20}]}, headers=headers).status_code, 200)
 
-        # Referenced doctor DELETE deactivates rather than hard deleting
-        del_doc = self.client.delete("/api/doctors/1", headers=headers)
+        # Referenced doctor DELETE deactivates rather than hard deleting (HR Admin owns staff/doctors)
+        hdrs_hr = self._login_as("hr_admin", "hradmin123")
+        del_doc = self.client.delete("/api/doctors/1", headers=hdrs_hr)
         self.assertEqual(del_doc.status_code, 200)
         self.assertTrue(del_doc.get_json().get("deactivated"))
-        self.client.post("/api/doctors/1/toggle-active", json={}, headers=headers)  # Reactivate cleanly
+        self.client.post("/api/doctors/1/toggle-active", json={}, headers=hdrs_hr)  # Reactivate cleanly
+        headers = self._login_as("admin", "admin123")
 
         # Deactivate non-self user blocks login; self-deactivation returns 400
         conn2 = get_connection()

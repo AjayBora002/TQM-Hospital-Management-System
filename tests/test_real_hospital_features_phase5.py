@@ -56,7 +56,7 @@ class Phase5RealHospitalFeaturesTestCase(unittest.TestCase):
 
     def test_01_billing_tariffs_ipd_accrual_discount_refund_upi_day_end(self):
         # Seed an active inpatient admission for IPD bed accrual
-        hdrs_n = self._login("nurse", "nurse123")
+        hdrs_n = self._login("ward_manager", "ward123")
         conn = get_connection()
         try:
             avail_room = conn.execute("SELECT room_id FROM rooms WHERE status = 'Available' LIMIT 1").fetchone()["room_id"]

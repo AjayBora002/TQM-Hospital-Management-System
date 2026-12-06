@@ -39,7 +39,7 @@ class TestSafetyDqiPhase6(unittest.TestCase):
 
     def test_01_news2_auto_alert_and_acknowledge(self):
         client = self.app.test_client()
-        hdrs = self._login(client, "doctor", "doctor123")
+        hdrs = self._login(client, "nurse", "nurse123")
         pats = client.get("/api/patients").get_json()
         pid = pats[0]["patient_id"]
 
@@ -53,12 +53,13 @@ class TestSafetyDqiPhase6(unittest.TestCase):
         self.assertGreaterEqual(body["news2"]["score"], 5)
         self.assertTrue(body["news2"]["requires_alert"])
 
-        cc = client.get("/api/safety/command-centre").get_json()
+        hdrs_q = self._login(client, "quality_mgr", "quality123")
+        cc = client.get("/api/safety/command-centre", headers=hdrs_q).get_json()
         news_alerts = [a for a in cc["alerts"] if a["alert_type"] == "NEWS2" and a["patient_id"] == pid]
         self.assertGreaterEqual(len(news_alerts), 1)
         aid = news_alerts[0]["alert_id"]
 
-        ack = client.post(f"/api/safety/alerts/{aid}/acknowledge", headers=hdrs)
+        ack = client.post(f"/api/safety/alerts/{aid}/acknowledge", headers=hdrs_q)
         self.assertEqual(ack.status_code, 200, ack.get_data(as_text=True))
         self.assertEqual(ack.get_json()["status"], "Acknowledged")
 
@@ -70,9 +71,10 @@ class TestSafetyDqiPhase6(unittest.TestCase):
         if not pending:
             hdrs_doc = self._login(client, "doctor", "doctor123")
             pid = client.get("/api/patients").get_json()[0]["patient_id"]
-            did = client.get("/api/doctors").get_json()[0]["doctor_id"]
+            docs = client.get("/api/doctors").get_json()
+            did = next((d["doctor_id"] for d in docs if "Rajesh Sharma" in (d.get("full_name") or "")), docs[0]["doctor_id"])
             created = client.post("/api/lab-tests", json={"patient_id": pid, "doctor_id": did, "test_name": "Hemoglobin", "category": "Hematology", "ref_min": 12.0, "ref_max": 16.0, "unit": "g/dL"}, headers=hdrs_doc).get_json()
-            test_id = created["lab_test"]["test_id"]
+            test_id = created.get("test_id") or created.get("lab_test", {}).get("test_id")
             hdrs_lab = self._login(client, "lab_tech", "lab123")
         else:
             test_id = pending["test_id"]
@@ -92,7 +94,8 @@ class TestSafetyDqiPhase6(unittest.TestCase):
             self.assertEqual(rad.status_code, 200, rad.get_data(as_text=True))
             self.assertTrue(rad.get_json()["critical_alert"])
 
-        cc = client.get("/api/safety/command-centre").get_json()
+        hdrs_q = self._login(client, "quality_mgr", "quality123")
+        cc = client.get("/api/safety/command-centre", headers=hdrs_q).get_json()
         types = {a["alert_type"] for a in cc["alerts"]}
         self.assertIn("CRITICAL_LAB", types)
 
@@ -100,7 +103,8 @@ class TestSafetyDqiPhase6(unittest.TestCase):
         client = self.app.test_client()
         hdrs = self._login(client, "doctor", "doctor123")
         pid = client.get("/api/patients").get_json()[1]["patient_id"]
-        did = client.get("/api/doctors").get_json()[0]["doctor_id"]
+        docs = client.get("/api/doctors").get_json()
+        did = next((d["doctor_id"] for d in docs if "Rajesh Sharma" in (d.get("full_name") or "")), docs[0]["doctor_id"])
 
         conn = db_manager.get_connection()
         try:
@@ -135,7 +139,8 @@ class TestSafetyDqiPhase6(unittest.TestCase):
             "override_reason": "Cardiology dual-therapy approved with INR monitoring",
         }, headers=hdrs)
         self.assertEqual(r3.status_code, 201, r3.get_data(as_text=True))
-        cc = client.get("/api/safety/command-centre").get_json()
+        hdrs_q = self._login(client, "quality_mgr", "quality123")
+        cc = client.get("/api/safety/command-centre", headers=hdrs_q).get_json()
         self.assertGreaterEqual(cc["prescribing_kpi"]["overridden_rx"], 1)
 
     def test_04_dqi_merge_undo_and_expired_negative(self):

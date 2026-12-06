@@ -321,11 +321,11 @@ class Phase3GovernanceAndAuditTestCase(unittest.TestCase):
             nurse_uid = conn.execute("SELECT user_id FROM users WHERE username = 'nurse'").fetchone()["user_id"]
         finally:
             conn.close()
-        hdrs_hr = self._login("hr_admin", "hradmin123")
+        hdrs_ha = self._login("hospital_admin", "hospadm123")
         r_dept = self.client.put(
             "/api/departments/1/incharge",
             json={"user_id": doc_uid, "is_incharge": 1},
-            headers=hdrs_hr,
+            headers=hdrs_ha,
         )
         self.assertEqual(r_dept.status_code, 200)
         self.assertEqual(r_dept.get_json()["is_incharge"], 1)
@@ -333,7 +333,7 @@ class Phase3GovernanceAndAuditTestCase(unittest.TestCase):
         r_ward = self.client.put(
             "/api/wards/1/incharge",
             json={"user_id": nurse_uid, "is_incharge": 1},
-            headers=hdrs_hr,
+            headers=hdrs_ha,
         )
         self.assertEqual(r_ward.status_code, 200)
         self.assertEqual(r_ward.get_json()["is_incharge"], 1)

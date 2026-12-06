@@ -83,7 +83,7 @@ class TestPharmacyRemovedAmendment(unittest.TestCase):
         create_resp = self.client.post(
             "/api/formulary",
             json={
-                "name": "Cetirizine",
+                "name": "Cetirizine-Test-Uniq",
                 "form": "Tablet",
                 "strength": "10mg",
                 "category": "Antihistamine",
@@ -93,15 +93,27 @@ class TestPharmacyRemovedAmendment(unittest.TestCase):
         )
         self.assertEqual(create_resp.status_code, 201)
         fid = create_resp.get_json()["formulary_id"]
+        dup_resp = self.client.post(
+            "/api/formulary",
+            json={
+                "name": "Cetirizine-Test-Uniq",
+                "form": "Tablet",
+                "strength": "10mg",
+                "category": "Antihistamine",
+                "allergy_class": "None",
+            },
+            headers=admin_hdrs,
+        )
+        self.assertEqual(dup_resp.status_code, 409)
 
         doc_hdrs = self._login_as("doctor", "doctor123")
         form_list = self.client.get("/api/formulary")
         self.assertEqual(form_list.status_code, 200)
         items = form_list.get_json()
-        self.assertTrue(any(f["name"] == "Cetirizine" for f in items))
+        self.assertTrue(any(f["name"] == "Cetirizine-Test-Uniq" for f in items))
 
         p_id = patient_model.add("Allergic Test", "Male", "1991-03-10", "O+", "9876500112", "Delhi", allergies="Penicillin")
-        d_id = doctor_model.add("Dr. Formulary Test", "General Medicine", "9876500113")
+        d_id = 1
         amox = next(f for f in items if "Amoxicillin" in f["name"])
 
         # Allergy contraindication check still blocks

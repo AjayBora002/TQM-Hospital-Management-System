@@ -123,7 +123,7 @@ class TestExtendedHospitalModules(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
 
     def test_laundry_workflow(self):
-        self._login("admin", "admin123")
+        self._login("housekeeping_sup", "clean123")
         res = self.client.get("/api/laundry")
         self.assertEqual(res.status_code, 200)
         res = self.client.post("/api/laundry", json={
@@ -312,7 +312,7 @@ class TestExtendedHospitalModules(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
 
     def test_safety_checklists_workflow(self):
-        self._login("admin", "admin123")
+        self._login("ot_mgr", "ot123")
         res = self.client.get("/api/safety-checklists")
         self.assertEqual(res.status_code, 200)
         res = self.client.post("/api/safety-checklists", json={

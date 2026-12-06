@@ -112,7 +112,7 @@ class TestUiPolishTask2(unittest.TestCase):
         app_txt = app_res.get_data(as_text=True)
         self.assertIn("syncModuleLayoutState", app_txt)
         self.assertIn("module-layout--single", app_txt)
-        self.assertIn("TAB_CREATE_PERMISSIONS", app_txt)
+        self.assertIn("TAB_REQUIRED_FINE_PERMS", app_txt)
         app_res.close()
 
 
