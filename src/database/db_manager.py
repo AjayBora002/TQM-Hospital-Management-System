@@ -2460,6 +2460,37 @@ def seed_demo_sample_data():
             paid_bill_id = b_paid["bill_id"] if b_paid else None
             unpaid_bill_id = b_pend["bill_id"] if b_pend else None
 
+        # 3b. Ensure demo portal patient (Rohan Sharma) has one unpaid/pending OPD bill (idempotent)
+        rohan_row = conn.execute(
+            "SELECT patient_id FROM patients WHERE full_name LIKE 'Rohan Sharma%' ORDER BY patient_id LIMIT 1"
+        ).fetchone()
+        if rohan_row:
+            rohan_pid = rohan_row["patient_id"]
+            has_rohan_unpaid = conn.execute(
+                "SELECT 1 FROM bills WHERE patient_id = ? AND payment_status != 'Paid' LIMIT 1",
+                (rohan_pid,),
+            ).fetchone()
+            if not has_rohan_unpaid:
+                bcols = {r["name"] for r in conn.execute("PRAGMA table_info(bills)").fetchall()}
+                cur_r = conn.execute(
+                    "INSERT INTO bills (patient_id, room_charges, consultation_charges, medicine_charges, total_amount, payment_method, payment_status, created_at) "
+                    "VALUES (?, 0.0, 650.0, 0.0, 650.0, 'UPI', 'Pending', ?)",
+                    (rohan_pid, now_str),
+                )
+                rohan_bid = cur_r.lastrowid
+                if "invoice_no" in bcols:
+                    conn.execute(
+                        "UPDATE bills SET invoice_no = ? WHERE bill_id = ?",
+                        (f"INV-2026-{rohan_bid:05d}", rohan_bid),
+                    )
+                tbls_seed = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+                if "bill_items" in tbls_seed:
+                    conn.execute(
+                        "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) "
+                        "VALUES (?, NULL, 'Consultation', 'OPD Consultation & Follow-up Fee', 1, 650.0, 650.0)",
+                        (rohan_bid,),
+                    )
+
         # 4. OPD Queue entries with realistic timestamps (only seed if empty)
         q_count = conn.execute("SELECT COUNT(*) AS c FROM opd_queue").fetchone()["c"]
         if q_count == 0:
