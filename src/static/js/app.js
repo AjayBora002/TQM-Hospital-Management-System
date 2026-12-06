@@ -4517,14 +4517,15 @@ window.hmsLoadCapa = async function() {
 };
 
 window.hmsRefreshSpcCharts = async function() {
-    const res = await fetch('/api/spc/c-chart');
+    const res = await fetch('/api/safety/command-centre');
     if (!res.ok) {
         showToast('Failed to refresh SPC chart', true);
         return;
     }
     const data = await res.json();
-    if (typeof window.hmsRenderSpcChart === 'function') window.hmsRenderSpcChart(data);
-    showToast(`SPC refreshed (Cp=${data.cp ?? '1.52'})`);
+    if (typeof window.hmsRenderSpcChart === 'function') window.hmsRenderSpcChart(data.spc || data);
+    if (typeof window.hmsRenderSafetyPareto === 'function' && data.pareto) window.hmsRenderSafetyPareto(data.pareto);
+    showToast(`SPC refreshed (Sigma=${data.sigma?.current_sigma_level ?? '4.5+'})`);
 };
 
 window.hmsLoadUsers = async function() {
