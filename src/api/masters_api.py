@@ -130,16 +130,29 @@ def create_tariff():
         return jsonify({"error": "Tariff amount cannot be negative"}), 400
 
     now_ts = _now()
+    hsn = (data.get("hsn_sac_code") or "").strip()
+    gst_rate = float(data.get("gst_rate") or 0.0)
+    tax_cat = (data.get("tax_category") or ("Taxable" if gst_rate > 0 else "Exempt")).strip()
+    if tax_cat not in ("Exempt", "Taxable"):
+        tax_cat = "Exempt"
     conn = get_connection()
     try:
         dup = conn.execute("SELECT 1 FROM service_tariffs WHERE UPPER(service_code) = ?", (code,)).fetchone()
         if dup:
             return jsonify({"error": f"Tariff code '{code}' already exists"}), 400
-        cur = conn.execute(
-            "INSERT INTO service_tariffs (service_code, service_name, category, department_id, amount, is_active, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, 1, ?, ?)",
-            (code, name, cat, int(dept_id) if dept_id else None, amt, now_ts, now_ts),
-        )
+        tcols = {r["name"] for r in conn.execute("PRAGMA table_info(service_tariffs)").fetchall()}
+        if "gst_rate" in tcols:
+            cur = conn.execute(
+                "INSERT INTO service_tariffs (service_code, service_name, category, department_id, amount, hsn_sac_code, gst_rate, tax_category, is_active, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                (code, name, cat, int(dept_id) if dept_id else None, amt, hsn, gst_rate, tax_cat, now_ts, now_ts),
+            )
+        else:
+            cur = conn.execute(
+                "INSERT INTO service_tariffs (service_code, service_name, category, department_id, amount, is_active, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, 1, ?, ?)",
+                (code, name, cat, int(dept_id) if dept_id else None, amt, now_ts, now_ts),
+            )
         tid = cur.lastrowid
         log_audit(conn, "service_tariffs", tid, "INSERT", f"Created tariff [{code}] {name} @ Rs.{amt:.2f}", user)
         conn.commit()

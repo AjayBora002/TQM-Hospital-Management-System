@@ -801,6 +801,185 @@ def _mig_016_bed_turnaround_timestamps(conn):
             conn.execute("ALTER TABLE admissions ADD COLUMN bed_ready_at TEXT DEFAULT NULL")
 
 
+def _mig_017_billing_extensions(conn):
+    """
+    Additive-only billing extensions:
+    - patient_coverages (PM-JAY / Insurance / Corporate / Government Scheme)
+    - discount_rules & bill_discounts
+    - gst_rules & tax/coverage columns on hospital_profile, service_tariffs, bills, bill_items, bill_refunds
+    """
+    now_ts = _now()
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS patient_coverages (
+            coverage_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+            patient_id        INTEGER NOT NULL,
+            coverage_type     TEXT NOT NULL DEFAULT 'Private Insurance' CHECK(coverage_type IN ('Self','Private Insurance','PM-JAY (Ayushman Bharat)','Government Scheme','Corporate')),
+            provider_name     TEXT NOT NULL DEFAULT '',
+            card_or_policy_no TEXT NOT NULL DEFAULT '',
+            member_id         TEXT DEFAULT '',
+            holder_name       TEXT DEFAULT '',
+            relation          TEXT DEFAULT 'Self',
+            valid_from        TEXT DEFAULT '',
+            valid_to          TEXT DEFAULT '',
+            sum_insured       REAL DEFAULT NULL,
+            co_pay_percent    REAL NOT NULL DEFAULT 0,
+            status            TEXT NOT NULL DEFAULT 'Unverified' CHECK(status IN ('Unverified','Verified','Expired')),
+            verified_by       TEXT DEFAULT NULL,
+            verified_at       TEXT DEFAULT NULL,
+            document_note     TEXT DEFAULT '',
+            created_by        TEXT DEFAULT 'staff',
+            created_at        TEXT NOT NULL,
+            FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_coverages_patient ON patient_coverages(patient_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_coverages_card ON patient_coverages(card_or_policy_no)")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS discount_rules (
+            rule_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+            role        TEXT NOT NULL UNIQUE,
+            max_percent REAL NOT NULL DEFAULT 0,
+            max_amount  REAL NOT NULL DEFAULT 0,
+            active      INTEGER NOT NULL DEFAULT 1,
+            updated_by  TEXT DEFAULT 'system',
+            updated_at  TEXT NOT NULL
+        )
+    """)
+    for r_name, m_pct, m_amt in (
+        ("Cashier", 5.0, 500.0),
+        ("Hospital Manager", 20.0, 0.0),
+        ("Finance Admin", 100.0, 0.0),
+    ):
+        conn.execute(
+            "INSERT OR IGNORE INTO discount_rules (role, max_percent, max_amount, active, updated_by, updated_at) VALUES (?, ?, ?, 1, 'migration_017', ?)",
+            (r_name, m_pct, m_amt, now_ts),
+        )
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS bill_discounts (
+            discount_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            bill_id        INTEGER NOT NULL,
+            item_id        INTEGER DEFAULT NULL,
+            scope          TEXT NOT NULL DEFAULT 'bill' CHECK(scope IN ('bill','line')),
+            discount_type  TEXT NOT NULL DEFAULT 'flat' CHECK(discount_type IN ('percent','flat')),
+            discount_value REAL NOT NULL DEFAULT 0,
+            discount_amount REAL NOT NULL DEFAULT 0,
+            reason_code    TEXT NOT NULL DEFAULT 'Other' CHECK(reason_code IN ('Staff','Senior citizen','Charity/BPL','Package','Goodwill','Other')),
+            reason_text    TEXT DEFAULT '',
+            reference_text TEXT DEFAULT '',
+            status         TEXT NOT NULL DEFAULT 'Applied' CHECK(status IN ('Applied','Pending','Rejected')),
+            approval_id    INTEGER DEFAULT NULL,
+            applied_by     TEXT DEFAULT 'cashier',
+            approved_by    TEXT DEFAULT NULL,
+            department     TEXT DEFAULT 'OPD',
+            created_at     TEXT NOT NULL,
+            FOREIGN KEY (bill_id) REFERENCES bills(bill_id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_bill_discounts_bill ON bill_discounts(bill_id)")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS gst_rules (
+            rule_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+            applies_to     TEXT NOT NULL,
+            condition_json TEXT NOT NULL DEFAULT '{}',
+            rate           REAL NOT NULL DEFAULT 0,
+            active         INTEGER NOT NULL DEFAULT 0,
+            note           TEXT NOT NULL DEFAULT 'verify with a chartered accountant',
+            updated_by     TEXT DEFAULT 'system',
+            updated_at     TEXT NOT NULL
+        )
+    """)
+    if conn.execute("SELECT COUNT(*) FROM gst_rules").fetchone()[0] == 0:
+        conn.execute(
+            "INSERT INTO gst_rules (applies_to, condition_json, rate, active, note, updated_by, updated_at) VALUES ('Bed', '{\"per_day_over\": 5000}', 5.0, 0, 'verify with a chartered accountant', 'migration_017', ?)",
+            (now_ts,),
+        )
+        conn.execute(
+            "INSERT INTO gst_rules (applies_to, condition_json, rate, active, note, updated_by, updated_at) VALUES ('Procedure', '{\"tax_category\": \"Taxable\"}', 18.0, 0, 'verify with a chartered accountant', 'migration_017', ?)",
+            (now_ts,),
+        )
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS bill_refunds (
+            refund_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+            bill_id        INTEGER NOT NULL,
+            payment_id     INTEGER DEFAULT NULL,
+            base_amount    REAL NOT NULL DEFAULT 0,
+            cgst_amount    REAL NOT NULL DEFAULT 0,
+            sgst_amount    REAL NOT NULL DEFAULT 0,
+            igst_amount    REAL NOT NULL DEFAULT 0,
+            tax_total      REAL NOT NULL DEFAULT 0,
+            total_refund   REAL NOT NULL DEFAULT 0,
+            credit_note_no TEXT NOT NULL DEFAULT '',
+            reason         TEXT DEFAULT '',
+            approved_by    TEXT DEFAULT 'system',
+            created_at     TEXT NOT NULL,
+            FOREIGN KEY (bill_id) REFERENCES bills(bill_id) ON DELETE CASCADE
+        )
+    """)
+
+    hp_cols = _table_columns(conn, "hospital_profile")
+    if hp_cols:
+        for cname, cdef in (("gstin", "TEXT DEFAULT NULL"), ("pan", "TEXT DEFAULT NULL"), ("state_code", "TEXT DEFAULT NULL")):
+            if cname not in hp_cols:
+                conn.execute(f"ALTER TABLE hospital_profile ADD COLUMN {cname} {cdef}")
+
+    st_cols = _table_columns(conn, "service_tariffs")
+    if st_cols:
+        for cname, cdef in (("hsn_sac_code", "TEXT DEFAULT ''"), ("gst_rate", "REAL NOT NULL DEFAULT 0"), ("tax_category", "TEXT NOT NULL DEFAULT 'Exempt'")):
+            if cname not in st_cols:
+                conn.execute(f"ALTER TABLE service_tariffs ADD COLUMN {cname} {cdef}")
+
+    b_cols = _table_columns(conn, "bills")
+    if b_cols:
+        for cname, cdef in (
+            ("payer_type", "TEXT DEFAULT 'Self'"),
+            ("coverage_id", "INTEGER DEFAULT NULL"),
+            ("insurer_share", "REAL NOT NULL DEFAULT 0"),
+            ("patient_share", "REAL NOT NULL DEFAULT 0"),
+            ("subtotal", "REAL NOT NULL DEFAULT 0"),
+            ("discount_total", "REAL NOT NULL DEFAULT 0"),
+            ("discount_reason_code", "TEXT DEFAULT ''"),
+            ("discount_status", "TEXT DEFAULT 'None'"),
+            ("taxable_amount", "REAL NOT NULL DEFAULT 0"),
+            ("cgst_amount", "REAL NOT NULL DEFAULT 0"),
+            ("sgst_amount", "REAL NOT NULL DEFAULT 0"),
+            ("igst_amount", "REAL NOT NULL DEFAULT 0"),
+            ("tax_total", "REAL NOT NULL DEFAULT 0"),
+            ("rounded_total", "REAL NOT NULL DEFAULT 0"),
+        ):
+            if cname not in b_cols:
+                conn.execute(f"ALTER TABLE bills ADD COLUMN {cname} {cdef}")
+        conn.execute("""
+            UPDATE bills
+            SET payer_type = COALESCE(NULLIF(payer_type, ''), 'Self'),
+                patient_share = CASE WHEN patient_share = 0 AND insurer_share = 0 THEN COALESCE(total_amount, 0) ELSE patient_share END,
+                subtotal = CASE WHEN subtotal = 0 THEN COALESCE(total_amount, 0) + COALESCE(discount_amount, 0) ELSE subtotal END,
+                discount_total = CASE WHEN discount_total = 0 THEN COALESCE(discount_amount, 0) ELSE discount_total END,
+                rounded_total = CASE WHEN rounded_total = 0 THEN COALESCE(total_amount, 0) ELSE rounded_total END
+        """)
+
+    bi_cols = _table_columns(conn, "bill_items")
+    if bi_cols:
+        for cname, cdef in (
+            ("hsn_sac_code", "TEXT DEFAULT ''"),
+            ("gst_rate", "REAL NOT NULL DEFAULT 0"),
+            ("tax_category", "TEXT NOT NULL DEFAULT 'Exempt'"),
+            ("discount_amount", "REAL NOT NULL DEFAULT 0"),
+            ("taxable_amount", "REAL NOT NULL DEFAULT 0"),
+            ("cgst_amount", "REAL NOT NULL DEFAULT 0"),
+            ("sgst_amount", "REAL NOT NULL DEFAULT 0"),
+            ("igst_amount", "REAL NOT NULL DEFAULT 0"),
+            ("tax_total", "REAL NOT NULL DEFAULT 0"),
+            ("covered_by_scheme", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if cname not in bi_cols:
+                conn.execute(f"ALTER TABLE bill_items ADD COLUMN {cname} {cdef}")
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -818,6 +997,7 @@ MIGRATIONS = [
     (14, "014_normalized_entities", _mig_014_normalized_entities),
     (15, "015_phase2_workflow_states", _mig_015_phase2_workflow_states),
     (16, "016_bed_turnaround_timestamps", _mig_016_bed_turnaround_timestamps),
+    (17, "017_billing_extensions", _mig_017_billing_extensions),
 ]
 
 

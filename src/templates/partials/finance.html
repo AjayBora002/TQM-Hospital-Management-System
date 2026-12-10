@@ -65,6 +65,18 @@
                             </div>
                         </details>
                         <div class="form-step-section" data-step="2">
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+                                <div class="form-group">
+                                    <label for="bill-coverage-id">Payer / Coverage</label>
+                                    <select id="bill-coverage-id" class="form-control">
+                                        <option value="">Self-pay</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="bill-pre-auth">Pre-Auth # (IPD Cashless)</label>
+                                    <input type="text" id="bill-pre-auth" class="form-control" placeholder="Optional pre-auth ref">
+                                </div>
+                            </div>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                                 <div class="form-group">
                                     <label for="bill-method">Payment Method *</label>
@@ -94,7 +106,9 @@
                 <div class="table-card">
                     <div class="table-header">
                         <h3>Patient Invoices</h3>
-                        <div style="display: flex; gap: 8px; align-items: center;">
+                        <div style="display: flex; gap: 8px; align-items: center; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenDiscountReportModal && window.hmsOpenDiscountReportModal()">Discount Report</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenGstSummaryModal && window.hmsOpenGstSummaryModal()">GST Summary</button>
                             <input type="text" class="search-input" id="search-bills" aria-label="Search bills" placeholder="Search patient name..." oninput="filterBillsTable(this.value)">
                         </div>
                     </div>

@@ -142,9 +142,54 @@ def settle_claim(claim_id):
         """, (approved_amount, claim_status, now_str, notes, claim_id))
         if cursor.rowcount == 0:
             return jsonify({"error": "Claim not found"}), 404
+        if claim_status == "Settled":
+            cl = conn.execute("SELECT bill_id FROM insurance_claims WHERE claim_id = ?", (claim_id,)).fetchone()
+            if cl and cl["bill_id"]:
+                brow = conn.execute("SELECT bill_id, patient_share FROM bills WHERE bill_id = ?", (cl["bill_id"],)).fetchone()
+                if brow:
+                    paid_pat = float(conn.execute(
+                        "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE bill_id = ? AND status IN ('Paid', 'Partial')",
+                        (brow["bill_id"],),
+                    ).fetchone()[0] or 0)
+                    if paid_pat >= float(brow["patient_share"] or 0) - 0.01:
+                        conn.execute("UPDATE bills SET payment_status = 'Paid' WHERE bill_id = ?", (brow["bill_id"],))
         log_audit(conn, "insurance_claims", claim_id, "UPDATE", f"Settled claim {claim_id}: Approved Rs. {approved_amount:.2f} ({claim_status})", user)
         conn.commit()
         return jsonify({"message": "Claim status updated successfully"}), 200
     finally:
         conn.close()
+
+
+# ---------------- PATIENT COVERAGES (PM-JAY / INSURANCE) ----------------
+@finance_ext_bp.route("/patients/<int:patient_id>/coverages", methods=["GET"])
+@require_any_permission("front_office.patient.view", "billing.view", "insurance.view", "billing.coverage.manage")
+def get_patient_coverages(patient_id):
+    from models.billing_ext import list_patient_coverages
+    return jsonify(list_patient_coverages(patient_id, mask=True)), 200
+
+
+@finance_ext_bp.route("/patients/<int:patient_id>/coverages", methods=["POST"])
+@require_permission("billing.coverage.manage")
+def add_patient_coverage(patient_id):
+    from models.billing_ext import create_coverage
+    data = request.get_json() or {}
+    row = create_coverage(patient_id, data, created_by=session.get("username", "staff"))
+    return jsonify(row), 201
+
+
+@finance_ext_bp.route("/coverages/<int:coverage_id>", methods=["PUT"])
+@require_permission("billing.coverage.manage")
+def edit_patient_coverage(coverage_id):
+    from models.billing_ext import update_coverage
+    data = request.get_json() or {}
+    row = update_coverage(coverage_id, data, actor=session.get("username", "staff"))
+    return jsonify(row), 200
+
+
+@finance_ext_bp.route("/coverages/<int:coverage_id>/verify", methods=["POST"])
+@require_permission("billing.coverage.verify")
+def verify_patient_coverage(coverage_id):
+    from models.billing_ext import verify_coverage_simulated
+    row = verify_coverage_simulated(coverage_id, verified_by=session.get("username", "tpa_desk"))
+    return jsonify(row), 200
 

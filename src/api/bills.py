@@ -40,7 +40,14 @@ def create_bill():
         payment_status=data.get("payment_status", "Paid"),
         tariff_items=data.get("tariff_ids"),
         package_id=data.get("package_id"),
+        coverage_id=data.get("coverage_id"),
+        pre_auth_number=data.get("pre_auth_number", ""),
+        approved_preauth=data.get("approved_preauth"),
+        override_reason=data.get("override_reason", ""),
+        is_ipd=bool(data.get("is_ipd", False)),
+        is_interstate=bool(data.get("is_interstate", False)),
         performed_by=session.get("username", "cashier"),
+        actor_role=session.get("role", "Cashier"),
     )
     return jsonify({"bill_id": new_id, "total": total, "status": "created"}), 201
 
@@ -375,3 +382,269 @@ def get_bill_receipt(bill_id):
         return Response(html, mimetype="text/html")
     except Exception as e:
         return jsonify({"error": str(e)}), 404
+
+
+# ---------------- DISCOUNTS & DISCOUNT RULES ----------------
+@bills_bp.route("/bills/<int:bill_id>/discount", methods=["POST"])
+@require_permission("billing.discount.apply")
+def apply_bill_discount_route(bill_id):
+    from models.billing_ext import apply_or_request_discount
+    data = request.get_json() or {}
+    res, code = apply_or_request_discount(
+        bill_id=bill_id,
+        actor=session.get("username", "cashier"),
+        actor_role=session.get("role", "Cashier"),
+        data=data,
+    )
+    return jsonify(res), code
+
+
+@bills_bp.route("/discount-rules", methods=["GET"])
+@require_any_permission("billing.view", "billing.discount.apply", "billing.discount.approve")
+def get_discount_rules():
+    from database.db_manager import get_connection
+    conn = get_connection()
+    try:
+        rows = conn.execute("SELECT * FROM discount_rules ORDER BY max_percent ASC").fetchall()
+        return jsonify([dict(r) for r in rows]), 200
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/discount-rules/<role_name>", methods=["PUT"])
+@require_permission("billing.tax.manage")
+def update_discount_rule(role_name):
+    from datetime import datetime
+    from database.db_manager import get_connection, log_audit
+    data = request.get_json() or {}
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM discount_rules WHERE role = ?", (role_name,)).fetchone()
+        if not row:
+            return jsonify({"error": "Discount rule not found"}), 404
+        mp = float(data.get("max_percent", row["max_percent"]))
+        ma = float(data.get("max_amount", row["max_amount"]))
+        act = int(data.get("active", row["active"]))
+        actor = session.get("username", "finance_admin")
+        conn.execute(
+            "UPDATE discount_rules SET max_percent=?, max_amount=?, active=?, updated_by=?, updated_at=? WHERE role=?",
+            (mp, ma, act, actor, datetime.now().isoformat(timespec="seconds"), role_name),
+        )
+        log_audit(conn, "discount_rules", row["rule_id"], "UPDATE", f"Updated {role_name} limit: {mp}% / Rs.{ma}", actor)
+        conn.commit()
+        return jsonify({"role": role_name, "max_percent": mp, "max_amount": ma, "active": act}), 200
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/reports/discounts", methods=["GET"])
+@require_any_permission("billing.view", "reports.financial.view", "billing.discount.approve")
+def get_discount_report():
+    from database.db_manager import get_connection
+    d_from = request.args.get("date_from", "").strip()
+    d_to = request.args.get("date_to", "").strip()
+    reason = request.args.get("reason_code", "").strip()
+    dept = request.args.get("department", "").strip()
+    user_f = request.args.get("user", "").strip()
+    conn = get_connection()
+    try:
+        sql = """
+            SELECT bd.*, b.invoice_no, b.total_amount AS bill_total, p.full_name AS patient_name
+            FROM bill_discounts bd
+            JOIN bills b ON b.bill_id = bd.bill_id
+            JOIN patients p ON p.patient_id = b.patient_id
+            WHERE 1=1
+        """
+        params = []
+        if d_from:
+            sql += " AND substr(bd.created_at, 1, 10) >= ?"
+            params.append(d_from)
+        if d_to:
+            sql += " AND substr(bd.created_at, 1, 10) <= ?"
+            params.append(d_to)
+        if reason:
+            sql += " AND bd.reason_code = ?"
+            params.append(reason)
+        if dept:
+            sql += " AND bd.department = ?"
+            params.append(dept)
+        if user_f:
+            sql += " AND bd.applied_by = ?"
+            params.append(user_f)
+        sql += " ORDER BY bd.discount_id DESC"
+        rows = [dict(r) for r in conn.execute(sql, tuple(params)).fetchall()]
+        billed_sum = float(conn.execute("SELECT COALESCE(SUM(COALESCE(subtotal, total_amount)), 0) FROM bills").fetchone()[0] or 0)
+        disc_sum = round(sum(float(r["discount_amount"] or 0) for r in rows if r["status"] == "Applied"), 2)
+        pct_of_billed = round((disc_sum / billed_sum * 100.0), 2) if billed_sum > 0 else 0.0
+        return jsonify({
+            "rows": rows,
+            "total_discount_applied": disc_sum,
+            "total_billed": round(billed_sum, 2),
+            "discount_pct_of_billed": pct_of_billed,
+        }), 200
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/reports/discounts/export", methods=["GET"])
+@require_any_permission("billing.view", "reports.financial.view", "billing.discount.approve")
+def export_discount_report():
+    import csv, io
+    from database.db_manager import get_connection
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT bd.discount_id, b.invoice_no, bd.reason_code, bd.discount_amount, bd.status, bd.applied_by, bd.approved_by, bd.department, bd.created_at "
+            "FROM bill_discounts bd JOIN bills b ON b.bill_id = bd.bill_id ORDER BY bd.discount_id DESC"
+        ).fetchall()
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["Discount ID", "Invoice", "Reason", "Amount", "Status", "Applied By", "Approved By", "Department", "Date"])
+        for r in rows:
+            w.writerow(list(r))
+        return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=discount_report.csv"})
+    finally:
+        conn.close()
+
+
+# ---------------- GST RULES, TAX PROFILE & SUMMARY ----------------
+@bills_bp.route("/gst-rules", methods=["GET"])
+@require_any_permission("billing.view", "billing.tax.manage", "billing.tariff.manage")
+def get_gst_rules():
+    from database.db_manager import get_connection
+    conn = get_connection()
+    try:
+        rows = conn.execute("SELECT * FROM gst_rules ORDER BY rule_id ASC").fetchall()
+        return jsonify([dict(r) for r in rows]), 200
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/gst-rules", methods=["POST"])
+@require_permission("billing.tax.manage")
+def create_gst_rule():
+    from datetime import datetime
+    from database.db_manager import get_connection, log_audit
+    data = request.get_json() or {}
+    applies_to = (data.get("applies_to") or "Procedure").strip()
+    cond = data.get("condition_json") or "{}"
+    rate = float(data.get("rate") or 0)
+    active = int(data.get("active", 0))
+    note = (data.get("note") or "verify with a chartered accountant").strip()
+    actor = session.get("username", "finance_admin")
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            "INSERT INTO gst_rules (applies_to, condition_json, rate, active, note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (applies_to, cond, rate, active, note, actor, datetime.now().isoformat(timespec="seconds")),
+        )
+        rid = cur.lastrowid
+        log_audit(conn, "gst_rules", rid, "INSERT", f"Created GST rule #{rid} ({applies_to} @ {rate}%, active={active})", actor)
+        conn.commit()
+        return jsonify({"rule_id": rid, "applies_to": applies_to, "rate": rate, "active": active}), 201
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/gst-rules/<int:rule_id>", methods=["PUT"])
+@require_permission("billing.tax.manage")
+def update_gst_rule(rule_id):
+    from datetime import datetime
+    from database.db_manager import get_connection, log_audit
+    data = request.get_json() or {}
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM gst_rules WHERE rule_id = ?", (rule_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "GST rule not found"}), 404
+        rate = float(data.get("rate", row["rate"]))
+        active = int(data.get("active", row["active"]))
+        cond = data.get("condition_json", row["condition_json"])
+        note = (data.get("note") or row["note"]).strip()
+        actor = session.get("username", "finance_admin")
+        conn.execute(
+            "UPDATE gst_rules SET condition_json=?, rate=?, active=?, note=?, updated_by=?, updated_at=? WHERE rule_id=?",
+            (cond, rate, active, note, actor, datetime.now().isoformat(timespec="seconds"), rule_id),
+        )
+        log_audit(conn, "gst_rules", rule_id, "UPDATE", f"Updated GST rule #{rule_id}: rate={rate}%, active={active}", actor)
+        conn.commit()
+        return jsonify({"rule_id": rule_id, "rate": rate, "active": active}), 200
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/hospital-profile/tax", methods=["PUT"])
+@require_permission("billing.tax.manage")
+def update_hospital_tax_profile():
+    from datetime import datetime
+    from database.db_manager import get_connection, log_audit
+    data = request.get_json() or {}
+    actor = session.get("username", "finance_admin")
+    conn = get_connection()
+    try:
+        conn.execute(
+            "UPDATE hospital_profile SET gstin=?, pan=?, state_code=?, updated_at=? WHERE profile_id = 1",
+            ((data.get("gstin") or "").strip() or None, (data.get("pan") or "").strip() or None, (data.get("state_code") or "").strip() or None, datetime.now().isoformat(timespec="seconds")),
+        )
+        log_audit(conn, "hospital_profile", 1, "UPDATE", f"Updated hospital GSTIN/PAN/state_code", actor)
+        conn.commit()
+        return jsonify({"status": "updated"}), 200
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/reports/gst-summary", methods=["GET"])
+@require_any_permission("billing.view", "billing.tax.manage", "reports.financial.view")
+def get_gst_summary():
+    from database.db_manager import get_connection
+    d_from = request.args.get("date_from", "").strip()
+    d_to = request.args.get("date_to", "").strip()
+    conn = get_connection()
+    try:
+        sql = """
+            SELECT bi.gst_rate, bi.tax_category,
+                   COALESCE(SUM(bi.taxable_amount), 0) AS taxable_amount,
+                   COALESCE(SUM(bi.cgst_amount), 0) AS cgst_amount,
+                   COALESCE(SUM(bi.sgst_amount), 0) AS sgst_amount,
+                   COALESCE(SUM(bi.igst_amount), 0) AS igst_amount,
+                   COALESCE(SUM(bi.tax_total), 0) AS tax_total
+            FROM bill_items bi
+            JOIN bills b ON b.bill_id = bi.bill_id
+            WHERE 1=1
+        """
+        params = []
+        if d_from:
+            sql += " AND substr(b.created_at, 1, 10) >= ?"
+            params.append(d_from)
+        if d_to:
+            sql += " AND substr(b.created_at, 1, 10) <= ?"
+            params.append(d_to)
+        sql += " GROUP BY bi.gst_rate, bi.tax_category ORDER BY bi.gst_rate ASC"
+        by_rate = [dict(r) for r in conn.execute(sql, tuple(params)).fetchall()]
+        ref = conn.execute(
+            "SELECT COALESCE(SUM(base_amount),0) AS base_reversed, COALESCE(SUM(tax_total),0) AS tax_reversed, COALESCE(SUM(total_refund),0) AS total_refunded FROM bill_refunds"
+        ).fetchone()
+        return jsonify({"by_rate": by_rate, "refund_reversals": dict(ref) if ref else {}}), 200
+    finally:
+        conn.close()
+
+
+@bills_bp.route("/reports/gst-summary/export", methods=["GET"])
+@require_any_permission("billing.view", "billing.tax.manage", "reports.financial.view")
+def export_gst_summary():
+    import csv, io
+    from database.db_manager import get_connection
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT gst_rate, tax_category, COALESCE(SUM(taxable_amount),0), COALESCE(SUM(cgst_amount),0), COALESCE(SUM(sgst_amount),0), COALESCE(SUM(igst_amount),0), COALESCE(SUM(tax_total),0) "
+            "FROM bill_items GROUP BY gst_rate, tax_category ORDER BY gst_rate ASC"
+        ).fetchall()
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["GST Rate %", "Tax Category", "Taxable Amount", "CGST", "SGST", "IGST", "Total Tax"])
+        for r in rows:
+            w.writerow(list(r))
+        return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=gst_summary.csv"})
+    finally:
+        conn.close()

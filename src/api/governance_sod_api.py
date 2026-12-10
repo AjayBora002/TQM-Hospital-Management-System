@@ -121,10 +121,13 @@ def _execute_approved_action(conn, req_row, approver: str):
             if "payments" in tbls:
                 brow = conn.execute("SELECT total_amount, payment_method FROM bills WHERE bill_id = ?", (target_id,)).fetchone()
                 if brow:
-                    conn.execute(
+                    cur_p = conn.execute(
                         "INSERT INTO payments (bill_id, amount, method, reference, status, paid_at, received_by, created_at) VALUES (?, ?, ?, ?, 'Refunded', ?, ?, ?)",
                         (target_id, float(brow["total_amount"] or 0), brow["payment_method"] or "Cash", r_reason[:80], _now(), approver, _now()),
                     )
+                    if "bill_refunds" in tbls:
+                        from models.billing_ext import record_refund_with_tax
+                        record_refund_with_tax(conn, target_id, r_reason, approver, payment_id=cur_p.lastrowid)
             log_audit(conn, "bills", target_id, "UPDATE", f"Four-eyes approved bill refund #{target_id}: {r_reason}", approver)
 
     elif action_type == "BILL_DISCOUNT":
@@ -140,7 +143,17 @@ def _execute_approved_action(conn, req_row, approver: str):
             else:
                 conn.execute("UPDATE bills SET total_amount = MAX(0, total_amount - ?) WHERE bill_id = ?", (disc, target_id))
             tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-            if "bill_items" in tbls and disc > 0:
+            if "bill_discounts" in tbls:
+                conn.execute(
+                    "UPDATE bill_discounts SET status = 'Applied', approved_by = ? WHERE bill_id = ? AND status = 'Pending'",
+                    (approver, target_id),
+                )
+            if "discount_status" in cols:
+                conn.execute("UPDATE bills SET discount_status = 'Applied' WHERE bill_id = ?", (target_id,))
+            if "bill_items" in tbls and "tax_total" in cols:
+                from models.billing_ext import recompute_bill_totals
+                recompute_bill_totals(conn, target_id)
+            elif "bill_items" in tbls and disc > 0:
                 if conn.execute("SELECT 1 FROM bill_items WHERE bill_id = ?", (target_id,)).fetchone():
                     conn.execute(
                         "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) VALUES (?, NULL, 'Other', ?, 1, ?, ?)",

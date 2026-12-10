@@ -59,8 +59,11 @@ def _next_invoice_no(conn) -> str:
 
 
 def add(patient_id, room_charges, consultation_charges, medicine_charges,
-        payment_method, payment_status, tariff_items=None, package_id=None, performed_by="cashier"):
+        payment_method, payment_status, tariff_items=None, package_id=None,
+        coverage_id=None, pre_auth_number="", approved_preauth=None, override_reason="",
+        is_ipd=False, is_interstate=False, performed_by="cashier", actor_role="Cashier"):
     import json
+    from models import billing_ext
     validate_billing_payload({
         "patient_id": patient_id,
         "room_charges": room_charges,
@@ -73,18 +76,24 @@ def add(patient_id, room_charges, consultation_charges, medicine_charges,
     try:
         conn.execute("BEGIN IMMEDIATE")
         extra_amt = 0.0
+        pkg_amt = 0.0
         tariff_summary = []
+        tcols = {r["name"] for r in conn.execute("PRAGMA table_info(service_tariffs)").fetchall()}
+        sel_t = "tariff_id, service_code, service_name, category, amount"
+        if "hsn_sac_code" in tcols:
+            sel_t += ", hsn_sac_code, gst_rate, tax_category"
         if tariff_items:
             for tid in tariff_items:
-                trow = conn.execute("SELECT tariff_id, service_code, service_name, amount FROM service_tariffs WHERE tariff_id = ? AND is_active = 1", (int(tid),)).fetchone()
+                trow = conn.execute(f"SELECT {sel_t} FROM service_tariffs WHERE tariff_id = ? AND is_active = 1", (int(tid),)).fetchone()
                 if trow:
                     extra_amt += float(trow["amount"])
                     tariff_summary.append(dict(trow))
         if package_id:
             prow = conn.execute("SELECT package_id, package_name, price FROM health_packages WHERE package_id = ?", (int(package_id),)).fetchone()
             if prow:
-                extra_amt += float(prow["price"])
-                tariff_summary.append({"package_id": prow["package_id"], "service_name": prow["package_name"], "amount": float(prow["price"])})
+                pkg_amt = float(prow["price"])
+                extra_amt += pkg_amt
+                tariff_summary.append({"package_id": prow["package_id"], "service_name": prow["package_name"], "amount": pkg_amt, "is_package": True})
 
         proc_charges = float(medicine_charges) + extra_amt
         total = round(float(room_charges) + float(consultation_charges) + proc_charges, 2)
@@ -109,6 +118,7 @@ def add(patient_id, room_charges, consultation_charges, medicine_charges,
         new_id = cur.lastrowid
         ts = now()
         tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        bicols = {r["name"] for r in conn.execute("PRAGMA table_info(bill_items)").fetchall()} if "bill_items" in tbls else set()
         if "bill_items" in tbls:
             for itype, desc, val in (
                 ("Room", "Room & Bed Charges", float(room_charges or 0)),
@@ -122,10 +132,54 @@ def add(patient_id, room_charges, consultation_charges, medicine_charges,
                     )
             for ti in tariff_summary:
                 amt = float(ti.get("amount") or 0)
+                tcat = ti.get("tax_category") or "Exempt"
+                grate = float(ti.get("gst_rate") or 0)
+                hsn = ti.get("hsn_sac_code") or ""
+                cov_scheme = 1 if ti.get("is_package") else 0
+                raw_cat = ti.get("category") or "Procedure"
+                itype = raw_cat if raw_cat in ("Consultation", "Room", "Medicine", "Lab", "Radiology", "Procedure", "Other") else "Procedure"
+                if "gst_rate" in bicols:
+                    conn.execute(
+                        "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount, hsn_sac_code, gst_rate, tax_category, covered_by_scheme) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
+                        (new_id, ti.get("tariff_id"), itype, ti.get("service_name") or "Service Charge", amt, amt, hsn, grate, tcat, cov_scheme),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) VALUES (?, ?, ?, ?, 1, ?, ?)",
+                        (new_id, ti.get("tariff_id"), itype, ti.get("service_name") or "Service Charge", amt, amt),
+                    )
+
+        if "payer_type" in cols:
+            totals = billing_ext.recompute_bill_totals(conn, new_id, is_interstate=bool(is_interstate))
+            total = totals["total_amount"]
+            split = billing_ext.compute_payer_split(
+                conn, coverage_id, total, package_amount=pkg_amt, is_ipd=bool(is_ipd),
+                pre_auth_number=pre_auth_number, approved_preauth=approved_preauth,
+                override_reason=override_reason, actor=performed_by, actor_role=actor_role,
+            )
+            eff_status = "Insurance Pending" if split["insurer_share"] > 0 else payment_status
+            conn.execute(
+                "UPDATE bills SET payer_type=?, coverage_id=?, insurer_share=?, patient_share=?, payment_status=? WHERE bill_id=?",
+                (split["payer_type"], int(coverage_id) if coverage_id else None, split["insurer_share"], split["patient_share"], eff_status, new_id),
+            )
+            if split["insurer_share"] > 0 and "insurance_claims" in tbls and split.get("coverage"):
+                cov = split["coverage"]
+                masked_pol = billing_ext.mask_card_no(cov.get("card_or_policy_no", ""))
                 conn.execute(
-                    "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) VALUES (?, ?, 'Procedure', ?, 1, ?, ?)",
-                    (new_id, ti.get("tariff_id"), ti.get("service_name") or "Service Charge", amt, amt),
+                    """
+                    INSERT INTO insurance_claims (patient_id, bill_id, tpa_name, policy_number, claim_amount, approved_amount, pre_auth_status, pre_auth_number, claim_status, submission_date, notes)
+                    VALUES (?, ?, ?, ?, ?, 0.0, ?, ?, 'Submitted', ?, ?)
+                    """,
+                    (
+                        patient_id, new_id, cov.get("provider_name") or split["payer_type"],
+                        masked_pol, split["insurer_share"],
+                        "Approved" if pre_auth_number else "Pending",
+                        pre_auth_number or None, ts,
+                        f"Auto-linked {split['payer_type']} claim",
+                    ),
                 )
+            payment_status = eff_status
+
         if "payments" in tbls and payment_status in ("Paid", "Partial", "Partially Paid", "Refunded"):
             p_st = "Refunded" if payment_status == "Refunded" else ("Partial" if payment_status in ("Partial", "Partially Paid") else "Paid")
             conn.execute(
@@ -143,7 +197,7 @@ def add(patient_id, room_charges, consultation_charges, medicine_charges,
 
 
 def update_status(bill_id, payment_status, payment_method=None, performed_by="cashier", reference=""):
-    allowed_statuses = set(PAYMENT_STATUS) | {"Unpaid", "Partial", "Partially Paid", "Refunded"}
+    allowed_statuses = set(PAYMENT_STATUS) | {"Unpaid", "Partial", "Partially Paid", "Refunded", "Insurance Pending"}
     if payment_status not in allowed_statuses:
         raise ValidationError(f"Invalid payment status '{payment_status}'. Allowed: {sorted(allowed_statuses)}", field="payment_status")
     conn = get_connection()
@@ -207,10 +261,17 @@ def record_payment(bill_id: int, amount: float, method: str = "Cash", reference:
             (bill_id,),
         ).fetchone()[0] or 0)
         total_amt = float(bill["total_amount"] or 0)
+        bkeys = bill.keys()
+        ins_share = float(bill["insurer_share"] or 0) if "insurer_share" in bkeys else 0.0
+        target_cap = float(bill["patient_share"] or 0) if ("patient_share" in bkeys and ins_share > 0) else total_amt
+        if ins_share > 0 and target_cap <= 0:
+            raise ValidationError("Patient share is 0 (covered by insurer/scheme)", field="amount")
         new_paid_total = round(already + amt, 2)
-        is_full = new_paid_total >= (total_amt - 0.01)
+        if ins_share > 0 and new_paid_total > target_cap + 0.01:
+            raise ValidationError(f"Payment exceeds patient share (Rs.{target_cap:.2f})", field="amount")
+        is_full = new_paid_total >= (target_cap - 0.01)
         p_st = "Paid" if is_full else "Partial"
-        b_st = "Paid" if is_full else "Partially Paid"
+        b_st = "Insurance Pending" if ins_share > 0 else ("Paid" if is_full else "Partially Paid")
         ts = now()
 
         cur = conn.execute(

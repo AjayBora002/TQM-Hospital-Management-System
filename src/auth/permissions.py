@@ -77,7 +77,7 @@ ROLE_FINE_PERMISSIONS = {
     },
     "Hospital Manager": {
         "reports.operational.view", "opd_desk.queue.view", "inpatient.bed.view",
-        "people.roster.view", "billing.discount.approve", "quality.view",
+        "people.roster.view", "billing.discount.apply", "billing.discount.approve", "quality.view",
         "quality.safety_net.manage", "clinical.summary.view", "front_office.patient.view",
         "front_office.appointment.view", "governance.approval.manage", "communication.send",
     },
@@ -97,7 +97,8 @@ ROLE_FINE_PERMISSIONS = {
         "communication.send",
     },
     "Finance Admin": {
-        "billing.tariff.manage", "billing.discount.approve", "billing.refund.approve",
+        "billing.tariff.manage", "billing.discount.apply", "billing.discount.approve", "billing.refund.approve",
+        "billing.tax.manage",
         "billing.day_end.reconcile", "billing.invoice.create", "billing.payment.take",
         "billing.advance.manage", "billing.refund.request",
         "insurance.claims.manage", "insurance.view",
@@ -187,7 +188,7 @@ ROLE_FINE_PERMISSIONS = {
         "front_office.followup.view",
         "front_office.visitor.manage", "opd_desk.checkin",
         "opd_desk.token.issue", "opd_desk.queue.view",
-        "billing.view", "billing.consultation_fee.collect",
+        "billing.view", "billing.consultation_fee.collect", "billing.coverage.manage",
         "clinical.emergency.register", "compliance.consent.record", "communication.send",
     },
     "OPD Desk Attendant": {
@@ -201,11 +202,13 @@ ROLE_FINE_PERMISSIONS = {
         "billing.invoice.create", "billing.payment.take", "billing.receipt.print",
         "billing.advance.manage", "billing.refund.request",
         "billing.day_end.reconcile", "billing.consultation_fee.collect", "billing.view",
+        "billing.coverage.manage", "billing.discount.apply",
         "front_office.patient.view", "front_office.appointment.view",
         "communication.send",
     },
     "Insurance/TPA Desk": {
         "insurance.claims.manage", "insurance.view", "billing.view",
+        "billing.coverage.manage", "billing.coverage.verify",
         "clinical.summary.view", "front_office.patient.view", "communication.send",
     },
     "Lab Technician": {

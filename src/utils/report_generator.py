@@ -31,7 +31,14 @@ def generate_bill_receipt_html(bill_id: int) -> str:
         h_addr = prof.get("address") or ""
         h_phone = prof.get("phone") or ""
         h_reg = prof.get("registration_no") or ""
-        h_contact = " | ".join([x for x in (h_addr, f"Tel: {h_phone}" if h_phone else "", f"Reg: {h_reg}" if h_reg else "") if x])
+        h_gstin = prof.get("gstin") or ""
+        h_contact = " | ".join([x for x in (h_addr, f"Tel: {h_phone}" if h_phone else "", f"Reg: {h_reg}" if h_reg else "", f"GSTIN: {h_gstin}" if h_gstin else "") if x])
+        cov_masked = ""
+        if bill_dict.get("coverage_id"):
+            cov_r = conn.execute("SELECT coverage_type, provider_name, card_or_policy_no FROM patient_coverages WHERE coverage_id = ?", (bill_dict["coverage_id"],)).fetchone()
+            if cov_r:
+                from models.billing_ext import mask_card_no
+                cov_masked = f"{cov_r['coverage_type']} ({cov_r['provider_name']} · {mask_card_no(cov_r['card_or_policy_no'])})"
         invoice_no = bill_dict.get("invoice_no") or f"INV-{bill_dict['bill_id']:05d}"
         created_at = bill_dict.get("created_at", datetime.now().isoformat())
         payment_badge_color = "#1E6B47" if bill_dict["payment_status"] == "Paid" else ("#9A5B13" if bill_dict["payment_status"] == "Partially Paid" else "#B3261E")
@@ -244,16 +251,21 @@ def generate_bill_receipt_html(bill_id: int) -> str:
         <table class="totals-table">
             <tr>
                 <td>Subtotal</td>
-                <td class="text-right">&#8377; {float(bill_dict['total_amount']):,.2f}</td>
+                <td class="text-right">&#8377; {float(bill_dict.get('subtotal') or bill_dict['total_amount']):,.2f}</td>
             </tr>
             <tr>
-                <td>Taxes & TQM Service Levies</td>
-                <td class="text-right">&#8377; 0.00</td>
+                <td>Discount</td>
+                <td class="text-right">- &#8377; {float(bill_dict.get('discount_total') or 0):,.2f}</td>
+            </tr>
+            <tr>
+                <td>Taxable Amount / GST (CGST {float(bill_dict.get('cgst_amount') or 0):,.2f} + SGST {float(bill_dict.get('sgst_amount') or 0):,.2f} + IGST {float(bill_dict.get('igst_amount') or 0):,.2f})</td>
+                <td class="text-right">&#8377; {float(bill_dict.get('tax_total') or 0):,.2f}</td>
             </tr>
             <tr class="total-row">
                 <td>Net Total Amount</td>
                 <td class="text-right">&#8377; {float(bill_dict['total_amount']):,.2f}</td>
             </tr>
+            {f'<tr><td>Payer / Coverage</td><td class="text-right">{cov_masked or bill_dict.get("payer_type", "Self")}</td></tr><tr><td>Insurer / Scheme Share</td><td class="text-right">&#8377; {float(bill_dict.get("insurer_share") or 0):,.2f}</td></tr><tr><td>Patient Payable Share</td><td class="text-right"><strong>&#8377; {float(bill_dict.get("patient_share") or 0):,.2f}</strong></td></tr>' if float(bill_dict.get('insurer_share') or 0) > 0 else ''}
             <tr>
                 <td>Payment Mode</td>
                 <td class="text-right"><strong>{bill_dict['payment_method']}</strong></td>

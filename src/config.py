@@ -674,7 +674,8 @@ COVERAGE_MAP = [
     {"area": "Blood Bank", "priority": "P2", "status": "Working", "evidence": "src/api/blood_bank_api.py (blood_donors, blood_inventory, blood_requests)", "srs_ids": "SR-BB-001", "note": "Donor registry, component inventory, crossmatch, and unit issue."},
     {"area": "Operation Theatre (OT)", "priority": "P2", "status": "Working", "evidence": "src/api/ot_api.py (ot_schedules)", "srs_ids": "SR-OT-001", "note": "OT scheduling and WHO surgical safety pre-op/time-out checklist."},
     {"area": "ICU Monitoring", "priority": "P2", "status": "Prototype", "evidence": "src/api/wards.py (/api/icu, icu_monitoring_logs)", "srs_ids": "SR-ICU-001", "note": "Basic ventilator, FiO2, GCS, and urine output log without live bedside monitor feeds."},
-    {"area": "Insurance & TPA", "priority": "P2", "status": "Working", "evidence": "src/api/finance_ext_api.py (insurance_claims)", "srs_ids": "SR-INS-001", "note": "Claim package creation, status tracking, and settlement."},
+    {"area": "Insurance & TPA", "priority": "P2", "status": "Working", "evidence": "src/api/finance_ext_api.py, src/models/billing_ext.py (patient_coverages, insurance_claims)", "srs_ids": "SR-INS-001, SR-COV-01", "note": "Coverage cards (masked), simulated PM-JAY/TPA verification, co-pay/sum-insured split, and claims."},
+    {"area": "GST & Billing Tax Rules", "priority": "P2", "status": "Working", "evidence": "src/models/billing_ext.py, src/api/bills.py (gst_rules, bill_refunds, hospital_profile.gstin)", "srs_ids": "SR-GST-01", "note": "Configurable GST rules (default exempt), CGST/SGST/IGST breakup, credit-note tax reversals."},
     {"area": "HR, Roster & Payroll", "priority": "P2", "status": "Working", "evidence": "src/api/people_api.py, src/api/staff.py (staff, staff_rosters, staff_leaves, payroll_runs)", "srs_ids": "SR-HR-001", "note": "Staff directory, shift rosters, leave approvals (linked to doctor booking), payroll runs."},
     {"area": "Medical Records & Certificates", "priority": "P2", "status": "Working", "evidence": "src/api/records_phase5_api.py (medical_certificates, mlc_records, medical_records)", "srs_ids": "SR-MRD-001", "note": "Medical/fitness certificates, MLC register, and MRD record indexing."},
     {"area": "Patient Portal & Telemedicine", "priority": "P2", "status": "Working", "evidence": "src/api/patient_portal_api.py, src/api/hospital_services_api.py", "srs_ids": "SR-RBAC-04", "note": "Patient portal cancel/reschedule/reports/pay works; telemedicine video link is simulated."},
@@ -713,5 +714,10 @@ SIMULATED_FEATURES = {
         "key": "abdm_exchange",
         "label": "Simulated",
         "note": "Local ABHA/UHID formatting only — no live national ABDM HIE-CM / FHIR API exchange.",
+    },
+    "coverage_verification": {
+        "key": "coverage_verification",
+        "label": "Simulated verification",
+        "note": "Simulated Coverage / PM-JAY Verification — checks format, dates, and duplicate cards locally; no live insurer/PM-JAY API.",
     },
 }

@@ -870,6 +870,20 @@ function renderRoleSpecificDashboard(container, stats) {
             { label: 'Result', render: r => `${escapeHtml(r.result_value ?? '--')} ${escapeHtml(r.unit || '')}` },
             { label: 'Verified At', key: 'verified_at' }
         ], rep.items || [], 'View All Reports', 'portal'));
+    } else if (role === 'Finance Admin') {
+        addStat('Discount % of Billed', 'Loading...', 'Applied discounts / gross billed', 'amber');
+        setTimeout(async () => {
+            try {
+                const dr = await fetch('/api/reports/discounts').then(r => r.ok ? r.json() : null);
+                if (dr) {
+                    const card = container.querySelector('.stat-card .stat-value');
+                    if (card) card.textContent = `${dr.discount_pct_of_billed || 0}%`;
+                }
+            } catch (_) {}
+        }, 10);
+        const wm = w.welcome_modules || { permitted_modules: [] };
+        const links = (wm.permitted_modules || []).filter(m => !m.tab || isTabPermittedByFinePerms(m.tab));
+        if (links.length) panels.push(`<div class="card"><div class="card-header"><h4>Finance Controls</h4></div><div style="display:flex;gap:8px;flex-wrap:wrap;">${links.map(m => `<button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('${escapeHtml(m.tab)}')">${escapeHtml(m.label || m.tab)}</button>`).join('')}</div></div>`);
     } else {
         const wm = w.welcome_modules || { permitted_modules: [] };
         const links = (wm.permitted_modules || []).filter(m => !m.tab || isTabPermittedByFinePerms(m.tab));
@@ -958,6 +972,7 @@ async function loadPatients(query = '') {
                         <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintUhidCard && window.hmsPrintUhidCard(${p.patient_id})" title="UHID Identity Card with QR">Card</button>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsPrintWristband && window.hmsPrintWristband(${p.patient_id})" title="Inpatient Wristband Print">Band</button>
                         ${canEdit ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenConsentCertModal && window.hmsOpenConsentCertModal(${p.patient_id})" title="Consents &amp; Medical/Fitness Certificates">Docs</button>` : ''}
+                        ${(hasFinePerm('billing.coverage.manage') || hasFinePerm('billing.coverage.verify')) ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsOpenPatientCoveragesModal && window.hmsOpenPatientCoveragesModal(${p.patient_id}, '${escapeHtml(p.full_name).replace(/'/g, "\\'")}')">Coverage</button>` : ''}
                         ${canEdit && p.room_id ? `<button type="button" class="btn btn-warning btn-sm" onclick="openDischargeModal(${p.patient_id})" title="Discharge patient and clear room">Discharge</button>` : ''}
                         ${hasFinePerm('front_office.patient.deactivate') ? `<button type="button" class="btn btn-danger btn-sm" onclick="confirmDeactivatePatient(${p.patient_id}, '${escapeHtml(p.full_name).replace(/'/g, "\\'")}')">Deactivate</button>` : ''}
                     </div>
@@ -1861,6 +1876,8 @@ async function saveBill(e) {
     }
     const selTariff = document.getElementById('bill-tariff-select')?.value;
     const selPackage = document.getElementById('bill-package-select')?.value;
+    const selCov = document.getElementById('bill-coverage-id')?.value;
+    const preAuth = document.getElementById('bill-pre-auth')?.value?.trim() || '';
     const payload = {
         patient_id: patientId,
         room_charges: parseFloat(document.getElementById('bill-room').value) || 0,
@@ -1868,6 +1885,8 @@ async function saveBill(e) {
         medicine_charges: parseFloat(document.getElementById('bill-med').value) || 0,
         tariff_ids: selTariff ? [Number(selTariff)] : [],
         package_id: selPackage ? Number(selPackage) : null,
+        coverage_id: selCov ? Number(selCov) : null,
+        pre_auth_number: preAuth,
         payment_method: document.getElementById('bill-method').value,
         payment_status: document.getElementById('bill-status').value
     };
@@ -1909,7 +1928,9 @@ window.hmsShowBillDetails = function(billId) {
     const html = `
         <div style="font-family:system-ui,sans-serif;padding:18px;max-width:680px;margin:auto;">
             <h3 style="margin:0 0 6px;">Invoice ${escapeHtml(b.invoice_no || `#${b.bill_id}`)} — ${escapeHtml(b.patient_name || '')}</h3>
-            <p style="font-size:13px;color:#555;margin:0 0 14px;">Status: <strong>${escapeHtml(b.payment_status)}</strong> | Total: <strong>₹${parseFloat(b.total_amount || 0).toFixed(2)}</strong> | Paid: <strong>₹${parseFloat(b.amount_paid || 0).toFixed(2)}</strong></p>
+            <p style="font-size:13px;color:#555;margin:0 0 8px;">Status: <strong>${escapeHtml(b.payment_status)}</strong> | Payer: <strong>${escapeHtml(b.payer_type || 'Self')}</strong> | Total: <strong>₹${parseFloat(b.total_amount || 0).toFixed(2)}</strong> | Paid: <strong>₹${parseFloat(b.amount_paid || 0).toFixed(2)}</strong></p>
+            <p style="font-size:12px;color:#666;margin:0 0 12px;">Subtotal: ₹${parseFloat(b.subtotal || b.total_amount || 0).toFixed(2)} | Discount: ₹${parseFloat(b.discount_total || 0).toFixed(2)} (${escapeHtml(b.discount_status || 'None')}) | Tax: ₹${parseFloat(b.tax_total || 0).toFixed(2)} (CGST ₹${parseFloat(b.cgst_amount || 0).toFixed(2)} + SGST ₹${parseFloat(b.sgst_amount || 0).toFixed(2)} + IGST ₹${parseFloat(b.igst_amount || 0).toFixed(2)})${parseFloat(b.insurer_share || 0) > 0 ? ` | Insurer Share: ₹${parseFloat(b.insurer_share).toFixed(2)} | Patient Share: ₹${parseFloat(b.patient_share || 0).toFixed(2)}` : ''}</p>
+            ${hasFinePerm('billing.discount.apply') ? `<div style="margin-bottom:10px;"><button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsApplyBillDiscountPrompt && window.hmsApplyBillDiscountPrompt(${b.bill_id})">Apply Discount</button></div>` : ''}
             <h4 style="margin:12px 0 6px;">Line Items (Read-only)</h4>
             <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
                 <thead><tr style="background:#f5f5f5;"><th style="text-align:left;padding:6px;border:1px solid #ddd;">Type</th><th style="text-align:left;padding:6px;border:1px solid #ddd;">Description</th><th style="text-align:right;padding:6px;border:1px solid #ddd;">Qty</th><th style="text-align:right;padding:6px;border:1px solid #ddd;">Amount</th></tr></thead>
@@ -1940,6 +1961,7 @@ window.hmsPrintReceipt = window.hmsOpenBillReceipt;
 function resetBillForm() {
     document.getElementById('bill-form').reset();
     document.getElementById('bill-patient-id').value = '';
+    if (window.hmsLoadPatientCoveragesForBill) window.hmsLoadPatientCoveragesForBill(null);
     document.getElementById('bill-consult').value = '500';
     const det = document.getElementById('billMoreDetails');
     if (det) det.open = false;
@@ -3194,6 +3216,7 @@ async function initApp() {
         '/api/patients/autocomplete',
         (item) => {
             document.getElementById('bill-patient-id').value = item.id;
+            if (window.hmsLoadPatientCoveragesForBill) window.hmsLoadPatientCoveragesForBill(item.id);
         }
     );
 
@@ -7021,6 +7044,93 @@ window.hmsSimBadge = function(key) {
     const f = (window.HMS_SIMULATED_FEATURES || {})[key];
     if (!f) return '';
     return `<span class="badge badge-warning" title="${escapeHtml(f.note || '')}" style="margin-left:4px;font-size:10px;">${escapeHtml(f.label || 'Simulated')}</span>`;
+};
+
+window.hmsLoadPatientCoveragesForBill = async function(pid) {
+    const sel = document.getElementById('bill-coverage-id');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Self-pay</option>';
+    if (!pid) return;
+    try {
+        const rows = await fetch(`/api/patients/${pid}/coverages`).then(r => r.ok ? r.json() : []);
+        rows.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.coverage_id;
+            opt.textContent = `${c.coverage_type} · ${c.provider_name} (${c.card_or_policy_no}) [${c.status}]`;
+            sel.appendChild(opt);
+        });
+    } catch (_) {}
+};
+
+window.hmsOpenPatientCoveragesModal = async function(patientId, patientName) {
+    const rows = await fetch(`/api/patients/${patientId}/coverages`).then(r => r.ok ? r.json() : []);
+    const canManage = hasFinePerm('billing.coverage.manage');
+    const canVerify = hasFinePerm('billing.coverage.verify');
+    const simBadge = window.hmsSimBadge ? window.hmsSimBadge('coverage_verification') : '';
+    const html = `
+        <div style="font-family:system-ui,sans-serif;padding:16px;max-width:660px;margin:auto;">
+            <h3>Coverage Cards — ${escapeHtml(patientName || `Patient #${patientId}`)} ${simBadge}</h3>
+            <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
+                <thead><tr style="background:#f5f5f5;"><th style="padding:6px;border:1px solid #ddd;">Type</th><th style="padding:6px;border:1px solid #ddd;">Provider</th><th style="padding:6px;border:1px solid #ddd;">Policy / Card</th><th style="padding:6px;border:1px solid #ddd;">Co-Pay %</th><th style="padding:6px;border:1px solid #ddd;">Status</th><th style="padding:6px;border:1px solid #ddd;">Action</th></tr></thead>
+                <tbody>${rows.length ? rows.map(c => `<tr><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(c.coverage_type)}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(c.provider_name)}</td><td class="mono-num" style="padding:6px;border:1px solid #ddd;">${escapeHtml(c.card_or_policy_no)}</td><td style="padding:6px;border:1px solid #ddd;">${c.co_pay_percent || 0}%</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(c.status)}</td><td style="padding:6px;border:1px solid #ddd;">${canVerify && c.status !== 'Verified' ? `<button type="button" class="btn btn-primary btn-sm" onclick="fetch('/api/coverages/${c.coverage_id}/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(()=>{showToast('Simulated verification updated');window.hmsOpenPatientCoveragesModal(${patientId},'${escapeHtml(patientName || '').replace(/'/g, "\\'")}');})">Verify</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="6" style="padding:8px;border:1px solid #ddd;color:#777;">No coverage cards on file.</td></tr>'}</tbody>
+            </table>
+            ${canManage ? `
+            <h4>Add Coverage</h4>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
+                <select id="cov-type" class="form-control"><option>Private Insurance</option><option>PM-JAY (Ayushman Bharat)</option><option>Government Scheme</option><option>Corporate</option></select>
+                <input id="cov-prov" class="form-control" placeholder="Provider / Scheme name">
+                <input id="cov-num" class="form-control" placeholder="Card / Policy Number">
+                <input id="cov-copay" type="number" class="form-control" placeholder="Co-pay %" value="0">
+                <input id="cov-valid-to" type="date" class="form-control" title="Valid To">
+                <input id="cov-sum" type="number" class="form-control" placeholder="Sum Insured (optional)">
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="fetch('/api/patients/${patientId}/coverages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coverage_type:document.getElementById('cov-type').value,provider_name:document.getElementById('cov-prov').value,card_or_policy_no:document.getElementById('cov-num').value,co_pay_percent:Number(document.getElementById('cov-copay').value||0),valid_to:document.getElementById('cov-valid-to').value,sum_insured:document.getElementById('cov-sum').value||null})}).then(r=>{if(r.ok){showToast('Coverage added');window.hmsOpenPatientCoveragesModal(${patientId},'${escapeHtml(patientName || '').replace(/'/g, "\\'")}');}else showToast('Failed to add coverage',true);})">Save Coverage</button>` : ''}
+        </div>`;
+    if (typeof openPrintPreview === 'function') openPrintPreview(html);
+};
+
+window.hmsApplyBillDiscountPrompt = async function(billId) {
+    const val = parseFloat(window.prompt('Discount amount (₹):', '100') || '0');
+    if (!val || val <= 0) return;
+    const reasonCode = (window.prompt('Reason code (Staff / Senior citizen / Charity/BPL / Package / Goodwill / Other):', 'Goodwill') || 'Other').trim();
+    const refText = (window.prompt('Reference / Notes (required for Staff/Senior citizen/Charity/BPL/Package):', 'Approved request') || '').trim();
+    const res = await fetch(`/api/bills/${billId}/discount`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ discount_type: 'flat', discount_value: val, reason_code: reasonCode, reference_text: refText, reason_text: refText || reasonCode })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { showToast(d.error || 'Discount failed', true); return; }
+    showToast(d.pending_approval ? 'Discount queued for approval' : 'Discount applied');
+    loadBills();
+};
+
+window.hmsOpenDiscountReportModal = async function() {
+    const d = await fetch('/api/reports/discounts').then(r => r.ok ? r.json() : { rows: [], discount_pct_of_billed: 0 });
+    const rows = d.rows || [];
+    openPrintPreview(`
+        <div style="font-family:system-ui,sans-serif;padding:16px;max-width:680px;margin:auto;">
+            <h3>Discount Report · ${d.discount_pct_of_billed || 0}% of Billed (₹${parseFloat(d.total_discount_applied || 0).toFixed(2)})</h3>
+            <p><a href="/api/reports/discounts/export" download>Download CSV / Excel Export</a></p>
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                <thead><tr style="background:#f5f5f5;"><th style="padding:6px;border:1px solid #ddd;">Invoice</th><th style="padding:6px;border:1px solid #ddd;">Reason</th><th style="padding:6px;border:1px solid #ddd;">Amount</th><th style="padding:6px;border:1px solid #ddd;">Status</th><th style="padding:6px;border:1px solid #ddd;">User</th></tr></thead>
+                <tbody>${rows.length ? rows.map(r => `<tr><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(r.invoice_no || `#${r.bill_id}`)}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(r.reason_code)}</td><td style="padding:6px;border:1px solid #ddd;">₹${parseFloat(r.discount_amount || 0).toFixed(2)}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(r.status)}</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(r.applied_by)}</td></tr>`).join('') : '<tr><td colspan="5" style="padding:6px;border:1px solid #ddd;">No discounts logged.</td></tr>'}</tbody>
+            </table>
+        </div>`);
+};
+
+window.hmsOpenGstSummaryModal = async function() {
+    const d = await fetch('/api/reports/gst-summary').then(r => r.ok ? r.json() : { by_rate: [], refund_reversals: {} });
+    const rows = d.by_rate || [];
+    openPrintPreview(`
+        <div style="font-family:system-ui,sans-serif;padding:16px;max-width:680px;margin:auto;">
+            <h3>GST Summary Report</h3>
+            <p><a href="/api/reports/gst-summary/export" download>Download CSV / Excel Export</a></p>
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                <thead><tr style="background:#f5f5f5;"><th style="padding:6px;border:1px solid #ddd;">Rate %</th><th style="padding:6px;border:1px solid #ddd;">Category</th><th style="padding:6px;border:1px solid #ddd;">Taxable</th><th style="padding:6px;border:1px solid #ddd;">CGST</th><th style="padding:6px;border:1px solid #ddd;">SGST</th><th style="padding:6px;border:1px solid #ddd;">IGST</th><th style="padding:6px;border:1px solid #ddd;">Total Tax</th></tr></thead>
+                <tbody>${rows.length ? rows.map(r => `<tr><td style="padding:6px;border:1px solid #ddd;">${r.gst_rate}%</td><td style="padding:6px;border:1px solid #ddd;">${escapeHtml(r.tax_category)}</td><td style="padding:6px;border:1px solid #ddd;">₹${parseFloat(r.taxable_amount || 0).toFixed(2)}</td><td style="padding:6px;border:1px solid #ddd;">₹${parseFloat(r.cgst_amount || 0).toFixed(2)}</td><td style="padding:6px;border:1px solid #ddd;">₹${parseFloat(r.sgst_amount || 0).toFixed(2)}</td><td style="padding:6px;border:1px solid #ddd;">₹${parseFloat(r.igst_amount || 0).toFixed(2)}</td><td style="padding:6px;border:1px solid #ddd;">₹${parseFloat(r.tax_total || 0).toFixed(2)}</td></tr>`).join('') : '<tr><td colspan="7" style="padding:6px;border:1px solid #ddd;">No tax lines.</td></tr>'}</tbody>
+            </table>
+        </div>`);
 };
 
 window.hmsPortalLang = localStorage.getItem('hms-portal-lang') || 'en';
