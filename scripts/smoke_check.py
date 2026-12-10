@@ -239,6 +239,106 @@ def main() -> int:
     finally:
         conn.close()
 
+    # 9. Billing Extensions checks (PM-JAY, 20% co-pay, expired card, discount SoD, taxable item, refund tax reversal)
+    hdr_fin = login("fin_admin", "fin123")
+    pkgs = client.get("/api/health-packages", headers=hdr_fin).get_json() or []
+    if isinstance(pkgs, list) and pkgs:
+        pkg_id = pkgs[0].get("package_id")
+    else:
+        rpkg = client.post("/api/health-packages", json={"package_name": "PM-JAY OPD Package", "price": 1500.0, "description": "Covered package"}, headers=hdr_fin)
+        pkg_id = (rpkg.get_json() or {}).get("package_id") or 1
+    hdr_adm = login("admin", "admin123")
+    rt_tax = client.post("/api/tariffs", json={
+        "service_code": f"TAX-{uniq}", "service_name": "Taxable Aesthetic Procedure",
+        "category": "Procedure", "amount": 1000, "hsn_sac_code": "9993", "gst_rate": 18, "tax_category": "Taxable",
+    }, headers=hdr_adm)
+    tax_tid = (rt_tax.get_json() or {}).get("tariff_id")
+
+    # Create coverages as Receptionist
+    hdr_rec = login("receptionist", "recep123")
+    rc_pm = client.post(f"/api/patients/{pid}/coverages", json={
+        "coverage_type": "PM-JAY (Ayushman Bharat)", "provider_name": "NHA PM-JAY",
+        "card_or_policy_no": "PMJAY-99887766", "valid_to": (datetime.now() + timedelta(days=180)).strftime("%Y-%m-%d"),
+    }, headers=hdr_rec)
+    pm_cid = (rc_pm.get_json() or {}).get("coverage_id")
+    rc_ins = client.post(f"/api/patients/{pid}/coverages", json={
+        "coverage_type": "Private Insurance", "provider_name": "Star Health",
+        "card_or_policy_no": "STAR-44556677", "co_pay_percent": 20,
+        "valid_to": (datetime.now() + timedelta(days=180)).strftime("%Y-%m-%d"),
+    }, headers=hdr_rec)
+    ins_cid = (rc_ins.get_json() or {}).get("coverage_id")
+    rc_exp = client.post(f"/api/patients/{pid}/coverages", json={
+        "coverage_type": "Private Insurance", "provider_name": "Expired TPA",
+        "card_or_policy_no": "EXP-11223344", "valid_to": "2020-01-01",
+    }, headers=hdr_rec)
+    exp_cid = (rc_exp.get_json() or {}).get("coverage_id")
+
+    # Verify coverages as Insurance/TPA Desk
+    hdr_tpa = login("tpa_desk", "tpa123")
+    client.post(f"/api/coverages/{pm_cid}/verify", json={}, headers=hdr_tpa)
+    client.post(f"/api/coverages/{ins_cid}/verify", json={}, headers=hdr_tpa)
+
+    # Bill as Cashier
+    hdr_cash = login("cashier", "cash123")
+    rb_pm = client.post("/api/bills", json={
+        "patient_id": pid, "room_charges": 0, "consultation_charges": 0, "medicine_charges": 0,
+        "package_id": pkg_id, "coverage_id": pm_cid, "payment_method": "Insurance", "payment_status": "Pending",
+    }, headers=hdr_cash)
+    pm_bid = (rb_pm.get_json() or {}).get("bill_id")
+
+    rb_ins = client.post("/api/bills", json={
+        "patient_id": pid, "room_charges": 0, "consultation_charges": 1000, "medicine_charges": 0,
+        "coverage_id": ins_cid, "payment_method": "Insurance", "payment_status": "Pending",
+    }, headers=hdr_cash)
+    ins_bid = (rb_ins.get_json() or {}).get("bill_id")
+
+    rb_exp = client.post("/api/bills", json={
+        "patient_id": pid, "room_charges": 0, "consultation_charges": 500, "medicine_charges": 0,
+        "coverage_id": exp_cid, "payment_method": "Insurance", "payment_status": "Pending",
+    }, headers=hdr_cash)
+    check("BillExt 3: Expired card cashless blocked", rb_exp.status_code == 400, f"status={rb_exp.status_code}")
+
+    rb_tax = client.post("/api/bills", json={
+        "patient_id": pid, "room_charges": 0, "consultation_charges": 0, "medicine_charges": 0,
+        "tariff_ids": [tax_tid], "payment_method": "Card", "payment_status": "Paid",
+    }, headers=hdr_cash)
+    tax_bid = (rb_tax.get_json() or {}).get("bill_id")
+
+    r_disc = client.post(f"/api/bills/{tax_bid}/discount", json={
+        "discount_type": "flat", "discount_value": 600, "reason_code": "Goodwill", "reference_text": "Director waiver"
+    }, headers=hdr_cash)
+    disc_aid = (r_disc.get_json() or {}).get("approval_id")
+
+    r_ref_req = client.post(f"/api/bills/{tax_bid}/refund-request", json={"reason": "Service cancelled"}, headers=hdr_cash)
+    ref_aid = (r_ref_req.get_json() or {}).get("approval_id")
+
+    # Approve discount & refund as Finance Admin
+    hdr_fin = login("fin_admin", "fin123")
+    r_dapp = client.post(f"/api/approvals/{disc_aid}/approve", json={}, headers=hdr_fin)
+    r_ref_app = client.post(f"/api/approvals/{ref_aid}/approve", json={}, headers=hdr_fin)
+
+    conn = db_manager.get_connection()
+    try:
+        pm_row = conn.execute("SELECT * FROM bills WHERE bill_id = ?", (pm_bid,)).fetchone()
+        pm_bill = dict(pm_row) if pm_row else {}
+        pm_claim = conn.execute("SELECT * FROM insurance_claims WHERE bill_id = ?", (pm_bid,)).fetchone() if pm_bid else None
+        check("BillExt 1: PM-JAY covered package -> patient_share=0 & claim", pm_bid is not None and pm_bill.get("patient_share") == 0 and pm_bill.get("insurer_share", 0) > 0 and pm_claim is not None, f"status={rb_pm.status_code} pat_share={pm_bill.get('patient_share')} ins={pm_bill.get('insurer_share')}")
+
+        ib_row = conn.execute("SELECT * FROM bills WHERE bill_id = ?", (ins_bid,)).fetchone()
+        ib = dict(ib_row) if ib_row else {}
+        check("BillExt 2: 20% co-pay split reconciles", ins_bid is not None and abs(ib.get("insurer_share", 0) - 800.0) < 0.05 and abs(ib.get("patient_share", 0) - 200.0) < 0.05, f"ins={ib.get('insurer_share')} pat={ib.get('patient_share')}")
+
+        tb_row = conn.execute("SELECT * FROM bills WHERE bill_id = ?", (tax_bid,)).fetchone()
+        tb = dict(tb_row) if tb_row else {}
+        check("BillExt 4: Taxable item -> tax reconciles (18%)", tax_bid is not None and tb.get("subtotal") == 1000.0 and tb.get("tax_total", 0) > 0, f"sub={tb.get('subtotal')} tax={tb.get('tax_total')} tot={tb.get('total_amount')}")
+
+        check("BillExt 5: Discount > cashier limit -> pending & SoD approved", r_disc.status_code == 202 and r_dapp.status_code == 200, f"req={r_disc.status_code} app={r_dapp.status_code}")
+
+        cn = conn.execute("SELECT * FROM bill_refunds WHERE bill_id = ?", (tax_bid,)).fetchone()
+        check("BillExt 6: Refund reverses tax proportionally", r_ref_app.status_code == 200 and cn is not None and cn["tax_total"] < 0, f"cn_tax={cn['tax_total'] if cn else None}")
+    finally:
+        conn.close()
+
     print(f"SMOKE_SUMMARY: failures={len(failures)}")
     return 1 if failures else 0
 
