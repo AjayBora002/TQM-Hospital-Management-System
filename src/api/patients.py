@@ -52,6 +52,31 @@ def get_patients():
             p.pop("soap_objective", None)
             p.pop("soap_assessment", None)
             p.pop("soap_plan", None)
+    elif user_role == "Insurance/TPA Desk":
+        from auth.permissions import enforce_patient_scope
+        conn = get_connection()
+        try:
+            scoped = []
+            for p in patients_list:
+                pid = p.get("patient_id")
+                if not enforce_patient_scope(conn, pid, user_role, username):
+                    continue
+                cov_r = conn.execute(
+                    "SELECT status FROM patient_coverages WHERE patient_id = ? ORDER BY coverage_id DESC LIMIT 1",
+                    (pid,),
+                ).fetchone()
+                scoped.append({
+                    "patient_id": pid,
+                    "full_name": p.get("full_name"),
+                    "uhid": p.get("uhid"),
+                    "phone": p.get("phone"),
+                    "dob": p.get("dob"),
+                    "gender": p.get("gender"),
+                    "coverage_status": cov_r["status"] if cov_r else "None",
+                })
+            patients_list = scoped
+        finally:
+            conn.close()
     elif user_role in ("System Administrator", "Admin"):
         conn = get_connection()
         try:

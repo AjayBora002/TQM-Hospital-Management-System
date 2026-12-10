@@ -75,13 +75,22 @@ def list_insurance_claims():
     conn = get_connection()
     try:
         rows = conn.execute("""
-            SELECT c.*, p.full_name as patient_name, b.total_amount as bill_total
+            SELECT c.*, p.full_name as patient_name, b.total_amount as bill_total,
+                   b.payer_type, b.coverage_id, pc.provider_name AS coverage_provider, pc.card_or_policy_no AS raw_card_no
             FROM insurance_claims c
             JOIN patients p ON c.patient_id = p.patient_id
             LEFT JOIN bills b ON c.bill_id = b.bill_id
+            LEFT JOIN patient_coverages pc ON pc.coverage_id = b.coverage_id
             ORDER BY c.claim_id DESC
         """).fetchall()
-        return jsonify([dict(r) for r in rows]), 200
+        from models.billing_ext import mask_card_no
+        out = []
+        for r in rows:
+            d = dict(r)
+            raw_c = d.pop("raw_card_no", None)
+            d["card_or_policy_masked"] = mask_card_no(raw_c) if raw_c else mask_card_no(d.get("policy_number") or "")
+            out.append(d)
+        return jsonify(out), 200
     finally:
         conn.close()
 
@@ -161,6 +170,21 @@ def settle_claim(claim_id):
 
 
 # ---------------- PATIENT COVERAGES (PM-JAY / INSURANCE) ----------------
+@finance_ext_bp.route("/coverages", methods=["GET"])
+@require_any_permission("billing.coverage.verify", "billing.coverage.manage")
+def list_all_coverages_route():
+    from models.billing_ext import list_all_coverages
+    exp_d = request.args.get("expiring_days")
+    res = list_all_coverages(
+        status=request.args.get("status") or None,
+        coverage_type=request.args.get("type") or request.args.get("coverage_type") or None,
+        provider=request.args.get("provider") or None,
+        q=request.args.get("q") or None,
+        expiring_days=int(exp_d) if exp_d else None,
+    )
+    return jsonify(res), 200
+
+
 @finance_ext_bp.route("/patients/<int:patient_id>/coverages", methods=["GET"])
 @require_any_permission("front_office.patient.view", "billing.view", "insurance.view", "billing.coverage.manage")
 def get_patient_coverages(patient_id):

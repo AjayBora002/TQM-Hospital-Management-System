@@ -1102,6 +1102,13 @@ def _compute_widget_payload(widget_name: str, role: str, user_id=None, full_name
             "items": res,
         }
 
+    if widget_name == "unverified_coverages":
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM patient_coverages WHERE status = 'Unverified'").fetchone()["c"]
+        return {
+            "count": int(cnt),
+            "tasks": [{"label": "Verify coverage cards", "tab": "insurance", "count": int(cnt)}],
+        }
+
     return {}
 
 

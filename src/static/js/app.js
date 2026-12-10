@@ -915,6 +915,12 @@ function renderRoleSpecificDashboard(container, stats) {
             const ea = w.equipment_lifecycle_alerts;
             extraBanner += `<div class="card" style="margin-bottom:12px; padding:12px 16px; border-left:4px solid ${(ea.delayed_pos > 0 || ea.overdue_returns > 0) ? 'var(--warning, #9a5b13)' : 'var(--primary, #0e4a47)'};"><strong>Equipment Lifecycle Alerts:</strong> ${ea.delayed_pos || 0} delayed PO(s), ${ea.overdue_returns || 0} overdue return(s)</div>`;
         }
+        if (w.unverified_coverages) {
+            const uc = w.unverified_coverages;
+            extraBanner += `<div class="card" style="margin-bottom:12px; padding:12px 16px; border-left:4px solid ${uc.count > 0 ? 'var(--warning, #9a5b13)' : 'var(--primary, #0e4a47)'}; display:flex; justify-content:space-between; align-items:center;"><span><strong>My Tasks — Verify coverage cards:</strong> ${uc.count || 0} unverified card(s)</span><button type="button" class="btn btn-sm btn-primary" onclick="switchTab('insurance'); setTimeout(() => window.hmsSwitchInsuranceSubtab && window.hmsSwitchInsuranceSubtab('coverages'), 50);">Open Coverage Cards</button></div>`;
+            const sbBadge = document.getElementById('sidebar-unverified-cards-badge');
+            if (sbBadge) { sbBadge.textContent = String(uc.count || 0); sbBadge.style.display = uc.count > 0 ? 'inline-block' : 'none'; }
+        }
         container.innerHTML = `
             ${extraBanner}
             <div class="table-card" style="padding:1.25rem;">
@@ -4437,7 +4443,7 @@ window.hmsLoadInsurance = async function() {
         if (!tbody || !res.ok) return;
         const list = await res.json();
         if (!Array.isArray(list) || !list.length) {
-            renderTableEmptyRow(tbody, 9, 'No TPA / insurance claims filed yet', 'Cashless pre-authorizations and claims appear here.');
+            renderTableEmptyRow(tbody, 10, 'No TPA / insurance claims filed yet', 'Cashless pre-authorizations and claims appear here.');
             return;
         }
         tbody.innerHTML = list.map(c => `
@@ -4445,6 +4451,7 @@ window.hmsLoadInsurance = async function() {
                 <td><strong>${escapeHtml(c.claim_number || `#CLM-${c.claim_id}`)}</strong></td>
                 <td>${escapeHtml(c.patient_name || 'Patient')}</td>
                 <td>${escapeHtml(c.tpa_name || c.tpa_company || '-')}</td>
+                <td>${escapeHtml(c.payer_type || c.coverage_provider || '-')} ${c.card_or_policy_masked ? `<br><small>${escapeHtml(c.card_or_policy_masked)}</small>` : ''}</td>
                 <td>${escapeHtml(c.policy_number || '-')}</td>
                 <td>₹${Number(c.claim_amount ?? c.estimated_amount ?? 0).toLocaleString('en-IN')}</td>
                 <td>₹${Number(c.approved_amount || 0).toLocaleString('en-IN')}</td>
@@ -8783,4 +8790,97 @@ window.hmsLoadInsurerReceivables = async function() {
         `;
         panel.style.display = 'block';
     } catch (_) {}
+};
+
+
+// ==============================================================================
+// INSURANCE / TPA DESK: COVERAGE CARDS SUB-TAB & VERIFICATION
+// ==============================================================================
+
+window.hmsSwitchInsuranceSubtab = function(which) {
+    const claimsPane = document.getElementById('insurance-claims-pane');
+    const covPane = document.getElementById('insurance-coverage-cards-pane');
+    const cBtn = document.getElementById('ins-subtab-claims-btn');
+    const vBtn = document.getElementById('ins-subtab-coverages-btn');
+    if (which === 'coverages') {
+        if (claimsPane) claimsPane.style.display = 'none';
+        if (covPane) covPane.style.display = 'block';
+        if (cBtn) cBtn.className = 'btn btn-secondary btn-sm';
+        if (vBtn) vBtn.className = 'btn btn-primary btn-sm';
+        window.hmsLoadAllCoverages && window.hmsLoadAllCoverages();
+    } else {
+        if (claimsPane) claimsPane.style.display = 'block';
+        if (covPane) covPane.style.display = 'none';
+        if (cBtn) cBtn.className = 'btn btn-primary btn-sm';
+        if (vBtn) vBtn.className = 'btn btn-secondary btn-sm';
+    }
+};
+
+window.hmsLoadAllCoverages = async function() {
+    const tbody = document.getElementById('allCoveragesTableBody');
+    if (!tbody) return;
+    const status = document.getElementById('cov-filter-status')?.value || '';
+    const q = document.getElementById('cov-filter-q')?.value || '';
+    const qs = new URLSearchParams();
+    if (status) qs.set('status', status);
+    if (q) qs.set('q', q);
+    try {
+        const res = await fetch('/api/coverages?' + qs.toString());
+        if (!res.ok) { tbody.innerHTML = '<tr><td colspan="10">Unable to load coverage cards.</td></tr>'; return; }
+        const data = await res.json();
+        const unv = data.unverified_count || 0;
+        const sbBadge = document.getElementById('sidebar-unverified-cards-badge');
+        const tabBadge = document.getElementById('ins-unverified-tab-badge');
+        if (sbBadge) { sbBadge.textContent = String(unv); sbBadge.style.display = unv > 0 ? 'inline-block' : 'none'; }
+        if (tabBadge) { tabBadge.textContent = String(unv); tabBadge.style.display = unv > 0 ? 'inline-block' : 'none'; }
+
+        const fine = Array.isArray(window.currentFinePermissions) ? window.currentFinePermissions : [];
+        const canVerify = fine.includes('billing.coverage.verify');
+        const rows = data.coverages || [];
+        tbody.innerHTML = rows.map(c => {
+            const stCls = c.status === 'Verified' ? 'badge-success' : (c.status === 'Expired' ? 'badge-danger' : 'badge-warning');
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(c.patient_name || '')}</strong></td>
+                    <td><code>${escapeHtml(c.uhid || '')}</code></td>
+                    <td>${escapeHtml(c.coverage_type)}</td>
+                    <td>${escapeHtml(c.provider_name || '-')}</td>
+                    <td><code>${escapeHtml(c.card_or_policy_masked || c.card_or_policy_no)}</code></td>
+                    <td>${escapeHtml(c.valid_to || '-')}</td>
+                    <td>${escapeHtml(String(c.co_pay_percent || 0))}%</td>
+                    <td><span class="badge ${stCls}">${escapeHtml(c.status)}</span></td>
+                    <td>${c.verified_by ? `${escapeHtml(c.verified_by)}<br><small>${escapeHtml((c.verified_at || '').slice(0,10))}</small>` : '-'}</td>
+                    <td style="white-space:nowrap;">
+                        ${canVerify && c.status !== 'Verified' ? `<button type="button" class="btn btn-sm btn-primary" title="Simulated verification" onclick="window.hmsVerifyCoverageRow(${c.coverage_id})">Verify (Simulated)</button>` : ''}
+                        ${c.status !== 'Expired' ? `<button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsMarkCoverageExpired(${c.coverage_id})">Mark expired</button>` : ''}
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsOpenPatientCoverageModal && window.hmsOpenPatientCoverageModal(${c.patient_id}, '${escapeHtml(c.patient_name || '')}')">Patient coverage</button>
+                    </td>
+                </tr>
+            `;
+        }).join('') || '<tr><td colspan="10">No coverage cards match the filter.</td></tr>';
+    } catch (_) {}
+};
+
+window.hmsVerifyCoverageRow = async function(coverageId) {
+    try {
+        const res = await fetch(`/api/coverages/${coverageId}/verify`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Verification failed', 'error'); return; }
+        showToast(`Simulated verification -> ${data.status}`, 'success');
+        window.hmsLoadAllCoverages();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsMarkCoverageExpired = async function(coverageId) {
+    try {
+        const res = await fetch(`/api/coverages/${coverageId}`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ status: 'Expired' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to mark expired', 'error'); return; }
+        showToast('Coverage marked Expired', 'info');
+        window.hmsLoadAllCoverages();
+    } catch (_) { showToast('Network error', 'error'); }
 };

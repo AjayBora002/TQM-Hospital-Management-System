@@ -588,6 +588,32 @@ def main() -> int:
         f"t1={r_t1.status_code} t2={r_t2.status_code} blk={r_sub_blk.status_code} sub={r_sub_ok.status_code} set={r_settle.status_code}",
     )
 
+    # ---- COVERAGE FIND & VERIFY WORKFLOW ----
+    hdr_cash4 = login("cashier", "cash123")
+    r_c_add = client.post(f"/api/patients/{p_ins}/coverages", json={
+        "coverage_type": "Private Insurance", "provider_name": "ICICI Lombard",
+        "card_or_policy_no": "ICICI-778899", "valid_to": "2028-12-31", "co_pay_percent": 10,
+    }, headers=hdr_cash4)
+    c_new_id = (r_c_add.get_json() or {}).get("coverage_id")
+    hdr_rec5 = login("receptionist", "recep123")
+    r_rec_ver = client.post(f"/api/coverages/{c_new_id}/verify", json={}, headers=hdr_rec5)
+    hdr_tpa5 = login("tpa_desk", "tpa123")
+    r_cov_list = client.get("/api/coverages?status=Unverified", headers=hdr_tpa5)
+    covs_found = (r_cov_list.get_json() or {}).get("coverages", [])
+    found_new = any(c.get("coverage_id") == c_new_id for c in covs_found)
+    r_tpa_ver = client.post(f"/api/coverages/{c_new_id}/verify", json={}, headers=hdr_tpa5)
+    ver_d = r_tpa_ver.get_json() or {}
+    hdr_cash5 = login("cashier", "cash123")
+    r_b_ver = client.post("/api/bills", json={
+        "patient_id": p_ins, "room_charges": 0, "consultation_charges": 500, "medicine_charges": 0,
+        "coverage_id": c_new_id, "payment_method": "Insurance",
+    }, headers=hdr_cash5)
+    check(
+        "CovVerify 1: Cashier adds Unverified -> Receptionist 403 -> TPA finds & verifies -> Cashier bills",
+        r_c_add.status_code == 201 and r_rec_ver.status_code == 403 and found_new and r_tpa_ver.status_code == 200 and ver_d.get("status") == "Verified" and bool(ver_d.get("verified_by")) and r_b_ver.status_code == 201,
+        f"add={r_c_add.status_code} rec_ver={r_rec_ver.status_code} found={found_new} tpa_ver={r_tpa_ver.status_code} bill={r_b_ver.status_code}",
+    )
+
     print(f"SMOKE_SUMMARY: failures={len(failures)}")
     return 1 if failures else 0
 

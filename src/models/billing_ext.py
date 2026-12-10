@@ -113,7 +113,7 @@ def update_coverage(coverage_id: int, data: dict, actor: str = "staff") -> dict:
         sum_ins = data.get("sum_insured")
         sum_ins_val = float(sum_ins) if sum_ins not in (None, "", "null") else existing["sum_insured"]
         today = datetime.now().strftime("%Y-%m-%d")
-        new_status = "Expired" if (valid_to and valid_to < today) else existing["status"]
+        new_status = "Expired" if (data.get("status") == "Expired" or (valid_to and valid_to < today)) else existing["status"]
         room_limit = data.get("room_rent_limit_per_day")
         room_limit_val = float(room_limit) if room_limit not in (None, "", "null") else existing["room_rent_limit_per_day"]
         np_note = data.get("non_payable_note") if data.get("non_payable_note") is not None else existing["non_payable_note"]
@@ -1138,5 +1138,49 @@ def get_insurer_receivables_report() -> dict:
             "ageing_buckets": buckets,
             "open_claim_count": len(rows),
         }
+    finally:
+        conn.close()
+
+
+def list_all_coverages(status: str = None, coverage_type: str = None, provider: str = None,
+                       q: str = None, expiring_days: int = None) -> dict:
+    conn = get_connection()
+    try:
+        sql = """
+            SELECT pc.*, p.full_name AS patient_name, p.uhid
+            FROM patient_coverages pc
+            JOIN patients p ON pc.patient_id = p.patient_id
+            WHERE 1=1
+        """
+        params = []
+        if status:
+            sql += " AND pc.status = ?"
+            params.append(status.strip())
+        if coverage_type:
+            sql += " AND pc.coverage_type = ?"
+            params.append(coverage_type.strip())
+        if provider:
+            sql += " AND UPPER(pc.provider_name) LIKE UPPER(?)"
+            params.append(f"%{provider.strip()}%")
+        if q:
+            like = f"%{q.strip()}%"
+            sql += " AND (UPPER(p.full_name) LIKE UPPER(?) OR UPPER(p.uhid) LIKE UPPER(?))"
+            params.extend([like, like])
+        if expiring_days is not None:
+            today = datetime.now().strftime("%Y-%m-%d")
+            cutoff = (datetime.now() + timedelta(days=int(expiring_days))).strftime("%Y-%m-%d")
+            sql += " AND pc.valid_to IS NOT NULL AND pc.valid_to >= ? AND pc.valid_to <= ?"
+            params.extend([today, cutoff])
+        sql += " ORDER BY CASE WHEN pc.status = 'Unverified' THEN 0 ELSE 1 END, pc.coverage_id DESC"
+
+        rows = []
+        for r in conn.execute(sql, tuple(params)).fetchall():
+            d = dict(r)
+            masked = mask_card_no(d.get("card_or_policy_no") or "")
+            d["card_or_policy_masked"] = masked
+            d["card_or_policy_no"] = masked
+            rows.append(d)
+        unverified_cnt = conn.execute("SELECT COUNT(*) AS c FROM patient_coverages WHERE status = 'Unverified'").fetchone()["c"]
+        return {"coverages": rows, "unverified_count": int(unverified_cnt)}
     finally:
         conn.close()

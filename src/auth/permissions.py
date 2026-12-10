@@ -726,7 +726,12 @@ def enforce_patient_scope(conn, patient_id: int, role: str, username: str) -> bo
         ).fetchone()
         return bool(hit)
     if norm_role == "Insurance/TPA Desk":
-        return bool(conn.execute("SELECT 1 FROM bills WHERE patient_id = ? UNION SELECT 1 FROM insurance_claims WHERE patient_id = ? LIMIT 1", (patient_id, patient_id)).fetchone())
+        return bool(conn.execute(
+            "SELECT 1 FROM patient_coverages WHERE patient_id = ? "
+            "UNION SELECT 1 FROM bills WHERE patient_id = ? AND (coverage_id IS NOT NULL OR (payer_type IS NOT NULL AND payer_type != 'Self')) "
+            "UNION SELECT 1 FROM insurance_claims WHERE patient_id = ? LIMIT 1",
+            (patient_id, patient_id, patient_id),
+        ).fetchone())
     if norm_role == "OT Manager":
         return bool(conn.execute("SELECT 1 FROM ot_schedules WHERE patient_id = ? LIMIT 1", (patient_id,)).fetchone())
     if norm_role == "Dietitian":

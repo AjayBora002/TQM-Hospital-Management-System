@@ -397,6 +397,11 @@ DASHBOARD_WIDGETS = {
         "welcome_modules",
         "equipment_lifecycle_alerts",
     ],
+    "Insurance/TPA Desk": [
+        "unverified_coverages",
+        "pending_insurance_claims",
+        "welcome_modules",
+    ],
     "Patient": [
         "my_upcoming_appointments",
         "my_recent_reports",

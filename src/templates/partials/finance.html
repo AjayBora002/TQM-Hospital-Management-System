@@ -173,7 +173,11 @@
 
         <!-- ================= INSURANCE & TPA TAB ================= -->
         <section id="tab-insurance" class="tab-panel">
-            <div class="table-card">
+            <div style="display:flex; gap:8px; margin-bottom:12px;">
+                <button type="button" class="btn btn-primary btn-sm" id="ins-subtab-claims-btn" onclick="window.hmsSwitchInsuranceSubtab('claims')">Claims</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="ins-subtab-coverages-btn" onclick="window.hmsSwitchInsuranceSubtab('coverages')">Coverage cards <span id="ins-unverified-tab-badge" class="badge badge-warning" style="display:none;">0</span></button>
+            </div>
+            <div id="insurance-claims-pane" class="table-card">
                 <div class="table-header">
                     <h3>Insurance &amp; Third-Party Administrator (TPA) Claims</h3>
                     <div style="display:flex; gap:8px;">
@@ -186,10 +190,35 @@
                 <div class="table-responsive">
                     <table>
                         <thead>
-                            <tr><th>Claim No</th><th>Patient</th><th>TPA / Insurer</th><th>Policy Number</th><th>Estimated Amount</th><th>Approved Amount</th><th>Pre-Auth Status</th><th>Claim Status</th><th>Action</th></tr>
+                            <tr><th>Claim No</th><th>Patient</th><th>TPA / Insurer</th><th>Payer / Coverage</th><th>Policy Number</th><th>Estimated Amount</th><th>Approved Amount</th><th>Pre-Auth Status</th><th>Claim Status</th><th>Action</th></tr>
                         </thead>
                         <tbody id="insuranceClaimsTableBody">
-                            <tr><td colspan="9" style="text-align:center; color:var(--text-muted);">Loading insurance claims...</td></tr>
+                            <tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Loading insurance claims...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="insurance-coverage-cards-pane" class="table-card" style="display:none;">
+                <div class="table-header">
+                    <h3>Coverage Cards Verification</h3>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <select id="cov-filter-status" class="form-control" style="width:140px;" onchange="window.hmsLoadAllCoverages && window.hmsLoadAllCoverages()">
+                            <option value="Unverified" selected>Unverified</option>
+                            <option value="">All Statuses</option>
+                            <option value="Verified">Verified</option>
+                            <option value="Expired">Expired</option>
+                        </select>
+                        <input type="text" id="cov-filter-q" class="form-control" style="width:200px;" placeholder="Search patient or UHID..." oninput="window.hmsLoadAllCoverages && window.hmsLoadAllCoverages()">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsLoadAllCoverages && window.hmsLoadAllCoverages()">Refresh</button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr><th>Patient</th><th>UHID</th><th>Type</th><th>Provider</th><th>Card #</th><th>Validity</th><th>Co-pay</th><th>Status</th><th>Verified By</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody id="allCoveragesTableBody">
+                            <tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Loading coverage cards...</td></tr>
                         </tbody>
                     </table>
                 </div>

@@ -137,6 +137,7 @@ ONLY_ROLES = {
     "GET /finance/insurance-claims/*/history": {"Cashier", "Finance Admin", "Insurance/TPA Desk", "Receptionist", "Demo Evaluator"},
     "GET /finance/insurance-receivables": {"Cashier", "Finance Admin", "Insurance/TPA Desk", "Receptionist", "Demo Evaluator"},
     "GET /finance/insurance-receivables/export": {"Cashier", "Finance Admin", "Insurance/TPA Desk", "Receptionist", "Demo Evaluator"},
+    "GET /coverages": {"Receptionist", "Cashier", "Insurance/TPA Desk"},
     # support services: one owner per domain
     "POST /support/ambulance-trips": {"Ambulance Dispatcher"},
     "POST /support/biomedical": {"Biomedical Engineer"},
