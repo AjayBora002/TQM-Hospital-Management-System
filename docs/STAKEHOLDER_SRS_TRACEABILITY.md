@@ -185,6 +185,8 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-EQ-002** | Nurse, Ward/OT Manager, Biomed | Equipment Desk Issue/Return, Open-Issue Lock & Timeline | `equipment_movements`, `facility_tickets` | `POST /equipment-flow/issue`, `POST /equipment-flow/return` | `scripts/smoke_check.py` (EquipFlow 3, 4, 6) | **PASS** |
 | **SR-POL-001** | Finance Admin, TPA Desk, Cashier, Receptionist | Scheme Package Eligibility, GST Policy & Discount Switch | `scheme_package_rules`, `scheme_entitlement_usage`, `hospital_profile` | `GET /health-packages/<id>/eligibility`, `PUT /settings/discounts` | `scripts/smoke_check.py` (PolicyExt 1..4, 6) | **PASS** |
 | **SR-ADM-005** | Hospital Admin, Compliance Officer, Owner | Licence Holder/Contact, Document View & A4 Inspection Pack | `hospital_licenses`, `biomedical_equipment` | `GET /licences/inspection-pack`, Ctrl+K | `scripts/smoke_check.py` (PolicyExt 5) | **PASS** |
+| **SR-INS-001** | Cashier, Receptionist, TPA Desk | Inline Card Selector, Live Coverage Preview & Non-Payables | `patient_coverages`, `bill_items`, `billing_policy_settings` | `POST /bills/preview-coverage`, `POST /bills` | `scripts/smoke_check.py` (InsFlow 1) | **PASS** |
+| **SR-INS-002** | Insurance/TPA Desk, Finance Admin | Claim Lifecycle, Document Checklist, UTR Settlement & Receivables | `insurance_claims`, `claim_status_history` | `PUT /finance/insurance-claims/<id>/transition`, `/record-settlement` | `scripts/smoke_check.py` (InsFlow 2) | **PASS** |
 
 ---
 

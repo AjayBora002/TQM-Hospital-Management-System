@@ -1,6 +1,6 @@
 # HMS Data Dictionary
 
-Generated automatically from the live SQLite schema (`115` tables) via `scripts/gen_data_dictionary.py`.
+Generated automatically from the live SQLite schema (`117` tables) via `scripts/gen_data_dictionary.py`.
 
 ## Mapping to the Guideline's 23 Core Entities
 
@@ -219,6 +219,9 @@ Normalized invoice line items mapped to charge types and service_tariffs.
 | `igst_amount` | `REAL` | - | NO | `0` |
 | `tax_total` | `REAL` | - | NO | `0` |
 | `covered_by_scheme` | `INTEGER` | - | NO | `0` |
+| `is_payable` | `INTEGER` | - | NO | `1` |
+| `insurer_amount` | `REAL` | - | NO | `0` |
+| `patient_amount` | `REAL` | - | NO | `0` |
 
 ### `bill_refunds`
 Operational HMS domain table.
@@ -238,6 +241,16 @@ Operational HMS domain table.
 | `reason` | `TEXT` | - | YES | `''` |
 | `approved_by` | `TEXT` | - | YES | `'system'` |
 | `created_at` | `TEXT` | - | NO | `-` |
+
+### `billing_policy_settings`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `setting_key` | `TEXT` | PK | YES | `-` |
+| `setting_value_json` | `TEXT` | - | NO | `-` |
+| `updated_by` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
 
 ### `bills`
 Patient invoices (OPD/IPD/consultation-fee) with charge totals and payment status.
@@ -279,6 +292,9 @@ Patient invoices (OPD/IPD/consultation-fee) with charge totals and payment statu
 | `created_by` | `TEXT` | - | YES | `-` |
 | `updated_by` | `TEXT` | - | YES | `-` |
 | `updated_at` | `TEXT` | - | YES | `-` |
+| `co_pay_amount` | `REAL` | - | NO | `0` |
+| `non_payable_amount` | `REAL` | - | NO | `0` |
+| `room_rent_excess` | `REAL` | - | NO | `0` |
 
 ### `biomedical_equipment`
 Operational HMS domain table.
@@ -415,6 +431,19 @@ Operational HMS domain table.
 | `bill_count` | `INTEGER` | - | NO | `0` |
 | `notes` | `TEXT` | - | YES | `''` |
 | `closed_at` | `TEXT` | - | NO | `-` |
+
+### `claim_status_history`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `history_id` | `INTEGER` | PK | YES | `-` |
+| `claim_id` | `INTEGER` | FK -> `insurance_claims.claim_id` | NO | `-` |
+| `from_status` | `TEXT` | - | YES | `-` |
+| `to_status` | `TEXT` | - | NO | `-` |
+| `changed_by` | `TEXT` | - | YES | `-` |
+| `changed_at` | `TEXT` | - | NO | `-` |
+| `note` | `TEXT` | - | YES | `-` |
 
 ### `clinical_orders`
 Operational HMS domain table.
@@ -966,6 +995,14 @@ Operational HMS domain table.
 | `submission_date` | `TEXT` | - | YES | `-` |
 | `settled_date` | `TEXT` | - | YES | `-` |
 | `notes` | `TEXT` | - | YES | `-` |
+| `preauth_requested_amount` | `REAL` | - | YES | `0` |
+| `preauth_approved_amount` | `REAL` | - | YES | `0` |
+| `preauth_enhancement_amount` | `REAL` | - | YES | `0` |
+| `utr_reference` | `TEXT` | - | YES | `-` |
+| `settled_amount` | `REAL` | - | YES | `0` |
+| `deduction_amount` | `REAL` | - | YES | `0` |
+| `deduction_reason` | `TEXT` | - | YES | `-` |
+| `checklist_json` | `TEXT` | - | YES | `'{}'` |
 
 ### `inventory_items`
 Operational HMS domain table.
@@ -1353,6 +1390,8 @@ Operational HMS domain table.
 | `document_note` | `TEXT` | - | YES | `''` |
 | `created_by` | `TEXT` | - | YES | `'staff'` |
 | `created_at` | `TEXT` | - | NO | `-` |
+| `room_rent_limit_per_day` | `REAL` | - | YES | `-` |
+| `non_payable_note` | `TEXT` | - | YES | `-` |
 
 ### `patient_feedback`
 Operational HMS domain table.

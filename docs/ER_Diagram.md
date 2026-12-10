@@ -319,4 +319,19 @@ erDiagram
         int bill_id FK
         date used_on
     }
+    INSURANCE_CLAIMS ||--o{ CLAIM_STATUS_HISTORY : "transitions"
+    CLAIM_STATUS_HISTORY {
+        int history_id PK
+        int claim_id FK
+        string from_status
+        string to_status
+        string changed_by
+        datetime changed_at
+    }
+    BILLING_POLICY_SETTINGS {
+        string setting_key PK
+        string setting_value_json
+        string updated_by
+        datetime updated_at
+    }
 ```

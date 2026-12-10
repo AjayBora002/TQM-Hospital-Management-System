@@ -268,6 +268,21 @@ rows = [
     [49, "Statutory Licence Governance", "Regulatory inspection fails to identify licence holder or responsible person", "Compliance penalty during NABH/CEA inspection",
      "Licences lacked legal holder, contact, and inspection pack", "hospital_licenses stores holder_name, responsible_role, authority_contact + printable A4 Inspection Pack",
      7, 4, 5, None, 7, 1, 1, None, None],
+
+    # 50. Wrong Preview vs Saved Split
+    [50, "Inline Insurance Preview", "Live billing preview diverges from saved invoice payer split", "Patient dispute at payment counter",
+     "Separate frontend JS math vs backend Python split", "preview_bill_coverage and bill.add() call the same calculate_coverage_breakdown() engine",
+     7, 4, 5, None, 7, 1, 1, None, None],
+
+    # 51. Claim Submitted Without Documents
+    [51, "TPA Claim Submission", "Claim submitted to insurer without mandatory supporting documents", "Immediate TPA query or claim rejection",
+     "No mandatory checklist gate before submission", "transition_claim_status() blocks Claim submitted (400) until all mandatory checklist items are ticked",
+     7, 5, 5, None, 7, 1, 1, None, None],
+
+    # 52. Receivable Never Settled
+    [52, "Insurer Receivables", "Submitted claims remain uncollected or lack UTR reconciliation", "Unreconciled accounts receivable",
+     "No UTR/deduction tracking or ageing report", "record_claim_settlement() captures UTR + deductions, closes bill receivable, and feeds ageing report + KPI",
+     7, 4, 5, None, 7, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")

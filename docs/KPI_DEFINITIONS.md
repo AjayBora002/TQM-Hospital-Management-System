@@ -19,5 +19,6 @@ All operational and quality KPIs are computed deterministically from stored SQLi
 | `supplier_on_time_delivery` | Supplier On-Time Delivery % | `COUNT(equipment_purchase_orders WHERE last_received <= expected_delivery_date) / COUNT(received POs) * 100` | Percent | `>= 85%` | Store/Inventory Manager, Biomedical Engineer, Hospital Manager |
 | `equipment_overdue_returns` | Overdue Equipment Returns | `COUNT(equipment_movements WHERE movement_type='Issue' AND returned_at IS NULL AND expected_return_at < now)` | Count | `0` | Biomedical Engineer, Ward Manager, Hospital Manager |
 | `equipment_in_use` | Equipment In-Use % | `COUNT(biomedical_equipment WHERE status='In use') / COUNT(active non-condemned) * 100` | Percent | Operational | Biomedical Engineer, Hospital Manager |
+| `insurance_claims_kpi` | Claims Settlement Days & Rejection % | `AVG(settled_date - submission_date)` & `COUNT(Rejected)/COUNT(claims)*100` | Days / Percent | Operational | Insurance/TPA Desk, Finance Admin |
 
 > **Bed Turnaround Tracking:** `rooms` (`last_vacated_at`, `bed_ready_at`) and `admissions` (`bed_cleaned_at`, `bed_ready_at`) record discharge-to-ready timestamps in `_mig_016_bed_turnaround_timestamps` so `bed_turnaround` is computed live from stored timestamps.

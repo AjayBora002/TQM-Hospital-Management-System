@@ -81,6 +81,9 @@ Formula-driven metrics: $\text{Pre-RPN} = S \times O \times D$, $\text{Post-RPN}
 | 47 | Discount applied when hospital discounts disabled | 120 | Medium |
 | 48 | Wrong GST exempt/inclusive price quoted | 120 | Medium |
 | 49 | Statutory licence legal holder/responsible person unknown | 140 | Medium |
+| 50 | Live coverage preview diverges from saved bill split | 140 | Medium |
+| 51 | Claim submitted without mandatory documents | 175 | Medium |
+| 52 | Insurer receivable never settled or reconciled | 140 | Medium |
 
 ## Post-Mitigation Summary
 
