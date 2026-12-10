@@ -483,6 +483,59 @@ def main() -> int:
     ret_d = r_ret.get_json() or {}
     check("EquipFlow 6: Damaged return creates ticket & sets Under maintenance", r_ret.status_code == 200 and ret_d.get("status") == "Under maintenance" and ret_d.get("ticket_id") is not None, f"status={r_ret.status_code} res={ret_d}")
 
+    # ---- BILLING POLICY & LICENCE ADDITIONS SMOKE CHECKS ----
+    # 1 & 2. PM-JAY patient gets free checkup once (patient_share=0, usage recorded); 2nd attempt -> 409
+    hdr_rec3 = login("receptionist", "recep123")
+    p_sch = client.post("/api/patients", json={"full_name": "Smoke Scheme Pat", "gender": "Female", "dob": "1990-04-04", "blood_group": "B+", "phone": "9811100088"}, headers=hdr_rec3).get_json()["patient_id"]
+    c_pm = client.post(f"/api/patients/{p_sch}/coverages", json={"coverage_type": "PM-JAY (Ayushman Bharat)", "provider_name": "NHA", "card_or_policy_no": "PMJ-SCH-9001", "valid_to": "2028-12-31"}, headers=hdr_rec3).get_json()["coverage_id"]
+    c_pvt = client.post(f"/api/patients/{p_sch}/coverages", json={"coverage_type": "Private Insurance", "provider_name": "Star Health", "card_or_policy_no": "PVT-SCH-9002", "valid_to": "2028-12-31"}, headers=hdr_rec3).get_json()["coverage_id"]
+    hdr_tpa2 = login("tpa_desk", "tpa123")
+    client.post(f"/api/coverages/{c_pm}/verify", json={}, headers=hdr_tpa2)
+    client.post(f"/api/coverages/{c_pvt}/verify", json={}, headers=hdr_tpa2)
+
+    hdr_cash2 = login("cashier", "cash123")
+    r_elig1 = client.get(f"/api/health-packages/1/eligibility?patient_id={p_sch}&coverage_id={c_pm}", headers=hdr_cash2)
+    ed1 = r_elig1.get_json() or {}
+    r_b1 = client.post("/api/bills", json={"patient_id": p_sch, "room_charges": 0, "consultation_charges": 0, "medicine_charges": 0, "package_id": 1, "coverage_id": c_pm, "payment_method": "Insurance"}, headers=hdr_cash2)
+    b1_id = (r_b1.get_json() or {}).get("bill_id")
+    r_b2 = client.post("/api/bills", json={"patient_id": p_sch, "room_charges": 0, "consultation_charges": 0, "medicine_charges": 0, "package_id": 1, "coverage_id": c_pm, "payment_method": "Insurance"}, headers=hdr_cash2)
+    conn = db_manager.get_connection()
+    try:
+        b1_row = dict(conn.execute("SELECT patient_share, insurer_share FROM bills WHERE bill_id = ?", (b1_id,)).fetchone() or {}) if b1_id else {}
+        usage_cnt = conn.execute("SELECT COUNT(*) AS c FROM scheme_entitlement_usage WHERE patient_id = ? AND package_id = 1", (p_sch,)).fetchone()["c"]
+    finally:
+        conn.close()
+    check("PolicyExt 1: PM-JAY free checkup once -> patient_share=0 & usage recorded", r_elig1.status_code == 200 and ed1.get("eligible") and r_b1.status_code == 201 and b1_row.get("patient_share") == 0 and usage_cnt == 1, f"b1={r_b1.status_code} usage={usage_cnt}")
+    check("PolicyExt 2: Second free checkup same year refused (409)", r_b2.status_code == 409, f"status={r_b2.status_code}")
+
+    # 3. Percent-covered rule (30% off pkg 2) splits correctly
+    r_b3 = client.post("/api/bills", json={"patient_id": p_sch, "room_charges": 0, "consultation_charges": 0, "medicine_charges": 0, "package_id": 2, "coverage_id": c_pvt, "payment_method": "Insurance"}, headers=hdr_cash2)
+    b3_id = (r_b3.get_json() or {}).get("bill_id")
+    conn = db_manager.get_connection()
+    try:
+        b3_row = dict(conn.execute("SELECT total_amount, insurer_share, patient_share FROM bills WHERE bill_id = ?", (b3_id,)).fetchone() or {}) if b3_id else {}
+    finally:
+        conn.close()
+    exp_ins = round(float(b3_row.get("total_amount", 0)) * 0.30, 2)
+    check("PolicyExt 3: Percent-covered rule splits 30%/70%", r_b3.status_code == 201 and abs(float(b3_row.get("insurer_share", 0)) - exp_ins) < 0.1, f"row={b3_row}")
+
+    # 4. Discounts off -> 403
+    hdr_fin2 = login("fin_admin", "fin123")
+    client.put("/api/settings/discounts", json={"discounts_enabled": False}, headers=hdr_fin2)
+    r_disc_off = client.post(f"/api/bills/{b3_id}/discount", json={"mode": "flat", "value": 50, "reason_code": "Goodwill"}, headers=hdr_fin2)
+    client.put("/api/settings/discounts", json={"discounts_enabled": True}, headers=hdr_fin2)
+    check("PolicyExt 4: Discounts disabled -> 403", r_disc_off.status_code == 403, f"status={r_disc_off.status_code}")
+
+    # 5. Inspection pack renders
+    hdr_ha2 = login("hospital_admin", "hospadm123")
+    r_pack = client.get("/api/licences/inspection-pack", headers=hdr_ha2)
+    check("PolicyExt 5: Inspection pack renders HTML", r_pack.status_code == 200 and b"Inspection Pack" in r_pack.data, f"status={r_pack.status_code}")
+
+    # 6. Eligibility endpoint denied for roles without access (nurse -> 403)
+    hdr_n3 = login("nurse", "nurse123")
+    r_elig_deny = client.get(f"/api/health-packages/1/eligibility?patient_id={p_sch}&coverage_id={c_pm}", headers=hdr_n3)
+    check("PolicyExt 6: Eligibility endpoint denied for Nurse (403)", r_elig_deny.status_code == 403, f"status={r_elig_deny.status_code}")
+
     print(f"SMOKE_SUMMARY: failures={len(failures)}")
     return 1 if failures else 0
 
