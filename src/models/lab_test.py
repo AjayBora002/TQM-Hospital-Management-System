@@ -180,13 +180,14 @@ def update_status(test_id: int, new_status: str, changed_by: str = "system", rea
         if validate_transition:
             validate_lab_order_transition(from_status, new_status)
 
-        # Gate 1: SR-LAB-05: Block sample collection and processing while linked bill is unpaid
+        # Gate 1: SR-LAB-05: Block sample collection and processing while linked bill is unpaid / unauthorized
         if new_status in ("Collected", "Processing"):
             if t["bill_id"]:
-                bill = conn.execute("SELECT payment_status FROM bills WHERE bill_id = ?", (t["bill_id"],)).fetchone()
-                if not bill or bill["payment_status"] != "Paid":
+                from models.billing_ext import is_bill_authorized_for_diagnostics
+                auth_ok, auth_reason = is_bill_authorized_for_diagnostics(conn, t["bill_id"])
+                if not auth_ok:
                     raise ValidationError(
-                        f"Sample collection and processing blocked: Linked bill #{t['bill_id']} is unpaid (Status: {bill['payment_status'] if bill else 'Missing'}). (SR-LAB-05)",
+                        f"Sample collection and processing blocked: {auth_reason}. (SR-LAB-05)",
                         field="payment_status"
                     )
             elif from_status in ("Ordered", "Billing Pending"):

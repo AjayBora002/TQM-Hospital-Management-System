@@ -1184,3 +1184,46 @@ def list_all_coverages(status: str = None, coverage_type: str = None, provider: 
         return {"coverages": rows, "unverified_count": int(unverified_cnt)}
     finally:
         conn.close()
+
+
+def is_bill_authorized_for_diagnostics(conn, bill_id: int) -> tuple[bool, str]:
+    """
+    SR-LAB-05 authorization check for lab & radiology:
+    Authorizes if bill is Paid, OR if bill is 'Insurance Pending' with a Verified, non-expired
+    coverage (PM-JAY covered or cashless with approved pre-auth where required).
+    Blocks unpaid self-pay bills and bills with expired or unverified coverage cards.
+    """
+    bill = conn.execute("SELECT * FROM bills WHERE bill_id = ?", (int(bill_id),)).fetchone()
+    if not bill:
+        return False, f"Linked bill #{bill_id} is missing"
+    b = dict(bill)
+    if b.get("payment_status") == "Paid":
+        return True, "Bill Paid"
+
+    if b.get("payment_status") == "Insurance Pending" and b.get("coverage_id"):
+        cov = conn.execute("SELECT * FROM patient_coverages WHERE coverage_id = ?", (b["coverage_id"],)).fetchone()
+        if not cov:
+            return False, f"Linked coverage #{b['coverage_id']} not found"
+        today = datetime.now().strftime("%Y-%m-%d")
+        is_expired = (cov["status"] == "Expired") or bool(cov["valid_to"] and cov["valid_to"] < today)
+        if is_expired or cov["status"] != "Verified":
+            return False, f"Cashless coverage is {cov['status']}" + (" (expired)" if is_expired else " (unverified)")
+
+        claim = conn.execute(
+            "SELECT pre_auth_status, pre_auth_number, claim_status FROM insurance_claims WHERE bill_id = ? ORDER BY claim_id DESC LIMIT 1",
+            (int(bill_id),),
+        ).fetchone()
+        if claim and claim["pre_auth_status"] == "Rejected":
+            return False, "Insurance pre-auth was rejected"
+
+        if cov["coverage_type"] == "PM-JAY (Ayushman Bharat)" and float(b.get("insurer_share") or 0) > 0:
+            return True, "PM-JAY covered"
+
+        # If patient is currently admitted (IPD), require approved pre-auth
+        is_ipd = bool(conn.execute("SELECT 1 FROM admissions WHERE patient_id = ? AND status = 'Admitted' LIMIT 1", (b["patient_id"],)).fetchone())
+        if is_ipd and (not claim or (claim["pre_auth_status"] != "Approved" and not claim["pre_auth_number"])):
+            return False, "Approved pre-auth required for IPD cashless diagnostics"
+
+        return True, "Verified cashless insurance"
+
+    return False, f"Linked bill #{bill_id} is unpaid (Status: {b.get('payment_status')})"

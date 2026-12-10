@@ -614,6 +614,53 @@ def main() -> int:
         f"add={r_c_add.status_code} rec_ver={r_rec_ver.status_code} found={found_new} tpa_ver={r_tpa_ver.status_code} bill={r_b_ver.status_code}",
     )
 
+    # ---- SR-LAB-05 VERIFIED CASHLESS AUTHORIZATION ----
+    b_ver_id = (r_b_ver.get_json() or {}).get("bill_id")
+    hdr_doc2 = login("doctor", "doc123")
+    r_lt_cashless = client.post("/api/lab-tests", json={
+        "patient_id": p_ins, "doctor_id": 1, "test_name": "CBC Cashless", "category": "Hematology",
+        "unit": "g/dL", "ref_min": 12.0, "ref_max": 17.0, "bill_id": b_ver_id, "status": "Sample Pending",
+    }, headers=hdr_doc2)
+    lt_cashless_id = ((r_lt_cashless.get_json() or {}).get("lab_test") or {}).get("test_id")
+    r_rad_ok = client.post("/api/radiology/orders", json={
+        "patient_id": p_ins, "doctor_id": 1, "modality": "X-Ray", "body_part": "Chest PA", "bill_id": b_ver_id,
+    }, headers=hdr_doc2)
+    hdr_lab2 = login("lab_tech", "lab123")
+    r_col_ok = client.put(f"/api/lab-tests/{lt_cashless_id}/status", json={"status": "Collected"}, headers=hdr_lab2)
+    check(
+        "CashlessAuth 1: Verified Insurance Pending bill authorizes lab & radiology",
+        r_col_ok.status_code == 200 and r_rad_ok.status_code == 201,
+        f"lab={r_col_ok.status_code} rad={r_rad_ok.status_code}",
+    )
+
+    # Mark card Expired -> lab & radiology blocked (400), and unpaid self-pay bill -> blocked (400)
+    hdr_tpa6 = login("tpa_desk", "tpa123")
+    client.put(f"/api/coverages/{c_new_id}", json={"status": "Expired"}, headers=hdr_tpa6)
+    hdr_lab3 = login("lab_tech", "lab123")
+    r_lt_exp = client.put(f"/api/lab-tests/{lt_cashless_id}/status", json={"status": "Processing"}, headers=hdr_lab3)
+    hdr_cash6 = login("cashier", "cash123")
+    r_b_unp = client.post("/api/bills", json={
+        "patient_id": p_ins, "room_charges": 0, "consultation_charges": 250, "medicine_charges": 0,
+        "payment_method": "Cash", "payment_status": "Pending",
+    }, headers=hdr_cash6)
+    b_unp_id = (r_b_unp.get_json() or {}).get("bill_id")
+    hdr_doc3 = login("doctor", "doc123")
+    r_lt_unp = client.post("/api/lab-tests", json={
+        "patient_id": p_ins, "doctor_id": 1, "test_name": "Self Unpaid", "category": "Hematology",
+        "unit": "g/dL", "ref_min": 12.0, "ref_max": 17.0, "bill_id": b_unp_id,
+    }, headers=hdr_doc3)
+    lt_unp_id = ((r_lt_unp.get_json() or {}).get("lab_test") or {}).get("test_id")
+    r_rad_blk = client.post("/api/radiology/orders", json={
+        "patient_id": p_ins, "doctor_id": 1, "modality": "X-Ray", "body_part": "Knee", "bill_id": b_unp_id,
+    }, headers=hdr_doc3)
+    hdr_lab4 = login("lab_tech", "lab123")
+    r_col_blk = client.put(f"/api/lab-tests/{lt_unp_id}/status", json={"status": "Collected"}, headers=hdr_lab4)
+    check(
+        "CashlessAuth 2: Expired card & unpaid self-pay block lab & radiology (400)",
+        r_lt_exp.status_code == 400 and r_col_blk.status_code == 400 and r_rad_blk.status_code == 400,
+        f"exp={r_lt_exp.status_code} self_lab={r_col_blk.status_code} self_rad={r_rad_blk.status_code}",
+    )
+
     print(f"SMOKE_SUMMARY: failures={len(failures)}")
     return 1 if failures else 0
 

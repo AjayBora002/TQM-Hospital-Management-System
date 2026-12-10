@@ -68,6 +68,11 @@ def order_radiology_scan():
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn = get_connection()
     try:
+        if data.get("bill_id"):
+            from models.billing_ext import is_bill_authorized_for_diagnostics
+            auth_ok, auth_reason = is_bill_authorized_for_diagnostics(conn, int(data["bill_id"]))
+            if not auth_ok:
+                raise ValidationError(f"Radiology processing blocked: {auth_reason}. (SR-LAB-05)", field="payment_status")
         cursor = conn.cursor()
         cursor.execute("""
             INSERT INTO radiology_orders (patient_id, doctor_id, modality, body_part, clinical_indication, urgency, status, ordered_at)
@@ -100,6 +105,11 @@ def report_radiology_findings(order_id):
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn = get_connection()
     try:
+        if data.get("bill_id"):
+            from models.billing_ext import is_bill_authorized_for_diagnostics
+            auth_ok, auth_reason = is_bill_authorized_for_diagnostics(conn, int(data["bill_id"]))
+            if not auth_ok:
+                raise ValidationError(f"Radiology processing blocked: {auth_reason}. (SR-LAB-05)", field="payment_status")
         cursor = conn.cursor()
         cursor.execute("""
             UPDATE radiology_orders
