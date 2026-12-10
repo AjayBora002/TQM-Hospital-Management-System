@@ -5,3 +5,5 @@
 3. **NABH Reference Alignment:** Quality audits, CAPA tracking, SPC control charts, and incident registers are modeled on NABH workflows for academic TQM verification and do not constitute formal accreditation certification.
 4. **Offline / Synthetic Demonstration Boundary:** Built for offline single-clinic/campus SQLite deployment. Sample records under Demo Mode are synthetic.
 5. **Appointment `Requested` State & Slot Holds:** Appointments enter directly as `Scheduled` (checked against `doctor_schedule` and approved `staff_leaves`). A pre-booking `Requested` approval queue and temporary TTL slot hold are intentionally deferred (`docs/COMMERCIALISATION_ROADMAP.md`).
+6. **No Live PM-JAY / Insurer API:** Coverage verification (`POST /api/coverages/<id>/verify`) is a simulated local check (format, validity dates, and cross-patient duplicate card detection); no live NHA PM-JAY or TPA gateway is connected.
+7. **GST Rules Confirmation:** Configurable `gst_rules` are seeded inactive by default (`verify with a chartered accountant`); healthcare exemptions and taxable tariff mappings must be confirmed by a qualified chartered accountant before production use.

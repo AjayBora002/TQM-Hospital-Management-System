@@ -8,7 +8,7 @@ In line with the Base Project Guideline (Section 9.1–9.2), this project concen
 
 ## Summary Counts
 
-**Deep:** 10, **Working:** 10, **Prototype:** 7, **Simulated:** 1, **Not built:** 1 (Total: 29 areas)
+**Deep:** 10, **Working:** 11, **Prototype:** 7, **Simulated:** 1, **Not built:** 1 (Total: 30 areas)
 
 ## Area-by-Area Coverage Matrix
 
@@ -31,7 +31,8 @@ In line with the Base Project Guideline (Section 9.1–9.2), this project concen
 | Blood Bank | P2 | **Working** | `src/api/blood_bank_api.py (blood_donors, blood_inventory, blood_requests)` | SR-BB-001 | Donor registry, component inventory, crossmatch, and unit issue. |
 | Operation Theatre (OT) | P2 | **Working** | `src/api/ot_api.py (ot_schedules)` | SR-OT-001 | OT scheduling and WHO surgical safety pre-op/time-out checklist. |
 | ICU Monitoring | P2 | **Prototype** | `src/api/wards.py (/api/icu, icu_monitoring_logs)` | SR-ICU-001 | Basic ventilator, FiO2, GCS, and urine output log without live bedside monitor feeds. |
-| Insurance & TPA | P2 | **Working** | `src/api/finance_ext_api.py (insurance_claims)` | SR-INS-001 | Claim package creation, status tracking, and settlement. |
+| Insurance & TPA | P2 | **Working** | `src/api/finance_ext_api.py, src/models/billing_ext.py (patient_coverages, insurance_claims)` | SR-INS-001, SR-COV-01 | Coverage cards (masked), simulated PM-JAY/TPA verification, co-pay/sum-insured split, and claims. |
+| GST & Billing Tax Rules | P2 | **Working** | `src/models/billing_ext.py, src/api/bills.py (gst_rules, bill_refunds, hospital_profile.gstin)` | SR-GST-01 | Configurable GST rules (default exempt), CGST/SGST/IGST breakup, credit-note tax reversals. |
 | HR, Roster & Payroll | P2 | **Working** | `src/api/people_api.py, src/api/staff.py (staff, staff_rosters, staff_leaves, payroll_runs)` | SR-HR-001 | Staff directory, shift rosters, leave approvals (linked to doctor booking), payroll runs. |
 | Medical Records & Certificates | P2 | **Working** | `src/api/records_phase5_api.py (medical_certificates, mlc_records, medical_records)` | SR-MRD-001 | Medical/fitness certificates, MLC register, and MRD record indexing. |
 | Patient Portal & Telemedicine | P2 | **Working** | `src/api/patient_portal_api.py, src/api/hospital_services_api.py` | SR-RBAC-04 | Patient portal cancel/reschedule/reports/pay works; telemedicine video link is simulated. |

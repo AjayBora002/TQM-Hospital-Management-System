@@ -178,6 +178,31 @@ rows = [
     [31, "Doctor Scheduling & Leave", "Appointment booked or rescheduled on doctor's approved leave", "Patient arrives for absent doctor; clinic disruption",
      "Slot generator and booking APIs did not check staff_leaves", "is_doctor_on_leave() returns empty slots and HTTP 409 Doctor on leave; leave approval notifies overlapping appointments",
      8, 5, 6, None, 8, 1, 1, None, None],
+
+    # 32. Wrong Payer Split
+    [32, "Insurance & PM-JAY Billing", "Wrong insurer vs patient share calculated", "Overcharging patient or under-claiming scheme/insurer",
+     "Manual payer split without package/co-pay/sum-insured rules", "compute_payer_split() enforces PM-JAY package zero-share and co-pay/sum-insured caps with Insurance Pending gate",
+     8, 5, 5, None, 8, 1, 1, None, None],
+
+    # 33. Expired Card Billed Cashless
+    [33, "Coverage Eligibility Gate", "Expired or unverified coverage card billed cashless", "Claim rejection and unrecoverable hospital revenue",
+     "No coverage expiry/verification check at invoice generation", "Cashless billing blocked (400) for Expired/Unverified cards unless Insurance/TPA Desk documents override reason",
+     8, 5, 6, None, 8, 1, 1, None, None],
+
+    # 34. Discount Abuse
+    [34, "Discount Governance & SoD", "Unauthorized or excessive discount applied without approval", "Revenue leakage and collusion risk",
+     "No role-based discount caps or reason-code enforcement", "discount_rules role caps + scheme reference requirement + four-eyes SoD queue above limit + PM-JAY block",
+     8, 4, 6, None, 8, 1, 1, None, None],
+
+    # 35. Wrong Tax Calculation
+    [35, "GST Compliance & Refunds", "Incorrect GST applied or tax not reversed on refund", "Statutory GST mismatch and credit-note audit failure",
+     "Flat zero tax without configurable rules or refund tax mirror", "Configurable gst_rules (default exempt, CA verification note) + CGST/SGST/IGST breakup + proportional bill_refunds credit notes",
+     8, 4, 5, None, 8, 1, 1, None, None],
+
+    # 36. Invoice Rounding Mismatch
+    [36, "Invoice Total Reconciliation", "Rounded grand total diverges from subtotal minus discount plus tax", "Ledger imbalance across bill_items and bills",
+     "Independent rounding without deterministic calculation order", "recompute_bill_totals() enforces line subtotal -> discount -> tax -> total -> rounded_total atomically",
+     7, 4, 5, None, 7, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")

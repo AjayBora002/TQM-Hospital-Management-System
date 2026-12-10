@@ -29,6 +29,10 @@ erDiagram
     FOLLOW_UPS }o--o| APPOINTMENT : books
     BILL ||--o{ BILL_ITEMS : itemizes
     BILL ||--o{ PAYMENTS : settles
+    PATIENT ||--o{ PATIENT_COVERAGES : holds
+    PATIENT_COVERAGES ||--o{ BILL : pays_for
+    BILL ||--o{ BILL_DISCOUNTS : applies
+    BILL ||--o{ BILL_REFUNDS : reverses_tax
     AUDIT_LOG }o--|| PATIENT : tracks
     AUDIT_LOG }o--|| DOCTOR : tracks
     AUDIT_LOG }o--|| APPOINTMENT : tracks

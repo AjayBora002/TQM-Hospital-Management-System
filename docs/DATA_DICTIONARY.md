@@ -1,6 +1,6 @@
 # HMS Data Dictionary
 
-Generated automatically from the live SQLite schema (`97` tables) via `scripts/gen_data_dictionary.py`.
+Generated automatically from the live SQLite schema (`102` tables) via `scripts/gen_data_dictionary.py`.
 
 ## Mapping to the Guideline's 23 Core Entities
 
@@ -50,6 +50,8 @@ Inpatient admission stays linking patient, bed, admission/discharge dates, and n
 | `mlc_number` | `TEXT` | - | YES | `''` |
 | `police_station` | `TEXT` | - | YES | `''` |
 | `mlc_notes` | `TEXT` | - | YES | `''` |
+| `bed_cleaned_at` | `TEXT` | - | YES | `NULL` |
+| `bed_ready_at` | `TEXT` | - | YES | `NULL` |
 
 ### `advance_deposits`
 Operational HMS domain table.
@@ -153,6 +155,28 @@ History of inpatient bed-to-bed transfers.
 | `transfer_date` | `TEXT` | - | NO | `-` |
 | `status` | `TEXT` | - | NO | `'Completed'` |
 
+### `bill_discounts`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `discount_id` | `INTEGER` | PK | YES | `-` |
+| `bill_id` | `INTEGER` | FK -> `bills.bill_id` | NO | `-` |
+| `item_id` | `INTEGER` | - | YES | `NULL` |
+| `scope` | `TEXT` | - | NO | `'bill'` |
+| `discount_type` | `TEXT` | - | NO | `'flat'` |
+| `discount_value` | `REAL` | - | NO | `0` |
+| `discount_amount` | `REAL` | - | NO | `0` |
+| `reason_code` | `TEXT` | - | NO | `'Other'` |
+| `reason_text` | `TEXT` | - | YES | `''` |
+| `reference_text` | `TEXT` | - | YES | `''` |
+| `status` | `TEXT` | - | NO | `'Applied'` |
+| `approval_id` | `INTEGER` | - | YES | `NULL` |
+| `applied_by` | `TEXT` | - | YES | `'cashier'` |
+| `approved_by` | `TEXT` | - | YES | `NULL` |
+| `department` | `TEXT` | - | YES | `'OPD'` |
+| `created_at` | `TEXT` | - | NO | `-` |
+
 ### `bill_items`
 Normalized invoice line items mapped to charge types and service_tariffs.
 
@@ -166,6 +190,35 @@ Normalized invoice line items mapped to charge types and service_tariffs.
 | `quantity` | `REAL` | - | NO | `1` |
 | `unit_price` | `REAL` | - | NO | `0` |
 | `amount` | `REAL` | - | NO | `0` |
+| `hsn_sac_code` | `TEXT` | - | YES | `''` |
+| `gst_rate` | `REAL` | - | NO | `0` |
+| `tax_category` | `TEXT` | - | NO | `'Exempt'` |
+| `discount_amount` | `REAL` | - | NO | `0` |
+| `taxable_amount` | `REAL` | - | NO | `0` |
+| `cgst_amount` | `REAL` | - | NO | `0` |
+| `sgst_amount` | `REAL` | - | NO | `0` |
+| `igst_amount` | `REAL` | - | NO | `0` |
+| `tax_total` | `REAL` | - | NO | `0` |
+| `covered_by_scheme` | `INTEGER` | - | NO | `0` |
+
+### `bill_refunds`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `refund_id` | `INTEGER` | PK | YES | `-` |
+| `bill_id` | `INTEGER` | FK -> `bills.bill_id` | NO | `-` |
+| `payment_id` | `INTEGER` | - | YES | `NULL` |
+| `base_amount` | `REAL` | - | NO | `0` |
+| `cgst_amount` | `REAL` | - | NO | `0` |
+| `sgst_amount` | `REAL` | - | NO | `0` |
+| `igst_amount` | `REAL` | - | NO | `0` |
+| `tax_total` | `REAL` | - | NO | `0` |
+| `total_refund` | `REAL` | - | NO | `0` |
+| `credit_note_no` | `TEXT` | - | NO | `''` |
+| `reason` | `TEXT` | - | YES | `''` |
+| `approved_by` | `TEXT` | - | YES | `'system'` |
+| `created_at` | `TEXT` | - | NO | `-` |
 
 ### `bills`
 Patient invoices (OPD/IPD/consultation-fee) with charge totals and payment status.
@@ -190,6 +243,20 @@ Patient invoices (OPD/IPD/consultation-fee) with charge totals and payment statu
 | `appointment_id` | `INTEGER` | - | YES | `-` |
 | `idempotency_key` | `TEXT` | - | YES | `''` |
 | `collection_source` | `TEXT` | - | YES | `'billing'` |
+| `payer_type` | `TEXT` | - | YES | `'Self'` |
+| `coverage_id` | `INTEGER` | - | YES | `NULL` |
+| `insurer_share` | `REAL` | - | NO | `0` |
+| `patient_share` | `REAL` | - | NO | `0` |
+| `subtotal` | `REAL` | - | NO | `0` |
+| `discount_total` | `REAL` | - | NO | `0` |
+| `discount_reason_code` | `TEXT` | - | YES | `''` |
+| `discount_status` | `TEXT` | - | YES | `'None'` |
+| `taxable_amount` | `REAL` | - | NO | `0` |
+| `cgst_amount` | `REAL` | - | NO | `0` |
+| `sgst_amount` | `REAL` | - | NO | `0` |
+| `igst_amount` | `REAL` | - | NO | `0` |
+| `tax_total` | `REAL` | - | NO | `0` |
+| `rounded_total` | `REAL` | - | NO | `0` |
 
 ### `biomedical_equipment`
 Operational HMS domain table.
@@ -415,6 +482,19 @@ Operational HMS domain table.
 | `delivery_date` | `TEXT` | - | NO | `-` |
 | `dietitian_id` | `INTEGER` | - | YES | `-` |
 
+### `discount_rules`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `rule_id` | `INTEGER` | PK | YES | `-` |
+| `role` | `TEXT` | - | NO | `-` |
+| `max_percent` | `REAL` | - | NO | `0` |
+| `max_amount` | `REAL` | - | NO | `0` |
+| `active` | `INTEGER` | - | NO | `1` |
+| `updated_by` | `TEXT` | - | YES | `'system'` |
+| `updated_at` | `TEXT` | - | NO | `-` |
+
 ### `doctor_nurse_messages`
 Operational HMS domain table.
 
@@ -591,6 +671,20 @@ Operational HMS domain table.
 | `allergy_class` | `TEXT` | - | YES | `-` |
 | `created_at` | `TEXT` | - | NO | `-` |
 
+### `gst_rules`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `rule_id` | `INTEGER` | PK | YES | `-` |
+| `applies_to` | `TEXT` | - | NO | `-` |
+| `condition_json` | `TEXT` | - | NO | `'{}'` |
+| `rate` | `REAL` | - | NO | `0` |
+| `active` | `INTEGER` | - | NO | `0` |
+| `note` | `TEXT` | - | NO | `'verify with a chartered accountant'` |
+| `updated_by` | `TEXT` | - | YES | `'system'` |
+| `updated_at` | `TEXT` | - | NO | `-` |
+
 ### `health_packages`
 Bundled preventive/OPD health checkup packages.
 
@@ -620,6 +714,9 @@ Operational HMS domain table.
 | `is_setup_complete` | `INTEGER` | - | NO | `0` |
 | `created_at` | `TEXT` | - | NO | `-` |
 | `updated_at` | `TEXT` | - | NO | `-` |
+| `gstin` | `TEXT` | - | YES | `NULL` |
+| `pan` | `TEXT` | - | YES | `NULL` |
+| `state_code` | `TEXT` | - | YES | `NULL` |
 
 ### `housekeeping_tasks`
 Operational HMS domain table.
@@ -1053,6 +1150,30 @@ Operational HMS domain table.
 | `status` | `TEXT` | - | NO | `'Signed'` |
 | `signed_at` | `TEXT` | - | NO | `-` |
 
+### `patient_coverages`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `coverage_id` | `INTEGER` | PK | YES | `-` |
+| `patient_id` | `INTEGER` | FK -> `patients.patient_id` | NO | `-` |
+| `coverage_type` | `TEXT` | - | NO | `'Private Insurance'` |
+| `provider_name` | `TEXT` | - | NO | `''` |
+| `card_or_policy_no` | `TEXT` | - | NO | `''` |
+| `member_id` | `TEXT` | - | YES | `''` |
+| `holder_name` | `TEXT` | - | YES | `''` |
+| `relation` | `TEXT` | - | YES | `'Self'` |
+| `valid_from` | `TEXT` | - | YES | `''` |
+| `valid_to` | `TEXT` | - | YES | `''` |
+| `sum_insured` | `REAL` | - | YES | `NULL` |
+| `co_pay_percent` | `REAL` | - | NO | `0` |
+| `status` | `TEXT` | - | NO | `'Unverified'` |
+| `verified_by` | `TEXT` | - | YES | `NULL` |
+| `verified_at` | `TEXT` | - | YES | `NULL` |
+| `document_note` | `TEXT` | - | YES | `''` |
+| `created_by` | `TEXT` | - | YES | `'staff'` |
+| `created_at` | `TEXT` | - | NO | `-` |
+
 ### `patient_feedback`
 Operational HMS domain table.
 
@@ -1333,6 +1454,8 @@ Individual ward rooms/beds with status (including Isolation) and daily rate.
 | `rate_per_day` | `REAL` | - | NO | `0` |
 | `ward_id` | `INTEGER` | - | YES | `-` |
 | `is_active` | `INTEGER` | - | NO | `1` |
+| `last_vacated_at` | `TEXT` | - | YES | `NULL` |
+| `bed_ready_at` | `TEXT` | - | YES | `NULL` |
 
 ### `safety_alerts`
 Operational HMS domain table.
@@ -1398,6 +1521,9 @@ Master hospital service tariff schedule.
 | `is_active` | `INTEGER` | - | NO | `1` |
 | `created_at` | `TEXT` | - | NO | `-` |
 | `updated_at` | `TEXT` | - | NO | `-` |
+| `hsn_sac_code` | `TEXT` | - | YES | `''` |
+| `gst_rate` | `REAL` | - | NO | `0` |
+| `tax_category` | `TEXT` | - | NO | `'Exempt'` |
 
 ### `shift_handovers`
 Operational HMS domain table.

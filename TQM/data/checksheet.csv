@@ -42,3 +42,4 @@ date,module,error_category,count,remarks,defect_type
 2026-12-06,Billing & Encounters Schema,Missing Normalized Entities,4,Missing normalized payments bill_items encounter_diagnoses and follow_ups tables with atomic write-through,software_audit
 2026-12-06,Clinical & Bed Workflows,Missing Workflow Gates,3,Missing lab Accepted receipt state Isolation bed allocation block and approved doctor-leave slot/booking block,software_audit
 2026-12-06,Operational KPIs,Missing Timestamp KPIs,2,Missing Billing Turnaround Time and CAPA Overdue Rate KPIs on Quality and Hospital Manager dashboards,software_audit
+2026-12-10,Billing & Insurance Extensions,Missing Coverage/Discount/GST Controls,3,Missing patient_coverages payer split role-based discount_rules and configurable gst_rules with proportional refund tax reversal,software_audit
