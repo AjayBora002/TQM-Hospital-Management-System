@@ -213,3 +213,59 @@ erDiagram
 
 > **Patient Soft-Delete Columns (`PATIENTS`):** `is_active` (default 1), `deactivated_at`, `deactivated_by`, `deactivate_reason`.  
 > **Consultation Fee Columns (`BILLS`):** `appointment_id`, `idempotency_key`, `collection_source`.
+
+### Admin & Integrity Extension Entities (`_mig_018`)
+
+```mermaid
+erDiagram
+    QUALITY_GOALS {
+        int goal_id PK
+        string code UK
+        string title
+        string kpi_key
+        float target_value
+        string direction
+        string owner_role
+        string status
+        string linked_pdca_cycle
+    }
+    HOSPITAL_LICENSES {
+        int licence_id PK
+        string licence_type
+        string licence_no
+        string issuing_authority
+        date valid_until
+        int reminder_days
+        string document_ref
+    }
+    BIOMEDICAL_EQUIPMENT ||--o{ EQUIPMENT_MAINTENANCE_LOG : "logs"
+    BIOMEDICAL_EQUIPMENT ||--o{ FACILITY_TICKETS : "linked_tickets"
+    EQUIPMENT_MAINTENANCE_LOG {
+        int log_id PK
+        int equipment_id FK
+        string type
+        date performed_on
+        string performed_by
+        date next_due
+    }
+    ROOMS ||--o{ ROOM_STATUS_HISTORY : "transitions"
+    ROOM_STATUS_HISTORY {
+        int history_id PK
+        int room_id FK
+        string from_status
+        string to_status
+        string reason
+        string changed_by
+        datetime changed_at
+    }
+    ADMISSIONS ||--o{ ADMISSION_STATUS_HISTORY : "transitions"
+    ADMISSION_STATUS_HISTORY {
+        int history_id PK
+        int admission_id FK
+        string from_status
+        string to_status
+        string reason
+        string changed_by
+        datetime changed_at
+    }
+```

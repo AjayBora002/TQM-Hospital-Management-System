@@ -1,6 +1,6 @@
 # HMS Data Dictionary
 
-Generated automatically from the live SQLite schema (`102` tables) via `scripts/gen_data_dictionary.py`.
+Generated automatically from the live SQLite schema (`107` tables) via `scripts/gen_data_dictionary.py`.
 
 ## Mapping to the Guideline's 23 Core Entities
 
@@ -32,6 +32,19 @@ Generated automatically from the live SQLite schema (`102` tables) via `scripts/
 
 ## Table & Column Reference
 
+### `admission_status_history`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `history_id` | `INTEGER` | PK | YES | `-` |
+| `admission_id` | `INTEGER` | FK -> `admissions.admission_id` | NO | `-` |
+| `from_status` | `TEXT` | - | YES | `-` |
+| `to_status` | `TEXT` | - | NO | `-` |
+| `reason` | `TEXT` | - | YES | `-` |
+| `changed_by` | `TEXT` | - | YES | `-` |
+| `changed_at` | `TEXT` | - | NO | `-` |
+
 ### `admissions`
 Inpatient admission stays linking patient, bed, admission/discharge dates, and notes.
 
@@ -52,6 +65,9 @@ Inpatient admission stays linking patient, bed, admission/discharge dates, and n
 | `mlc_notes` | `TEXT` | - | YES | `''` |
 | `bed_cleaned_at` | `TEXT` | - | YES | `NULL` |
 | `bed_ready_at` | `TEXT` | - | YES | `NULL` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `updated_by` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
 
 ### `advance_deposits`
 Operational HMS domain table.
@@ -112,6 +128,9 @@ Scheduled outpatient appointments with conflict-prevention unique/active checks.
 | `status` | `TEXT` | - | NO | `'Scheduled'` |
 | `notes` | `TEXT` | - | YES | `-` |
 | `created_at` | `TEXT` | - | NO | `-` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `updated_by` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
 
 ### `audit_log`
 Hash-chained immutable audit trail of data mutations and access events.
@@ -257,6 +276,9 @@ Patient invoices (OPD/IPD/consultation-fee) with charge totals and payment statu
 | `igst_amount` | `REAL` | - | NO | `0` |
 | `tax_total` | `REAL` | - | NO | `0` |
 | `rounded_total` | `REAL` | - | NO | `0` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `updated_by` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
 
 ### `biomedical_equipment`
 Operational HMS domain table.
@@ -269,11 +291,25 @@ Operational HMS domain table.
 | `serial_number` | `TEXT` | - | NO | `-` |
 | `department_id` | `INTEGER` | - | YES | `-` |
 | `location` | `TEXT` | - | NO | `-` |
-| `status` | `TEXT` | - | NO | `'Operational'` |
+| `status` | `TEXT` | - | NO | `'In service'` |
 | `last_service_date` | `TEXT` | - | YES | `-` |
 | `next_service_date` | `TEXT` | - | YES | `-` |
 | `calibration_due` | `TEXT` | - | YES | `-` |
 | `vendor_contact` | `TEXT` | - | YES | `-` |
+| `asset_tag` | `TEXT` | - | YES | `-` |
+| `category` | `TEXT` | - | NO | `'Other'` |
+| `make` | `TEXT` | - | YES | `-` |
+| `serial_no` | `TEXT` | - | YES | `-` |
+| `purchase_date` | `TEXT` | - | YES | `-` |
+| `purchase_cost` | `REAL` | - | YES | `0` |
+| `vendor` | `TEXT` | - | YES | `-` |
+| `warranty_expiry` | `TEXT` | - | YES | `-` |
+| `amc_vendor` | `TEXT` | - | YES | `-` |
+| `amc_expiry` | `TEXT` | - | YES | `-` |
+| `calibration_interval_days` | `INTEGER` | - | YES | `365` |
+| `last_calibrated_on` | `TEXT` | - | YES | `-` |
+| `next_calibration_due` | `TEXT` | - | YES | `-` |
+| `criticality` | `TEXT` | - | NO | `'Medium'` |
 
 ### `blood_donors`
 Operational HMS domain table.
@@ -606,6 +642,25 @@ Clinical SOAP/specialty consultation notes with diagnosis and follow-up date.
 | `created_at` | `TEXT` | - | NO | `-` |
 | `specialty` | `TEXT` | - | NO | `'General SOAP'` |
 | `specialty_data` | `TEXT` | - | NO | `'{}'` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `updated_by` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
+
+### `equipment_maintenance_log`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `log_id` | `INTEGER` | PK | YES | `-` |
+| `equipment_id` | `INTEGER` | FK -> `biomedical_equipment.equip_id` | NO | `-` |
+| `type` | `TEXT` | - | NO | `-` |
+| `performed_on` | `TEXT` | - | NO | `-` |
+| `performed_by` | `TEXT` | - | NO | `-` |
+| `vendor` | `TEXT` | - | YES | `-` |
+| `cost` | `REAL` | - | YES | `0` |
+| `notes` | `TEXT` | - | YES | `-` |
+| `next_due` | `TEXT` | - | YES | `-` |
+| `created_at` | `TEXT` | - | YES | `-` |
 
 ### `facility_safety_checklists`
 Operational HMS domain table.
@@ -642,6 +697,7 @@ Operational HMS domain table.
 | `assigned_to` | `TEXT` | - | YES | `-` |
 | `reported_at` | `TEXT` | - | NO | `-` |
 | `resolved_at` | `TEXT` | - | YES | `-` |
+| `equipment_id` | `INTEGER` | FK -> `biomedical_equipment.equip_id` | YES | `-` |
 
 ### `follow_ups`
 Structured patient follow-up plan linked to encounter, doctor, and optional booked appointment.
@@ -698,6 +754,25 @@ Bundled preventive/OPD health checkup packages.
 | `tests_included` | `TEXT` | - | NO | `-` |
 | `active` | `INTEGER` | - | NO | `1` |
 | `created_at` | `TEXT` | - | NO | `-` |
+
+### `hospital_licenses`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `licence_id` | `INTEGER` | PK | YES | `-` |
+| `licence_type` | `TEXT` | - | NO | `-` |
+| `licence_no` | `TEXT` | - | NO | `-` |
+| `issuing_authority` | `TEXT` | - | NO | `-` |
+| `issued_on` | `TEXT` | - | YES | `-` |
+| `valid_until` | `TEXT` | - | NO | `-` |
+| `reminder_days` | `INTEGER` | - | NO | `60` |
+| `note` | `TEXT` | - | YES | `-` |
+| `document_ref` | `TEXT` | - | YES | `-` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `updated_by` | `TEXT` | - | YES | `-` |
+| `created_at` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
 
 ### `hospital_profile`
 Operational HMS domain table.
@@ -874,6 +949,9 @@ Diagnostic lab orders, specimen barcode, status workflow, and quantitative resul
 | `created_at` | `TEXT` | - | NO | `-` |
 | `completed_at` | `TEXT` | - | YES | `-` |
 | `sample_barcode` | `TEXT` | - | YES | `-` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `updated_by` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
 
 ### `laundry_linen`
 Operational HMS domain table.
@@ -1348,6 +1426,9 @@ Medication orders authored by doctors against the Drug Formulary.
 | `safety_alerts_json` | `TEXT` | - | YES | `'[]'` |
 | `override_reason` | `TEXT` | - | YES | `''` |
 | `overridden_by` | `TEXT` | - | YES | `''` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `updated_by` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
 
 ### `purchase_orders`
 Operational HMS domain table.
@@ -1379,6 +1460,29 @@ Operational HMS domain table.
 | `audited_by` | `TEXT` | - | NO | `-` |
 | `audit_date` | `TEXT` | - | NO | `-` |
 | `corrective_action` | `TEXT` | - | YES | `-` |
+
+### `quality_goals`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `goal_id` | `INTEGER` | PK | YES | `-` |
+| `code` | `TEXT` | - | NO | `-` |
+| `title` | `TEXT` | - | NO | `-` |
+| `objective` | `TEXT` | - | YES | `-` |
+| `kpi_key` | `TEXT` | - | NO | `-` |
+| `target_value` | `REAL` | - | NO | `-` |
+| `unit` | `TEXT` | - | NO | `'%'` |
+| `direction` | `TEXT` | - | NO | `'LowerIsBetter'` |
+| `owner_role` | `TEXT` | - | NO | `-` |
+| `status` | `TEXT` | - | NO | `'Active'` |
+| `start_date` | `TEXT` | - | YES | `-` |
+| `review_date` | `TEXT` | - | YES | `-` |
+| `linked_features` | `TEXT` | - | YES | `'[]'` |
+| `linked_fmea_ids` | `TEXT` | - | YES | `'[]'` |
+| `linked_pdca_cycle` | `TEXT` | - | YES | `-` |
+| `created_at` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
 
 ### `quality_incidents`
 Patient safety and quality incident reports.
@@ -1430,6 +1534,19 @@ Operational HMS domain table.
 | `status` | `TEXT` | - | NO | `'Pending'` |
 | `created_at` | `TEXT` | - | NO | `-` |
 
+### `room_status_history`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `history_id` | `INTEGER` | PK | YES | `-` |
+| `room_id` | `INTEGER` | FK -> `rooms.room_id` | NO | `-` |
+| `from_status` | `TEXT` | - | YES | `-` |
+| `to_status` | `TEXT` | - | NO | `-` |
+| `reason` | `TEXT` | - | YES | `-` |
+| `changed_by` | `TEXT` | - | YES | `-` |
+| `changed_at` | `TEXT` | - | NO | `-` |
+
 ### `room_types`
 Operational HMS domain table.
 
@@ -1456,6 +1573,9 @@ Individual ward rooms/beds with status (including Isolation) and daily rate.
 | `is_active` | `INTEGER` | - | NO | `1` |
 | `last_vacated_at` | `TEXT` | - | YES | `NULL` |
 | `bed_ready_at` | `TEXT` | - | YES | `NULL` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `updated_by` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
 
 ### `safety_alerts`
 Operational HMS domain table.

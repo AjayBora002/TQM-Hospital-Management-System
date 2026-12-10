@@ -177,6 +177,10 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-COV-01** | Receptionist, Cashier, TPA Desk | Coverage Cards, Simulated Verify & Payer Split | `patient_coverages`, `insurance_claims`, `bills` | `models/billing_ext.py`, Billing Payer Selector | `scripts/smoke_check.py` (BillExt 1–3) | **PASS** |
 | **SR-DISC-01** | Cashier, Hospital Manager, Finance Admin | Role Discount Limits, SoD & Discount Report | `discount_rules`, `bill_discounts`, `pending_approvals` | `POST /bills/<id>/discount`, Finance Admin KPI | `scripts/smoke_check.py` (BillExt 5) | **PASS** |
 | **SR-GST-01** | Finance Admin, Cashier | Configurable GST, Tax Breakup & Credit Notes | `gst_rules`, `bill_items`, `bill_refunds` | `GET /reports/gst-summary`, Invoice Header | `scripts/smoke_check.py` (BillExt 4, 6) | **PASS** |
+| **SR-QLT-008** | Quality Manager, Hospital Admin | TQM Quality Goals with Live KPI Tracking | `quality_goals` | `GET /quality-goals`, Quality Goals tab | `scripts/smoke_check.py` (AdminExt 1) | **PASS** |
+| **SR-ADM-004** | Hospital Admin, Compliance Officer | Statutory Licences, Alerts & Renewals | `hospital_licenses`, `notifications` | `GET /licences/alerts`, Licences tab | `scripts/smoke_check.py` (AdminExt 2) | **PASS** |
+| **SR-SUP-003** | Biomedical Engineer, Hospital Manager | Equipment Register, Calibration & Downtime KPI | `biomedical_equipment`, `equipment_maintenance_log` | `GET /equipment/alerts`, Equipment Register | `scripts/smoke_check.py` (AdminExt 3) | **PASS** |
+| **SR-INT-005** | Ward Manager, Nurse, Receptionist | Bed Concurrency Lock & Status History Audit | `admissions`, `room_status_history`, `admission_status_history` | `POST /admissions`, `PUT /wards/beds/<id>/status` | `scripts/smoke_check.py` (AdminExt 4, 5) | **PASS** |
 
 ---
 

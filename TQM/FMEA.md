@@ -68,6 +68,10 @@ Formula-driven metrics: $\text{Pre-RPN} = S \times O \times D$, $\text{Post-RPN}
 | 23 | Nurse creating admissions or editing masters | 180 | High |
 | 24 | OT Manager blocked from OT scheduling/checklists | 160 | Medium |
 | 25 | Fail-open record scope for unlisted/unassigned roles | 240 | High |
+| 37 | Expired hospital licence or accreditation unnoticed | 216 | High |
+| 38 | Biomedical equipment used past calibration due date | 180 | High |
+| 39 | Concurrent double allocation of one inpatient bed | 135 | Medium |
+| 40 | Quality goal drift without live KPI tracking | 140 | Medium |
 
 ## Post-Mitigation Summary
 

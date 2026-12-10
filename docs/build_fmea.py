@@ -203,6 +203,26 @@ rows = [
     [36, "Invoice Total Reconciliation", "Rounded grand total diverges from subtotal minus discount plus tax", "Ledger imbalance across bill_items and bills",
      "Independent rounding without deterministic calculation order", "recompute_bill_totals() enforces line subtotal -> discount -> tax -> total -> rounded_total atomically",
      7, 4, 5, None, 7, 1, 1, None, None],
+
+    # 37. Expired Hospital Licence Unnoticed
+    [37, "Statutory Licence Compliance", "Hospital operating licence or accreditation expires unnoticed", "Regulatory penalty, accreditation suspension, or medico-legal exposure",
+     "Manual spreadsheet tracking without expiry alerts", "hospital_licenses tracks valid_until with 60/30/7-day & expiry notifications to Hospital Admin and Compliance Officer",
+     9, 4, 6, None, 9, 1, 1, None, None],
+
+    # 38. Overdue Equipment Calibration
+    [38, "Biomedical Equipment Register", "Critical diagnostic/life-support equipment used past calibration due date", "Inaccurate readings or patient safety hazard",
+     "No automated calibration interval or 30-day due alert", "equipment_maintenance_log updates next_calibration_due on calibration; 30-day due alerts and Hospital Manager critical-OOS widget",
+     9, 4, 5, None, 9, 1, 1, None, None],
+
+    # 39. Double Bed Allocation Race
+    [39, "Inpatient Bed Allocation", "Two concurrent admissions allocate the same available bed", "Double-booked patient bed and clinical handoff confusion",
+     "Read-then-write check without transaction lock or unique constraint", "BEGIN IMMEDIATE lock + partial UNIQUE index idx_admissions_one_active_per_room returns HTTP 409 on conflict + room_status_history",
+     9, 3, 5, None, 9, 1, 1, None, None],
+
+    # 40. Quality Goal Drift
+    [40, "TQM Quality Goals", "Quality targets drift without live operational feedback", "Missed SLA targets and unaddressed process degradation",
+     "Static manually typed KPI targets disconnected from live tables", "quality_goals computes live actuals from KPI model (On track / At risk / Off track) linked to FMEA & PDCA",
+     7, 4, 5, None, 7, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")

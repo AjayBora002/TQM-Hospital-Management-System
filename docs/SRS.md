@@ -113,3 +113,9 @@ The five required quality-goal features are:
 - **SR-RBAC-02**: Patient records use SoD-approved soft deactivation (`POST /api/patients/<id>/deactivate`, `is_active=0`); appointment cancellations require a reason.
 - **SR-RBAC-03**: `nurse_assignments` maps Nurses to Doctors/Wards per shift with overlap/leave conflict checks (`409`), feeding Doctor Care Team and Nurse My Assignments views and NEWS2/critical alert routing.
 - **SR-RBAC-04**: Front-desk Receptionist collects consultation fees (`POST /api/bills/consultation-fee`) idempotently per appointment; Patient Portal supports self-service cancel, reschedule, and simulated payment.
+
+### 3.9 Admin, Quality Goals, Licences, Equipment & Integrity Extensions
+- **SR-QLT-008**: TQM Quality Goals (`quality_goals`) shall track target vs live operational KPI actuals (`On track`, `At risk`, `Off track`) with linked FMEA IDs, PDCA cycles, and drilldown links (including Q07's 5 safety features).
+- **SR-ADM-004**: Statutory Licences (`hospital_licenses`) shall track registration/accreditation expiry, support renewals and document uploads (type/size checked), emit 60/30/7-day and expiry alerts, and print registration numbers on invoices.
+- **SR-SUP-003**: Biomedical Equipment Register (`biomedical_equipment`, `equipment_maintenance_log`) shall track asset tags, category, criticality, calibration intervals, warranty/AMC 30-day alerts, downtime hours KPI, and maintenance history.
+- **SR-INT-005**: Inpatient bed allocation shall enforce `BEGIN IMMEDIATE` + partial unique index `idx_admissions_one_active_per_room` returning HTTP 409 on concurrent conflict, record `room_status_history` and `admission_status_history`, and stamp `created_by`/`updated_by`/`updated_at` on core records.
