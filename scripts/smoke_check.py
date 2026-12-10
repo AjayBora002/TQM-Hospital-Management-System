@@ -418,6 +418,71 @@ def main() -> int:
         conn.close()
     check("AdminExt 5: Room status changes write history", r_bed_st.status_code == 200 and hist_after >= hist_before + 2, f"before={hist_before} after={hist_after}")
 
+    # ---- EQUIPMENT LIFECYCLE & MOVEMENT SMOKE CHECKS ----
+    hdr_store = login("store_mgr", "store123")
+    exp_ok = (datetime.now().date() + timedelta(days=5)).isoformat()
+    r_po = client.post("/api/equipment-flow/pos", json={
+        "supplier_name": "MedTech Synthetic Supplies",
+        "expected_delivery_date": exp_ok,
+        "items": [{"equipment_name": "Infusion Pump Pro", "category": "Life support", "quantity_ordered": 2, "unit_cost": 45000}],
+    }, headers=hdr_store)
+    po_d = r_po.get_json() or {}
+    po_id = po_d.get("po_id")
+    po_item_id = (po_d.get("items") or [{}])[0].get("item_id")
+    r_grn = client.post(f"/api/equipment-flow/pos/{po_id}/receive", json={
+        "condition": "OK",
+        "challan_no": "CH-SMK-1",
+        "items": [{"po_item_id": po_item_id, "qty_received": 2}],
+    }, headers=hdr_store) if po_id and po_item_id else None
+    grn_d = r_grn.get_json() if r_grn else {}
+    eq_ids = grn_d.get("created_equipment_ids") or []
+    check("EquipFlow 1: PO -> GRN creates 2 In store units", r_po.status_code == 201 and r_grn and r_grn.status_code == 201 and len(eq_ids) == 2, f"po={r_po.status_code} ids={eq_ids}")
+
+    # Commission unit 1 & unit 2 as Biomedical Engineer
+    hdr_bio2 = login("biomed_eng", "biomed123")
+    r_comm = client.post(f"/api/equipment-flow/{eq_ids[0]}/commission", json={"commissioning_status": "Accepted"}, headers=hdr_bio2)
+    client.post(f"/api/equipment-flow/{eq_ids[1]}/commission", json={"commissioning_status": "Accepted"}, headers=hdr_bio2)
+    check("EquipFlow 2: Biomedical Engineer commissions equipment", r_comm.status_code == 200 and (r_comm.get_json() or {}).get("commissioning_status") == "Accepted", f"status={r_comm.status_code}")
+
+    # Nurse issues unit 1 -> 201; second issue of same unit -> 409
+    hdr_nurse = login("nurse", "nurse123")
+    locs = (client.get("/api/equipment-flow/locations", headers=hdr_nurse).get_json() or {}).get("locations", [])
+    icu_loc = next((l["location_id"] for l in locs if l["location_type"] == "ICU"), locs[0]["location_id"] if locs else 1)
+    past_exp = (datetime.now() - timedelta(hours=2)).isoformat(timespec="seconds")
+    r_iss1 = client.post("/api/equipment-flow/issue", json={"equipment_id": eq_ids[0], "to_location_id": icu_loc, "purpose": "ICU Bed 1", "expected_return_at": past_exp}, headers=hdr_nurse)
+    r_iss2 = client.post("/api/equipment-flow/issue", json={"equipment_id": eq_ids[0], "to_location_id": icu_loc, "purpose": "Double issue"}, headers=hdr_nurse)
+    check("EquipFlow 3: Nurse issues unit -> 201; second issue -> 409", r_iss1.status_code == 201 and r_iss2.status_code == 409, f"iss1={r_iss1.status_code} iss2={r_iss2.status_code}")
+
+    # Calibration-overdue unit refused (400)
+    conn = db_manager.get_connection()
+    try:
+        overdue_dt = (datetime.now().date() - timedelta(days=5)).isoformat()
+        conn.execute("UPDATE biomedical_equipment SET next_calibration_due = ?, calibration_due = ? WHERE equip_id = ?", (overdue_dt, overdue_dt, eq_ids[1]))
+        conn.commit()
+    finally:
+        conn.close()
+    r_cal_ref = client.post("/api/equipment-flow/issue", json={"equipment_id": eq_ids[1], "to_location_id": icu_loc, "purpose": "Uncalibrated test"}, headers=hdr_nurse)
+    check("EquipFlow 4: Calibration-overdue unit refused", r_cal_ref.status_code == 400, f"status={r_cal_ref.status_code}")
+
+    # Delayed PO + overdue return raise alerts BEFORE returning unit 1
+    hdr_store2 = login("store_mgr", "store123")
+    past_po_dt = (datetime.now().date() - timedelta(days=3)).isoformat()
+    client.post("/api/equipment-flow/pos", json={
+        "supplier_name": "Late Vendor Co",
+        "expected_delivery_date": past_po_dt,
+        "items": [{"equipment_name": "Ventilator X", "category": "Life support", "quantity_ordered": 1, "unit_cost": 120000}],
+    }, headers=hdr_store2)
+    hdr_bio3 = login("biomed_eng", "biomed123")
+    r_lca = client.get("/api/equipment-flow/lifecycle-alerts?notify=1", headers=hdr_bio3)
+    lca_d = r_lca.get_json() or {}
+    check("EquipFlow 5: Overdue return & delayed PO raise alerts", r_lca.status_code == 200 and len(lca_d.get("delayed_pos") or []) >= 1 and len(lca_d.get("overdue_returns") or []) >= 1, f"delayed={len(lca_d.get('delayed_pos') or [])} overdue={len(lca_d.get('overdue_returns') or [])}")
+
+    # Return unit 1 with damage -> creates ticket + sets Under maintenance
+    hdr_nurse2 = login("nurse", "nurse123")
+    r_ret = client.post("/api/equipment-flow/return", json={"equipment_id": eq_ids[0], "condition_in": "Damaged - power cord frayed"}, headers=hdr_nurse2)
+    ret_d = r_ret.get_json() or {}
+    check("EquipFlow 6: Damaged return creates ticket & sets Under maintenance", r_ret.status_code == 200 and ret_d.get("status") == "Under maintenance" and ret_d.get("ticket_id") is not None, f"status={r_ret.status_code} res={ret_d}")
+
     print(f"SMOKE_SUMMARY: failures={len(failures)}")
     return 1 if failures else 0
 
