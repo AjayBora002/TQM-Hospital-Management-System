@@ -373,6 +373,73 @@ def get_bed_turnaround_kpi(threshold_minutes: float = 60.0):
         conn.close()
 
 
+def get_equipment_calibration_overdue_kpi(threshold_pct: float = 5.0):
+    """
+    Computes Overdue Calibration %: active equipment with next_calibration_due < today / active equipment.
+    """
+    conn = get_connection()
+    try:
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "biomedical_equipment" not in tbls:
+            return {"name": "Equipment Calibration Overdue", "unit": "percent", "total": 0, "overdue_count": 0, "overdue_pct": 0.0, "threshold_pct": threshold_pct, "breached": False}
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(biomedical_equipment)").fetchall()}
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        rows = conn.execute("SELECT * FROM biomedical_equipment WHERE status NOT IN ('Condemned', 'Decommissioned')").fetchall()
+        total = len(rows)
+        overdue = 0
+        for r in rows:
+            due = (r["next_calibration_due"] if "next_calibration_due" in cols else None) or r["calibration_due"]
+            if due and str(due)[:10] < today_str:
+                overdue += 1
+        pct = round((overdue / total * 100.0), 2) if total > 0 else 0.0
+        return {
+            "name": "Equipment Calibration Overdue",
+            "unit": "percent",
+            "total": total,
+            "overdue_count": overdue,
+            "overdue_pct": pct,
+            "threshold_pct": threshold_pct,
+            "breached": pct > threshold_pct,
+        }
+    finally:
+        conn.close()
+
+
+def get_equipment_downtime_kpi(threshold_hours: float = 24.0):
+    """
+    Computes Equipment Downtime Hours from facility_tickets linked to equipment_id (reported_at -> resolved_at).
+    """
+    conn = get_connection()
+    try:
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(facility_tickets)").fetchall()}
+        if "equipment_id" not in cols:
+            return {"name": "Equipment Downtime", "unit": "hours", "ticket_count": 0, "total_downtime_hours": 0.0, "average_hours": 0.0, "threshold_hours": threshold_hours, "breached": False}
+        rows = conn.execute(
+            "SELECT reported_at, resolved_at FROM facility_tickets WHERE equipment_id IS NOT NULL AND reported_at IS NOT NULL AND resolved_at IS NOT NULL"
+        ).fetchall()
+        hours = []
+        for r in rows:
+            t1 = _parse_iso(r["reported_at"])
+            t2 = _parse_iso(r["resolved_at"])
+            if t1 and t2:
+                h = (t2 - t1).total_seconds() / 3600.0
+                if 0 <= h <= 8760:
+                    hours.append(round(h, 2))
+        tot = round(sum(hours), 2)
+        avg = round(statistics.mean(hours), 2) if hours else 0.0
+        return {
+            "name": "Equipment Downtime",
+            "unit": "hours",
+            "ticket_count": len(hours),
+            "total_downtime_hours": tot,
+            "average_hours": avg,
+            "threshold_hours": threshold_hours,
+            "breached": avg > threshold_hours,
+        }
+    finally:
+        conn.close()
+
+
 def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
                  lab_tat_threshold: float = 240.0, noshow_threshold: float = 10.0,
                  occupancy_threshold: float = 85.0):
@@ -385,6 +452,8 @@ def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
         "bed_turnaround": get_bed_turnaround_kpi(),
         "billing_turnaround": get_billing_turnaround_kpi(),
         "capa_overdue_rate": get_capa_overdue_rate_kpi(),
+        "equipment_calibration_overdue": get_equipment_calibration_overdue_kpi(),
+        "equipment_downtime": get_equipment_downtime_kpi(),
     }
 
 
@@ -920,6 +989,22 @@ def _compute_widget_payload(widget_name: str, role: str, user_id=None, full_name
 
     if widget_name == "welcome_modules":
         return _build_welcome_links(role)
+
+    if widget_name == "licences_expiring":
+        from models.admin_ext import get_licence_summary_counts
+        counts = get_licence_summary_counts()
+        return {
+            "total": counts["total"],
+            "valid": counts["valid"],
+            "expiring": counts["expiring"],
+            "expired": counts["expired"],
+            "value": counts["expiring_or_expired"],
+        }
+
+    if widget_name == "critical_equipment_out":
+        from models.admin_ext import get_critical_out_of_service
+        items = get_critical_out_of_service()
+        return {"count": len(items), "items": items}
 
     return {}
 

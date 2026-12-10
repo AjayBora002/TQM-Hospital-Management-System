@@ -31,6 +31,13 @@ def generate_bill_receipt_html(bill_id: int) -> str:
         h_addr = prof.get("address") or ""
         h_phone = prof.get("phone") or ""
         h_reg = prof.get("registration_no") or ""
+        if not h_reg:
+            try:
+                lic_r = conn.execute("SELECT licence_no FROM hospital_licenses WHERE licence_type LIKE '%Clinical Establishment%' ORDER BY licence_id LIMIT 1").fetchone()
+                if lic_r:
+                    h_reg = lic_r["licence_no"]
+            except Exception:
+                pass
         h_gstin = prof.get("gstin") or ""
         h_contact = " | ".join([x for x in (h_addr, f"Tel: {h_phone}" if h_phone else "", f"Reg: {h_reg}" if h_reg else "", f"GSTIN: {h_gstin}" if h_gstin else "") if x])
         cov_masked = ""

@@ -44,6 +44,20 @@
                     </div>
                 </form>
             </div>
+            <div class="table-card" style="max-width:760px; margin-top:16px;">
+                <div class="table-header">
+                    <h3>Statutory Licences &amp; Accreditations</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="switchTab('licences')">Manage Licences</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Licence Type</th><th>Licence No</th><th>Valid Until</th><th>Status</th></tr></thead>
+                        <tbody id="profile-licences-tbody">
+                            <tr><td colspan="4" style="color:var(--text-muted);">Loading licences...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </section>
 
         <!-- ================= USERS & ROLES TAB ================= -->

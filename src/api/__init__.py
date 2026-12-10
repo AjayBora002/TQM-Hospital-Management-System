@@ -46,6 +46,7 @@ from .masters_api import masters_bp
 from .governance_sod_api import governance_sod_bp
 from .records_phase5_api import records_phase5_bp
 from .safety_dqi_api import safety_dqi_bp
+from .admin_ext_api import admin_ext_bp
 
 
 
@@ -99,10 +100,16 @@ def register_api(app):
     app.register_blueprint(governance_sod_bp, url_prefix="/api")
     app.register_blueprint(records_phase5_bp, url_prefix="/api")
     app.register_blueprint(safety_dqi_bp, url_prefix="/api")
+    app.register_blueprint(admin_ext_bp, url_prefix="/api")
 
     # Global Poka-Yoke error handler: serialize domain validation errors cleanly to HTTP 400
-    from utils.exception_handler import ValidationError
+    from utils.exception_handler import ValidationError, ConflictError
     from flask import jsonify
+    import sqlite3
+
+    @app.errorhandler(ConflictError)
+    def handle_conflict_error(err):
+        return jsonify({"error": err.message, "field": err.field}), 409
 
     @app.errorhandler(ValidationError)
     def handle_validation_error(err):

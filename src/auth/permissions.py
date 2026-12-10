@@ -64,7 +64,7 @@ ROLE_FINE_PERMISSIONS = {
         "admin.settings.manage", "admin.backups.manage", "admin.logs.view",
         "admin.health.view", "admin.break_glass.use", "governance.approval.manage",
         "front_office.patient.deactivate", "quality.patient_merge.manage",
-        "communication.send",
+        "communication.send", "quality.goal.view", "admin.licence.manage",
         "front_office.patient.view",  # Masked unless break-glass active
     },
     "Hospital Administrator": {
@@ -74,27 +74,31 @@ ROLE_FINE_PERMISSIONS = {
         "inpatient.admission.create", "inpatient.admission.discharge",
         "front_office.patient.deactivate", "communication.send",
         "quality.view", "front_office.patient.view",
+        "quality.goal.manage", "admin.licence.manage",
     },
     "Hospital Manager": {
         "reports.operational.view", "opd_desk.queue.view", "inpatient.bed.view",
         "people.roster.view", "billing.discount.apply", "billing.discount.approve", "quality.view",
         "quality.safety_net.manage", "clinical.summary.view", "front_office.patient.view",
         "front_office.appointment.view", "governance.approval.manage", "communication.send",
+        "quality.goal.view", "support.equipment.view",
     },
     "Hospital Owner": {
         "reports.l1_owner.view", "quality.spc_fmea.view",
+        "quality.goal.view", "admin.licence.view",
     },
     "Quality Manager": {
         "quality.incident.manage", "quality.capa.manage", "quality.audit.manage",
         "quality.spc_fmea.view", "quality.feedback.manage", "quality.safety_net.manage",
         "quality.patient_merge.manage", "quality.view", "reports.operational.view",
         "compliance.audit.view", "communication.send",
+        "quality.goal.manage", "admin.licence.view", "support.equipment.view",
     },
     "Compliance Officer": {
         "compliance.audit.view", "compliance.access_review.manage",
         "compliance.break_glass.review", "compliance.consent.view",
         "admin.logs.view", "reports.operational.view", "governance.approval.manage",
-        "communication.send",
+        "communication.send", "admin.licence.view", "support.equipment.view",
     },
     "Finance Admin": {
         "billing.tariff.manage", "billing.discount.apply", "billing.discount.approve", "billing.refund.approve",
@@ -176,10 +180,12 @@ ROLE_FINE_PERMISSIONS = {
         "support.housekeeping.request", "support.facility_ticket.raise",
         "support.inventory.issue", "compliance.consent.record",
         "clinical.summary.view", "front_office.patient.view", "communication.send",
+        "support.equipment.view",
     },
     "OT Manager": {
         "ot.schedule.manage", "ot.checklist.manage", "ot.checklist.fill", "ot.view",
         "clinical.summary.view", "front_office.patient.view", "communication.send",
+        "support.equipment.view",
     },
     "Receptionist": {
         "front_office.patient.register", "front_office.patient.edit",
@@ -242,7 +248,7 @@ ROLE_FINE_PERMISSIONS = {
         "support.inventory.issue", "communication.send",
     },
     "Biomedical Engineer": {
-        "support.biomedical.manage", "support.facility_ticket.raise", "communication.send",
+        "support.biomedical.manage", "support.equipment.manage", "support.facility_ticket.raise", "communication.send",
     },
     "Ambulance Dispatcher": {"support.ambulance.manage", "communication.send"},
     "Security Officer": {"support.security.manage", "front_office.visitor.manage", "communication.send"},
@@ -368,6 +374,9 @@ TAB_REQUIRED_FINE_PERMS = {
     "care-team": ["clinical.care_team.view"],
     "my-assignments": ["clinical.my_assignments.view"],
     "nurse-assignments": ["people.nurse_assignment.manage"],
+    "quality-goals": ["quality.goal.manage", "quality.goal.view"],
+    "licences": ["admin.licence.manage", "admin.licence.view"],
+    "equipment": ["support.equipment.manage", "support.equipment.view"],
 }
 
 

@@ -273,6 +273,7 @@ def create_facility_ticket():
     urgency = data.get("urgency", "Medium")
     department_id = data.get("department_id")
     ward_id = data.get("ward_id")
+    equipment_id = data.get("equipment_id")
     user = session.get("username", "staff")
 
     if not location or not description:
@@ -282,10 +283,17 @@ def create_facility_ticket():
     conn = get_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute("""
-            INSERT INTO facility_tickets (department_id, ward_id, location, issue_category, description, urgency, status, reported_by, reported_at)
-            VALUES (?, ?, ?, ?, ?, ?, 'Open', ?, ?)
-        """, (department_id, ward_id, location, issue_category, description, urgency, user, now_str))
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(facility_tickets)").fetchall()}
+        if "equipment_id" in cols and equipment_id is not None:
+            cursor.execute("""
+                INSERT INTO facility_tickets (department_id, ward_id, equipment_id, location, issue_category, description, urgency, status, reported_by, reported_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'Open', ?, ?)
+            """, (department_id, ward_id, int(equipment_id), location, issue_category, description, urgency, user, now_str))
+        else:
+            cursor.execute("""
+                INSERT INTO facility_tickets (department_id, ward_id, location, issue_category, description, urgency, status, reported_by, reported_at)
+                VALUES (?, ?, ?, ?, ?, ?, 'Open', ?, ?)
+            """, (department_id, ward_id, location, issue_category, description, urgency, user, now_str))
         ticket_id = cursor.lastrowid
         log_audit(conn, "facility_tickets", ticket_id, "INSERT", f"Reported {issue_category} issue in {location}", user)
         conn.commit()

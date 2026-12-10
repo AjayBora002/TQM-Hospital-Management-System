@@ -1,0 +1,157 @@
+        <!-- ================= TQM QUALITY GOALS TAB ================= -->
+        <section id="tab-quality-goals" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">TQM Quality Goals</h2>
+                    <p class="module-subtitle">Live KPI targets vs actual operational measurements, FMEA links, and PDCA improvement cycles</p>
+                </div>
+                <div class="page-header-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="window.hmsLoadQualityGoals && window.hmsLoadQualityGoals()">Refresh</button>
+                    <button class="btn btn-primary btn-sm" id="btn-new-quality-goal" onclick="window.hmsOpenQualityGoalForm && window.hmsOpenQualityGoalForm()">+ New Goal</button>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="table-header">
+                    <h3>Quality Goals &amp; Live Tracking</h3>
+                    <span id="quality-goals-mode-badge" class="badge badge-info">Live KPI</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Goal</th>
+                                <th>Target</th>
+                                <th>Actual (Live)</th>
+                                <th>Status</th>
+                                <th>Owner</th>
+                                <th>PDCA</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="quality-goals-tbody">
+                            <tr><td colspan="8" style="text-align:center;color:var(--text-muted);">Loading quality goals...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="quality-goal-drawer" class="form-card" style="display:none; margin-top:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3 id="qg-drawer-title" style="margin:0;">Goal Detail</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="document.getElementById('quality-goal-drawer').style.display='none'">Close</button>
+                </div>
+                <div id="qg-drawer-body"></div>
+            </div>
+        </section>
+
+        <!-- ================= HOSPITAL LICENCES TAB ================= -->
+        <section id="tab-licences" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Hospital Statutory Licences &amp; Accreditations</h2>
+                    <p class="module-subtitle">Track clinical establishment, NABH, NABL, AERB, blood bank, PCPNDT, fire, and pollution clearances</p>
+                </div>
+                <div class="page-header-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="window.hmsCheckLicenceAlerts && window.hmsCheckLicenceAlerts()">Check Alerts</button>
+                    <button class="btn btn-primary btn-sm" id="btn-new-licence" onclick="window.hmsOpenLicenceModal && window.hmsOpenLicenceModal()">+ Add Licence</button>
+                </div>
+            </div>
+            <div class="kpi-grid" id="licences-summary-cards" style="margin-bottom:16px;"></div>
+            <div class="table-card">
+                <div class="table-header"><h3>Registered Licences &amp; Renewals</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Licence Type</th>
+                                <th>Licence No</th>
+                                <th>Authority</th>
+                                <th>Valid Until</th>
+                                <th>Days Left</th>
+                                <th>Status</th>
+                                <th>Document</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="licences-tbody">
+                            <tr><td colspan="8" style="text-align:center;color:var(--text-muted);">Loading licences...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= BIOMEDICAL EQUIPMENT REGISTER TAB ================= -->
+        <section id="tab-equipment" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Biomedical Equipment Register</h2>
+                    <p class="module-subtitle">Asset lifecycle, calibration intervals, AMC/warranty expiry alerts, and maintenance logs</p>
+                </div>
+                <div class="page-header-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="window.hmsLoadEquipmentRegister && window.hmsLoadEquipmentRegister()">Refresh</button>
+                    <button class="btn btn-primary btn-sm" id="btn-new-equipment" onclick="window.hmsOpenEquipmentModal && window.hmsOpenEquipmentModal()">+ Register Equipment</button>
+                </div>
+            </div>
+            <div class="form-card" style="margin-bottom:16px;">
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+                    <div class="form-group" style="margin:0; min-width:150px;">
+                        <label for="eq-filter-cat">Category</label>
+                        <select id="eq-filter-cat" class="form-control" onchange="window.hmsLoadEquipmentRegister()">
+                            <option value="">All Categories</option>
+                            <option value="Imaging">Imaging</option>
+                            <option value="Life support">Life support</option>
+                            <option value="Lab analyser">Lab analyser</option>
+                            <option value="OT">OT</option>
+                            <option value="Monitoring">Monitoring</option>
+                            <option value="Dialysis">Dialysis</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin:0; min-width:150px;">
+                        <label for="eq-filter-status">Status</label>
+                        <select id="eq-filter-status" class="form-control" onchange="window.hmsLoadEquipmentRegister()">
+                            <option value="">All Statuses</option>
+                            <option value="In service">In service</option>
+                            <option value="Under maintenance">Under maintenance</option>
+                            <option value="Out of service">Out of service</option>
+                            <option value="Condemned">Condemned</option>
+                            <option value="Operational">Operational</option>
+                        </select>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:6px; margin-bottom:6px; cursor:pointer;">
+                        <input type="checkbox" id="eq-filter-due" onchange="window.hmsLoadEquipmentRegister()">
+                        <span>Due Soon (30d Cal/Warranty/AMC)</span>
+                    </label>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="table-header"><h3>Equipment Assets</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Asset Tag</th>
+                                <th>Equipment</th>
+                                <th>Category</th>
+                                <th>Location</th>
+                                <th>Criticality</th>
+                                <th>Next Cal Due</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="equipment-tbody">
+                            <tr><td colspan="8" style="text-align:center;color:var(--text-muted);">Loading equipment...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="equipment-detail-drawer" class="form-card" style="display:none; margin-top:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3 id="eq-drawer-title" style="margin:0;">Equipment Detail</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="document.getElementById('equipment-detail-drawer').style.display='none'">Close</button>
+                </div>
+                <div id="eq-drawer-body"></div>
+            </div>
+        </section>

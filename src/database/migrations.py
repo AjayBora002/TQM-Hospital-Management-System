@@ -980,6 +980,248 @@ def _mig_017_billing_extensions(conn):
                 conn.execute(f"ALTER TABLE bill_items ADD COLUMN {cname} {cdef}")
 
 
+def _mig_018_admin_integrity_extensions(conn):
+    """
+    Migration 18 (additive):
+    - quality_goals (seeded Q07 + core KPI goals)
+    - hospital_licenses (seeded 10 synthetic statutory/accreditation licences)
+    - biomedical_equipment extended columns + equipment_maintenance_log + facility_tickets.equipment_id
+    - Partial unique index on admissions(room_id) WHERE status='Admitted'
+    - room_status_history + admission_status_history + baseline backfills
+    - Nullable created_by, updated_by, updated_at on core transactional tables
+    """
+    import json
+    from datetime import date, timedelta
+    now_ts = _now()
+    today = date.today()
+
+    # 1. quality_goals
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS quality_goals (
+            goal_id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            code            TEXT NOT NULL UNIQUE,
+            title           TEXT NOT NULL,
+            objective       TEXT,
+            kpi_key         TEXT NOT NULL,
+            target_value    REAL NOT NULL,
+            unit            TEXT NOT NULL DEFAULT '%',
+            direction       TEXT NOT NULL DEFAULT 'LowerIsBetter' CHECK(direction IN ('HigherIsBetter','LowerIsBetter')),
+            owner_role      TEXT NOT NULL,
+            status          TEXT NOT NULL DEFAULT 'Active' CHECK(status IN ('Active','Achieved','At risk')),
+            start_date      TEXT,
+            review_date     TEXT,
+            linked_features TEXT DEFAULT '[]',
+            linked_fmea_ids TEXT DEFAULT '[]',
+            linked_pdca_cycle TEXT,
+            created_at      TEXT,
+            updated_at      TEXT
+        )
+    """)
+
+    q07_features = json.dumps([
+        {"name": "Input Masking", "target_tab": "patients", "note": "Phone, UHID, and ABHA format validation at registration"},
+        {"name": "Dropdown Lists", "target_tab": "patients", "note": "Standardized gender, blood group, and department selectors"},
+        {"name": "Auto-Complete", "target_tab": "appointments", "note": "Patient search & slot engine lookup before new UHID creation"},
+        {"name": "Confirmation Modals", "target_tab": "billing", "note": "Explicit confirmation and SoD review for billing, discounts, and refunds"},
+        {"name": "Audit Logs", "target_tab": "audit", "note": "Tamper-evident hash-chained audit trail across clinical & admin actions"},
+    ])
+    seed_goals = [
+        ("Q07", "Improve Data Accuracy", "Eliminate manual entry defects and maintain >= 95% Data Quality Index across registration and clinical records",
+         "data_quality_index", 95.0, "%", "HigherIsBetter", "Quality Manager", "Active",
+         today.isoformat(), (today + timedelta(days=90)).isoformat(), q07_features, '["FM-01","FM-05"]', "Cycle 1"),
+        ("Q01", "Reduce OPD Waiting Time", "Keep check-in to doctor consultation waiting time within 30 minutes",
+         "opd_waiting_time", 30.0, "minutes", "LowerIsBetter", "Hospital Manager", "Active",
+         today.isoformat(), (today + timedelta(days=90)).isoformat(), "[]", '["FM-02"]', "Cycle 2"),
+        ("Q02", "Improve Lab Turnaround Time", "Verify diagnostic lab reports within 240 minutes of sample collection",
+         "lab_tat", 240.0, "minutes", "LowerIsBetter", "Lab Technician", "Active",
+         today.isoformat(), (today + timedelta(days=90)).isoformat(), "[]", '["FM-06"]', "Cycle 2"),
+        ("Q03", "Minimize Appointment No-Show Rate", "Keep missed confirmed appointments below 10%",
+         "noshow_rate", 10.0, "%", "LowerIsBetter", "Receptionist", "Active",
+         today.isoformat(), (today + timedelta(days=90)).isoformat(), "[]", '["FM-02"]', "Cycle 2"),
+        ("Q04", "Zero Duplicate Patient Registrations", "Prevent duplicate UHID creation through mandatory pre-registration matching",
+         "duplicate_patient_rate", 0.0, "%", "LowerIsBetter", "Receptionist", "Active",
+         today.isoformat(), (today + timedelta(days=90)).isoformat(), "[]", '["FM-01"]', "Cycle 1"),
+        ("Q05", "Minimize Overdue CAPA Rate", "Keep overdue open CAPA items below 10%",
+         "capa_overdue_rate", 10.0, "%", "LowerIsBetter", "Quality Manager", "Active",
+         today.isoformat(), (today + timedelta(days=90)).isoformat(), "[]", '["FM-35"]', "Cycle 3"),
+    ]
+    for g in seed_goals:
+        conn.execute("""
+            INSERT OR IGNORE INTO quality_goals
+                (code, title, objective, kpi_key, target_value, unit, direction, owner_role, status,
+                 start_date, review_date, linked_features, linked_fmea_ids, linked_pdca_cycle, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        """, (*g, now_ts, now_ts))
+
+    # 2. hospital_licenses
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS hospital_licenses (
+            licence_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+            licence_type      TEXT NOT NULL,
+            licence_no        TEXT NOT NULL,
+            issuing_authority TEXT NOT NULL,
+            issued_on         TEXT,
+            valid_until       TEXT NOT NULL,
+            reminder_days     INTEGER NOT NULL DEFAULT 60,
+            note              TEXT,
+            document_ref      TEXT,
+            created_by        TEXT,
+            updated_by        TEXT,
+            created_at        TEXT,
+            updated_at        TEXT
+        )
+    """)
+    lic_count = conn.execute("SELECT COUNT(*) AS c FROM hospital_licenses").fetchone()["c"]
+    if lic_count == 0:
+        seed_licences = [
+            ("Clinical Establishment Registration", "CEA-MH-2025-001", "State Health Authority", (today - timedelta(days=300)).isoformat(), (today + timedelta(days=400)).isoformat(), 60, "Synthetic demo registration"),
+            ("NABH Accreditation", "NABH-H-2025-441", "NABH India", (today - timedelta(days=200)).isoformat(), (today + timedelta(days=530)).isoformat(), 60, "6th Edition Hospital Standards (synthetic)"),
+            ("NABL (Lab) Accreditation", "NABL-MC-2025-118", "NABL Quality Council", (today - timedelta(days=320)).isoformat(), (today + timedelta(days=45)).isoformat(), 60, "Clinical pathology & biochemistry scope (synthetic)"),
+            ("Radiology (AERB) Licence", "AERB-XRAY-2025-09", "Atomic Energy Regulatory Board", (today - timedelta(days=180)).isoformat(), (today + timedelta(days=365)).isoformat(), 60, "X-Ray & CT QA compliance (synthetic)"),
+            ("Blood Bank Licence", "BB-FDA-2025-302", "State FDA & CDSCO", (today - timedelta(days=150)).isoformat(), (today + timedelta(days=220)).isoformat(), 60, "Whole blood & component storage (synthetic)"),
+            ("PCPNDT Registration", "PCPNDT-2025-077", "District Appropriate Authority", (today - timedelta(days=280)).isoformat(), (today + timedelta(days=25)).isoformat(), 60, "Ultrasound imaging compliance (synthetic)"),
+            ("Fire NOC", "FIRE-NOC-2025-812", "Municipal Fire Department", (today - timedelta(days=250)).isoformat(), (today + timedelta(days=115)).isoformat(), 60, "Annual fire safety clearance (synthetic)"),
+            ("Biomedical Waste Authorisation", "BMW-PCB-2025-519", "State Pollution Control Board", (today - timedelta(days=100)).isoformat(), (today + timedelta(days=265)).isoformat(), 60, "CBWTF tie-up & segregation (synthetic)"),
+            ("Pollution Control Consent", "CTE-CTO-2025-614", "State Pollution Control Board", (today - timedelta(days=90)).isoformat(), (today + timedelta(days=600)).isoformat(), 60, "Effluent & air consent (synthetic)"),
+            ("Lift / Boiler Safety Certificate", "LIFT-PWD-2025-044", "PWD Electrical & Lift Inspector", (today - timedelta(days=330)).isoformat(), (today + timedelta(days=20)).isoformat(), 60, "Annual passenger & stretcher lift inspection (synthetic)"),
+        ]
+        for ltype, lno, auth, issued, valid_until, rem, note in seed_licences:
+            conn.execute("""
+                INSERT INTO hospital_licenses
+                    (licence_type, licence_no, issuing_authority, issued_on, valid_until, reminder_days, note, created_by, updated_by, created_at, updated_at)
+                VALUES (?,?,?,?,?,?,?,'system_seed','system_seed',?,?)
+            """, (ltype, lno, auth, issued, valid_until, rem, note, now_ts, now_ts))
+
+    # 3. biomedical_equipment extensions + equipment_maintenance_log + facility_tickets.equipment_id
+    bio_cols = {r["name"] for r in conn.execute("PRAGMA table_info(biomedical_equipment)").fetchall()}
+    if "asset_tag" not in bio_cols:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS biomedical_equipment_new (
+                equip_id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+                equipment_name            TEXT NOT NULL,
+                model                     TEXT NOT NULL,
+                serial_number             TEXT NOT NULL UNIQUE,
+                department_id             INTEGER,
+                location                  TEXT NOT NULL,
+                status                    TEXT NOT NULL DEFAULT 'In service' CHECK(status IN (
+                    'Operational','Under Maintenance','Calibrated','Breakdown','Decommissioned',
+                    'In service','Under maintenance','Out of service','Condemned'
+                )),
+                last_service_date         TEXT,
+                next_service_date         TEXT,
+                calibration_due           TEXT,
+                vendor_contact            TEXT,
+                asset_tag                 TEXT,
+                category                  TEXT NOT NULL DEFAULT 'Other' CHECK(category IN ('Imaging','Life support','Lab analyser','OT','Monitoring','Dialysis','Other')),
+                make                      TEXT,
+                serial_no                 TEXT,
+                purchase_date             TEXT,
+                purchase_cost             REAL DEFAULT 0,
+                vendor                    TEXT,
+                warranty_expiry           TEXT,
+                amc_vendor                TEXT,
+                amc_expiry                TEXT,
+                calibration_interval_days INTEGER DEFAULT 365,
+                last_calibrated_on        TEXT,
+                next_calibration_due      TEXT,
+                criticality               TEXT NOT NULL DEFAULT 'Medium' CHECK(criticality IN ('Low','Medium','High','Critical'))
+            )
+        """)
+        conn.execute("""
+            INSERT INTO biomedical_equipment_new
+                (equip_id, equipment_name, model, serial_number, department_id, location, status,
+                 last_service_date, next_service_date, calibration_due, vendor_contact,
+                 asset_tag, category, serial_no, vendor, last_calibrated_on, next_calibration_due, criticality)
+            SELECT equip_id, equipment_name, model, serial_number, department_id, location, status,
+                   last_service_date, next_service_date, calibration_due, vendor_contact,
+                   'AST-' || printf('%04d', equip_id), 'Other', serial_number, vendor_contact,
+                   last_service_date, calibration_due, 'Medium'
+            FROM biomedical_equipment
+        """)
+        conn.execute("DROP TABLE biomedical_equipment")
+        conn.execute("ALTER TABLE biomedical_equipment_new RENAME TO biomedical_equipment")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_biomedical_asset_tag ON biomedical_equipment(asset_tag) WHERE asset_tag IS NOT NULL")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS equipment_maintenance_log (
+            log_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+            equipment_id INTEGER NOT NULL REFERENCES biomedical_equipment(equip_id),
+            type         TEXT NOT NULL CHECK(type IN ('Preventive','Breakdown','Calibration','Inspection')),
+            performed_on TEXT NOT NULL,
+            performed_by TEXT NOT NULL,
+            vendor       TEXT,
+            cost         REAL DEFAULT 0,
+            notes        TEXT,
+            next_due     TEXT,
+            created_at   TEXT
+        )
+    """)
+
+    ft_cols = {r["name"] for r in conn.execute("PRAGMA table_info(facility_tickets)").fetchall()}
+    if "equipment_id" not in ft_cols:
+        conn.execute("ALTER TABLE facility_tickets ADD COLUMN equipment_id INTEGER REFERENCES biomedical_equipment(equip_id)")
+
+    # 4. Integrity hardening: partial unique index + status history + audit columns
+    dups = conn.execute("""
+        SELECT room_id, MAX(admission_id) AS keep_id
+        FROM admissions
+        WHERE status = 'Admitted' AND room_id IS NOT NULL
+        GROUP BY room_id
+        HAVING COUNT(*) > 1
+    """).fetchall()
+    for d in dups:
+        conn.execute(
+            "UPDATE admissions SET status = 'Discharged', discharge_date = COALESCE(discharge_date, ?) WHERE room_id = ? AND status = 'Admitted' AND admission_id != ?",
+            (today.isoformat(), d["room_id"], d["keep_id"]),
+        )
+    conn.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_admissions_one_active_per_room
+        ON admissions(room_id) WHERE status = 'Admitted'
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS room_status_history (
+            history_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+            room_id     INTEGER NOT NULL REFERENCES rooms(room_id),
+            from_status TEXT,
+            to_status   TEXT NOT NULL,
+            reason      TEXT,
+            changed_by  TEXT,
+            changed_at  TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS admission_status_history (
+            history_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+            admission_id INTEGER NOT NULL REFERENCES admissions(admission_id),
+            from_status  TEXT,
+            to_status    TEXT NOT NULL,
+            reason       TEXT,
+            changed_by   TEXT,
+            changed_at   TEXT NOT NULL
+        )
+    """)
+
+    conn.execute("""
+        INSERT INTO room_status_history (room_id, from_status, to_status, reason, changed_by, changed_at)
+        SELECT r.room_id, NULL, r.status, 'Baseline migration backfill', 'system_migration', ?
+        FROM rooms r
+        WHERE NOT EXISTS (SELECT 1 FROM room_status_history h WHERE h.room_id = r.room_id)
+    """, (now_ts,))
+    conn.execute("""
+        INSERT INTO admission_status_history (admission_id, from_status, to_status, reason, changed_by, changed_at)
+        SELECT a.admission_id, NULL, a.status, 'Baseline migration backfill', 'system_migration', COALESCE(a.created_at, ?)
+        FROM admissions a
+        WHERE NOT EXISTS (SELECT 1 FROM admission_status_history h WHERE h.admission_id = a.admission_id)
+    """, (now_ts,))
+
+    for tbl in ("appointments", "encounters", "prescriptions", "bills", "lab_tests", "admissions", "rooms"):
+        tcols = {r["name"] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+        for cname in ("created_by", "updated_by", "updated_at"):
+            if cname not in tcols:
+                conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {cname} TEXT")
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -998,6 +1240,7 @@ MIGRATIONS = [
     (15, "015_phase2_workflow_states", _mig_015_phase2_workflow_states),
     (16, "016_bed_turnaround_timestamps", _mig_016_bed_turnaround_timestamps),
     (17, "017_billing_extensions", _mig_017_billing_extensions),
+    (18, "018_admin_integrity_extensions", _mig_018_admin_integrity_extensions),
 ]
 
 

@@ -221,6 +221,9 @@ function switchTab(tabId, pushHash = true) {
     }
     if (tabId === 'approvals') window.hmsLoadApprovals && window.hmsLoadApprovals();
     if (tabId === 'hospital-profile') window.hmsLoadHospitalProfile && window.hmsLoadHospitalProfile();
+    if (tabId === 'quality-goals') window.hmsLoadQualityGoals && window.hmsLoadQualityGoals();
+    if (tabId === 'licences') window.hmsLoadLicences && window.hmsLoadLicences();
+    if (tabId === 'equipment') window.hmsLoadEquipmentRegister && window.hmsLoadEquipmentRegister();
     if (tabId === 'tariffs') window.hmsLoadMasters && window.hmsLoadMasters();
     if (tabId === 'emr') { window.hmsInitEmrConsultation && window.hmsInitEmrConsultation(); }
     if (tabId === 'departments') { loadDepartments(); loadSpecializedDoctors(); }
@@ -894,7 +897,17 @@ function renderRoleSpecificDashboard(container, stats) {
                 <div style="font-size:0.78rem; color:var(--color-text-muted); margin-top:4px;">Open workspace →</div>
             </button>
         `).join('');
+        let extraBanner = '';
+        if (w.licences_expiring) {
+            const le = w.licences_expiring;
+            extraBanner += `<div class="card" style="margin-bottom:12px; padding:12px 16px; border-left:4px solid ${le.expired > 0 ? 'var(--danger, #b3261e)' : 'var(--warning, #9a5b13)'};"><strong>Licences Expiring / Expired:</strong> ${le.value || 0} (${le.expiring || 0} expiring, ${le.expired || 0} expired of ${le.total || 0})</div>`;
+        }
+        if (w.critical_equipment_out) {
+            const ce = w.critical_equipment_out;
+            extraBanner += `<div class="card" style="margin-bottom:12px; padding:12px 16px; border-left:4px solid ${ce.count > 0 ? 'var(--danger, #b3261e)' : 'var(--primary, #0e4a47)'};"><strong>Critical Equipment Out of Service:</strong> ${ce.count || 0}</div>`;
+        }
         container.innerHTML = `
+            ${extraBanner}
             <div class="table-card" style="padding:1.25rem;">
                 <h3 style="margin:0 0 6px;">Welcome, ${escapeHtml(role)}</h3>
                 <p style="margin:0 0 12px; color:var(--color-text-muted); font-size:0.86rem;">Quick access to your authorized hospital modules:</p>
@@ -2295,7 +2308,10 @@ const TAB_REQUIRED_FINE_PERMS = {
     'portal': ['patient_portal.self.view'],
     'care-team': ['clinical.care_team.view'],
     'my-assignments': ['clinical.my_assignments.view'],
-    'nurse-assignments': ['people.nurse_assignment.manage']
+    'nurse-assignments': ['people.nurse_assignment.manage'],
+    'quality-goals': ['quality.goal.manage', 'quality.goal.view'],
+    'licences': ['admin.licence.manage', 'admin.licence.view'],
+    'equipment': ['support.equipment.manage', 'support.equipment.view']
 };
 
 function isTabPermittedByFinePerms(tab) {
@@ -4731,6 +4747,21 @@ window.hmsLoadHospitalProfile = async function() {
         if (hdr && prof.hospital_name) hdr.textContent = prof.hospital_name;
         const brand = document.querySelector('.sidebar-brand-text');
         if (brand && prof.hospital_name) brand.textContent = prof.hospital_name;
+        const profLicTb = document.getElementById('profile-licences-tbody');
+        if (profLicTb) {
+            const lres = await fetch('/api/licences');
+            if (lres.ok) {
+                const ldata = await lres.json();
+                profLicTb.innerHTML = (ldata.licences || []).map(l => `
+                    <tr>
+                        <td>${escapeHtml(l.licence_type)}</td>
+                        <td>${escapeHtml(l.licence_no)}</td>
+                        <td>${escapeHtml(l.valid_until)}</td>
+                        <td><span class="badge ${l.status === 'Valid' ? 'badge-success' : (l.status === 'Expiring' ? 'badge-warning' : 'badge-danger')}">${escapeHtml(l.status)}</span></td>
+                    </tr>
+                `).join('') || '<tr><td colspan="4">No licences recorded.</td></tr>';
+            }
+        }
     } catch (_) {}
 };
 
@@ -7961,4 +7992,322 @@ window.hmsAdminResetUserPassword = async function(username) {
     } else {
         showToast(data.error || 'Failed to reset password', true);
     }
+};
+
+
+// ==============================================================================
+// ADMIN & INTEGRITY EXTENSIONS: QUALITY GOALS, LICENCES, EQUIPMENT REGISTER
+// ==============================================================================
+
+window.hmsLoadQualityGoals = async function() {
+    const tbody = document.getElementById('quality-goals-tbody');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/quality-goals');
+        if (!res.ok) { tbody.innerHTML = '<tr><td colspan="8">Unable to load quality goals.</td></tr>'; return; }
+        const data = await res.json();
+        const badge = document.getElementById('quality-goals-mode-badge');
+        if (badge) badge.textContent = data.summary_only ? 'Summary View' : 'Live KPI';
+        const goals = data.goals || [];
+        window._hmsQualityGoalsCache = goals;
+        tbody.innerHTML = goals.map(g => {
+            const stCls = g.tracking_status === 'On track' ? 'badge-success' : (g.tracking_status === 'At risk' ? 'badge-warning' : 'badge-danger');
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(g.code)}</strong></td>
+                    <td>${escapeHtml(g.title)}</td>
+                    <td>${escapeHtml(String(g.target_value))} ${escapeHtml(g.unit || '')}</td>
+                    <td><strong>${escapeHtml(String(g.actual_value))} ${escapeHtml(g.unit || '')}</strong></td>
+                    <td><span class="badge ${stCls}">${escapeHtml(g.tracking_status)}</span></td>
+                    <td>${escapeHtml(g.owner_role || '')}</td>
+                    <td>${escapeHtml(g.linked_pdca_cycle || '-')}</td>
+                    <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsViewQualityGoal(${g.goal_id})">Details</button></td>
+                </tr>
+            `;
+        }).join('') || '<tr><td colspan="8">No quality goals found.</td></tr>';
+    } catch (_) {}
+};
+
+window.hmsViewQualityGoal = async function(goalId) {
+    const drawer = document.getElementById('quality-goal-drawer');
+    const body = document.getElementById('qg-drawer-body');
+    const title = document.getElementById('qg-drawer-title');
+    if (!drawer || !body) return;
+    try {
+        const res = await fetch(`/api/quality-goals/${goalId}`);
+        if (!res.ok) return;
+        const g = await res.json();
+        if (title) title.textContent = `${g.code} — ${g.title}`;
+        const features = Array.isArray(g.linked_features) ? g.linked_features : [];
+        const fmea = Array.isArray(g.linked_fmea_ids) ? g.linked_fmea_ids : [];
+        const featHtml = features.length
+            ? `<ul>${features.map(f => `<li><strong>${escapeHtml(f.name)}</strong>: ${escapeHtml(f.note || '')} ${f.target_tab ? `<button type="button" class="btn btn-sm btn-secondary" onclick="switchTab('${escapeHtml(f.target_tab)}')">Open</button>` : ''}</li>`).join('')}</ul>`
+            : '<p style="color:var(--text-muted);">No linked features.</p>';
+        body.innerHTML = `
+            <p><strong>Objective:</strong> ${escapeHtml(g.objective || '-')}</p>
+            <p><strong>KPI Key:</strong> <code>${escapeHtml(g.kpi_key)}</code> | <strong>Target:</strong> ${escapeHtml(String(g.target_value))} ${escapeHtml(g.unit || '')} | <strong>Actual (Live):</strong> ${escapeHtml(String(g.actual_value))} ${escapeHtml(g.unit || '')} | <strong>Status:</strong> ${escapeHtml(g.tracking_status)}</p>
+            <p><strong>Linked FMEA IDs:</strong> ${escapeHtml(fmea.join(', ') || 'None')} | <strong>Linked PDCA Cycle:</strong> ${escapeHtml(g.linked_pdca_cycle || 'None')}</p>
+            <div><strong>Linked Safety &amp; Quality Features:</strong>${featHtml}</div>
+        `;
+        drawer.style.display = 'block';
+    } catch (_) {}
+};
+
+window.hmsOpenQualityGoalForm = async function() {
+    const code = prompt('Goal Code (e.g. Q08):');
+    if (!code) return;
+    const title = prompt('Goal Title:');
+    if (!title) return;
+    const kpi_key = prompt('KPI Key (opd_waiting_time, lab_tat, noshow_rate, data_quality_index, duplicate_patient_rate, capa_overdue_rate, billing_turnaround):', 'opd_waiting_time');
+    if (!kpi_key) return;
+    const target_value = parseFloat(prompt('Target Value:', '30') || '30');
+    const direction = prompt('Direction (LowerIsBetter or HigherIsBetter):', 'LowerIsBetter') || 'LowerIsBetter';
+    try {
+        const res = await fetch('/api/quality-goals', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ code, title, kpi_key, target_value, direction })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to create goal', 'error'); return; }
+        showToast(`Quality goal ${data.code} created`, 'success');
+        window.hmsLoadQualityGoals();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsLoadLicences = async function() {
+    const tbody = document.getElementById('licences-tbody');
+    const cards = document.getElementById('licences-summary-cards');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/licences');
+        if (!res.ok) { tbody.innerHTML = '<tr><td colspan="8">Unable to load licences.</td></tr>'; return; }
+        const data = await res.json();
+        const s = data.summary || {};
+        if (cards) {
+            cards.innerHTML = `
+                <div class="stat-card"><div class="stat-label">Total Licences</div><div class="stat-value">${s.total || 0}</div></div>
+                <div class="stat-card"><div class="stat-label">Valid</div><div class="stat-value">${s.valid || 0}</div></div>
+                <div class="stat-card"><div class="stat-label">Expiring Soon</div><div class="stat-value">${s.expiring || 0}</div></div>
+                <div class="stat-card"><div class="stat-label">Expired</div><div class="stat-value">${s.expired || 0}</div></div>
+            `;
+        }
+        tbody.innerHTML = (data.licences || []).map(l => {
+            const cls = l.status === 'Valid' ? 'badge-success' : (l.status === 'Expiring' ? 'badge-warning' : 'badge-danger');
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(l.licence_type)}</strong></td>
+                    <td>${escapeHtml(l.licence_no)}</td>
+                    <td>${escapeHtml(l.issuing_authority)}</td>
+                    <td>${escapeHtml(l.valid_until)}</td>
+                    <td>${escapeHtml(String(l.days_remaining))}d</td>
+                    <td><span class="badge ${cls}">${escapeHtml(l.status)}</span></td>
+                    <td>${l.document_ref ? escapeHtml(l.document_ref) : '<span style="color:var(--text-muted);">None</span>'}</td>
+                    <td style="white-space:nowrap;">
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsRenewLicence(${l.licence_id})">Renew</button>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsUploadLicenceDoc(${l.licence_id})">Upload</button>
+                    </td>
+                </tr>
+            `;
+        }).join('') || '<tr><td colspan="8">No licences found.</td></tr>';
+    } catch (_) {}
+};
+
+window.hmsOpenLicenceModal = async function() {
+    const licence_type = prompt('Licence Type (e.g. Fire NOC):');
+    if (!licence_type) return;
+    const licence_no = prompt('Licence Number:');
+    if (!licence_no) return;
+    const issuing_authority = prompt('Issuing Authority:');
+    if (!issuing_authority) return;
+    const valid_until = prompt('Valid Until (YYYY-MM-DD):');
+    if (!valid_until) return;
+    try {
+        const res = await fetch('/api/licences', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ licence_type, licence_no, issuing_authority, valid_until })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to add licence', 'error'); return; }
+        showToast('Licence added', 'success');
+        window.hmsLoadLicences();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsRenewLicence = async function(licenceId) {
+    const valid_until = prompt('New Valid Until date (YYYY-MM-DD):');
+    if (!valid_until) return;
+    try {
+        const res = await fetch(`/api/licences/${licenceId}/renew`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ valid_until })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Renewal failed', 'error'); return; }
+        showToast('Licence renewed', 'success');
+        window.hmsLoadLicences();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsUploadLicenceDoc = function(licenceId) {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.pdf,.png,.jpg,.jpeg';
+    inp.onchange = async () => {
+        if (!inp.files || !inp.files[0]) return;
+        const fd = new FormData();
+        fd.append('file', inp.files[0]);
+        try {
+            const res = await fetch(`/api/licences/${licenceId}/document`, { method: 'POST', body: fd });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) { showToast(data.error || 'Upload failed', 'error'); return; }
+            showToast('Document uploaded', 'success');
+            window.hmsLoadLicences();
+        } catch (_) { showToast('Network error', 'error'); }
+    };
+    inp.click();
+};
+
+window.hmsCheckLicenceAlerts = async function() {
+    try {
+        const res = await fetch('/api/licences/alerts?notify=1');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Alert check failed', 'error'); return; }
+        showToast(`${data.count || 0} licence expiry/expired alert(s) checked & notified`, 'info');
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsLoadEquipmentRegister = async function() {
+    const tbody = document.getElementById('equipment-tbody');
+    if (!tbody) return;
+    const cat = document.getElementById('eq-filter-cat')?.value || '';
+    const st = document.getElementById('eq-filter-status')?.value || '';
+    const due = document.getElementById('eq-filter-due')?.checked ? '1' : '';
+    const qs = new URLSearchParams();
+    if (cat) qs.set('category', cat);
+    if (st) qs.set('status', st);
+    if (due) qs.set('due_soon', '1');
+    try {
+        const res = await fetch('/api/equipment?' + qs.toString());
+        if (!res.ok) { tbody.innerHTML = '<tr><td colspan="8">Unable to load equipment register.</td></tr>'; return; }
+        const data = await res.json();
+        tbody.innerHTML = (data.equipment || []).map(e => {
+            const cls = (e.status === 'In service' || e.status === 'Operational') ? 'badge-success' : (e.status === 'Out of service' || e.status === 'Condemned' ? 'badge-danger' : 'badge-warning');
+            const cal = e.next_calibration_due || e.calibration_due || '-';
+            return `
+                <tr>
+                    <td><code>${escapeHtml(e.asset_tag || ('AST-' + e.equip_id))}</code></td>
+                    <td><strong>${escapeHtml(e.equipment_name)}</strong><br><small>${escapeHtml(e.make || '')} ${escapeHtml(e.model || '')}</small></td>
+                    <td>${escapeHtml(e.category || 'Other')}</td>
+                    <td>${escapeHtml(e.location || '')}</td>
+                    <td>${escapeHtml(e.criticality || 'Medium')}</td>
+                    <td>${escapeHtml(cal)}${e.calibration_alert ? ' <span class="badge badge-warning">Due</span>' : ''}</td>
+                    <td><span class="badge ${cls}">${escapeHtml(e.status)}</span></td>
+                    <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsViewEquipment(${e.equip_id})">Detail</button></td>
+                </tr>
+            `;
+        }).join('') || '<tr><td colspan="8">No equipment matches the filters.</td></tr>';
+    } catch (_) {}
+};
+
+window.hmsViewEquipment = async function(equipId) {
+    const drawer = document.getElementById('equipment-detail-drawer');
+    const body = document.getElementById('eq-drawer-body');
+    const title = document.getElementById('eq-drawer-title');
+    if (!drawer || !body) return;
+    try {
+        const res = await fetch(`/api/equipment/${equipId}`);
+        if (!res.ok) return;
+        const e = await res.json();
+        if (title) title.textContent = `${e.asset_tag || ''} — ${e.equipment_name}`;
+        const logsHtml = (e.maintenance_logs || []).map(l => `<li>${escapeHtml(l.performed_on)} | <strong>${escapeHtml(l.type)}</strong> by ${escapeHtml(l.performed_by)} (${escapeHtml(l.notes || '-')})</li>`).join('') || '<li>No maintenance logs yet.</li>';
+        body.innerHTML = `
+            <p><strong>Serial:</strong> ${escapeHtml(e.serial_no || e.serial_number)} | <strong>Category:</strong> ${escapeHtml(e.category || 'Other')} | <strong>Criticality:</strong> ${escapeHtml(e.criticality || 'Medium')} | <strong>Status:</strong> ${escapeHtml(e.status)}</p>
+            <p><strong>Vendor:</strong> ${escapeHtml(e.vendor || '-')} | <strong>Warranty Expiry:</strong> ${escapeHtml(e.warranty_expiry || '-')} | <strong>AMC Expiry:</strong> ${escapeHtml(e.amc_expiry || '-')} | <strong>Next Calibration Due:</strong> ${escapeHtml(e.next_calibration_due || e.calibration_due || '-')}</p>
+            <div style="display:flex; gap:8px; margin-bottom:10px;">
+                <button type="button" class="btn btn-sm btn-primary" onclick="window.hmsRecordCalibration(${e.equip_id})">Record Calibration</button>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsLogEquipmentMaintenance(${e.equip_id})">Log Maintenance</button>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsChangeEquipmentStatus(${e.equip_id})">Change Status</button>
+            </div>
+            <div><strong>Maintenance &amp; Calibration History:</strong><ul>${logsHtml}</ul></div>
+        `;
+        drawer.style.display = 'block';
+    } catch (_) {}
+};
+
+window.hmsOpenEquipmentModal = async function() {
+    const equipment_name = prompt('Equipment Name:');
+    if (!equipment_name) return;
+    const serial_no = prompt('Serial Number:');
+    if (!serial_no) return;
+    const location = prompt('Location (e.g. ICU Bay 2):', 'ICU');
+    if (!location) return;
+    const category = prompt('Category (Imaging, Life support, Lab analyser, OT, Monitoring, Dialysis, Other):', 'Monitoring') || 'Other';
+    const criticality = prompt('Criticality (Low, Medium, High, Critical):', 'High') || 'Medium';
+    try {
+        const res = await fetch('/api/equipment', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ equipment_name, serial_no, location, category, criticality })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to register equipment', 'error'); return; }
+        showToast('Equipment registered', 'success');
+        window.hmsLoadEquipmentRegister();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsLogEquipmentMaintenance = async function(equipId) {
+    const type = prompt('Type (Preventive, Breakdown, Inspection):', 'Preventive');
+    if (!type) return;
+    const notes = prompt('Notes / work performed:', 'Routine check completed') || '';
+    try {
+        const res = await fetch(`/api/equipment/${equipId}/maintenance`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ type, notes })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to log maintenance', 'error'); return; }
+        showToast('Maintenance logged', 'success');
+        window.hmsViewEquipment(equipId);
+        window.hmsLoadEquipmentRegister();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsRecordCalibration = async function(equipId) {
+    const notes = prompt('Calibration certificate / remarks:', 'NIST traceable calibration passed') || 'Calibrated';
+    try {
+        const res = await fetch(`/api/equipment/${equipId}/calibrate`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ notes })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to record calibration', 'error'); return; }
+        showToast('Calibration recorded & next due updated', 'success');
+        window.hmsViewEquipment(equipId);
+        window.hmsLoadEquipmentRegister();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsChangeEquipmentStatus = async function(equipId) {
+    const status = prompt('New Status (In service, Under maintenance, Out of service, Condemned):', 'Under maintenance');
+    if (!status) return;
+    const reason = prompt('Reason for status change:');
+    if (!reason) return;
+    try {
+        const res = await fetch(`/api/equipment/${equipId}/status`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ status, reason })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to change status', 'error'); return; }
+        showToast('Equipment status updated', 'success');
+        window.hmsViewEquipment(equipId);
+        window.hmsLoadEquipmentRegister();
+    } catch (_) { showToast('Network error', 'error'); }
 };

@@ -286,6 +286,10 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                         <span class="nav-label">Equipment</span>
                     </button>
+                    <button class="nav-item" data-tab="equipment" data-module="support_services" title="Biomedical Equipment Register, Maintenance & Calibration" data-tooltip="Equipment Register" onclick="switchTab('equipment')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="7" width="20" height="14" rx="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                        <span class="nav-label">Equipment reg.</span>
+                    </button>
                     <button class="nav-item" data-tab="facility" data-module="support_services" title="Facility Maintenance Tickets" data-tooltip="Facility Tickets" onclick="switchTab('facility')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
                         <span class="nav-label">Repairs</span>
@@ -370,6 +374,10 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
                         <span class="nav-label">Control charts</span>
                     </button>
+                    <button class="nav-item" data-tab="quality-goals" data-module="quality" title="TQM Quality Goals & Live KPI Tracking" data-tooltip="Quality Goals" onclick="switchTab('quality-goals')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+                        <span class="nav-label">Quality goals</span>
+                    </button>
                     <button class="nav-item" data-tab="infection-control" data-module="infection_control" title="HAI Surveillance & Isolation Tracking" data-tooltip="Infection Control" onclick="switchTab('infection-control')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
                         <span class="nav-label">Infections</span>
@@ -413,6 +421,10 @@
                     <button class="nav-item" data-tab="hospital-profile" data-module="admin" title="Hospital Profile, Registration & Settings" data-tooltip="Hospital Profile" onclick="switchTab('hospital-profile')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 21h18M5 21V7l8-4v18M13 7h6a2 2 0 0 1 2 2v12"></path></svg>
                         <span class="nav-label">Hospital profile</span>
+                    </button>
+                    <button class="nav-item" data-tab="licences" data-module="admin" title="Statutory Licences, Accreditations & Renewals" data-tooltip="Licences" onclick="switchTab('licences')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><polyline points="9 15 11 17 15 13"></polyline></svg>
+                        <span class="nav-label">Licences</span>
                     </button>
                     <button class="nav-item" data-tab="users" data-module="admin" title="User Accounts & Server-Side RBAC" data-tooltip="Users & Roles" onclick="switchTab('users')">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
@@ -565,6 +577,7 @@
                 {% include 'partials/people.html' %}
                 {% include 'partials/quality.html' %}
                 {% include 'partials/admin.html' %}
+                {% include 'partials/admin_ext.html' %}
                 {% include 'partials/portal.html' %}
 
                 <!-- Graceful RBAC 403 Recovery Panel (Phase 6) -->
