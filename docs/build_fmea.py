@@ -243,6 +243,31 @@ rows = [
     [44, "Equipment Procurement", "Equipment PO delivery delayed past expected date unnoticed", "Delayed clinical readiness and no supplier accountability",
      "Manual PO tracking without expected-date escalation", "_refresh_delayed_pos() auto-flags Delayed POs, raises notifications, and computes Supplier On-Time Delivery % KPI",
      6, 5, 5, None, 6, 1, 1, None, None],
+
+    # 45. Duplicate Free Checkup
+    [45, "Scheme Package Entitlement", "Patient claims free annual health checkup multiple times in same year", "Scheme reimbursement rejection and financial loss",
+     "No annual entitlement tracking per coverage rule", "scheme_entitlement_usage tracks annual_limit_count; 2nd attempt returns HTTP 409 unless TPA Desk overrides",
+     7, 4, 5, None, 7, 1, 1, None, None],
+
+    # 46. Wrong Eligibility Rule
+    [46, "Scheme Eligibility Evaluation", "Wrong coverage split applied to health package", "Incorrect patient billing or claim denial",
+     "Manual calculation without package-rule lookup", "GET /health-packages/<id>/eligibility computes scheme_share/patient_share from scheme_package_rules",
+     7, 4, 5, None, 7, 1, 1, None, None],
+
+    # 47. Discount Misuse When Disabled
+    [47, "Hospital Discount Policy", "Staff applies discount when hospital policy disables discounts", "Unauthorized revenue leakage",
+     "No global discount policy switch", "hospital_profile.discounts_enabled=0 hides discount UI and returns HTTP 403 on discount routes",
+     8, 3, 5, None, 8, 1, 1, None, None],
+
+    # 48. Wrong Tax Display
+    [48, "GST & Pricing Policy", "Cashier/Receptionist quotes wrong GST-inclusive/exempt price", "Patient billing dispute and tax discrepancy",
+     "No unified GST & pricing policy view", "Read-only GST & Pricing Policy page displays HSN/SAC, rate, GST exempt/incl. GST label, and CA disclaimer",
+     6, 4, 5, None, 6, 1, 1, None, None],
+
+    # 49. Licence Holder Unknown
+    [49, "Statutory Licence Governance", "Regulatory inspection fails to identify licence holder or responsible person", "Compliance penalty during NABH/CEA inspection",
+     "Licences lacked legal holder, contact, and inspection pack", "hospital_licenses stores holder_name, responsible_role, authority_contact + printable A4 Inspection Pack",
+     7, 4, 5, None, 7, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")

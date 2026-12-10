@@ -1,6 +1,6 @@
 # HMS Data Dictionary
 
-Generated automatically from the live SQLite schema (`113` tables) via `scripts/gen_data_dictionary.py`.
+Generated automatically from the live SQLite schema (`115` tables) via `scripts/gen_data_dictionary.py`.
 
 ## Mapping to the Guideline's 23 Core Entities
 
@@ -835,6 +835,8 @@ Operational HMS domain table.
 | `note` | `TEXT` | - | NO | `'verify with a chartered accountant'` |
 | `updated_by` | `TEXT` | - | YES | `'system'` |
 | `updated_at` | `TEXT` | - | NO | `-` |
+| `effective_from` | `TEXT` | - | YES | `-` |
+| `notes` | `TEXT` | - | YES | `-` |
 
 ### `health_packages`
 Bundled preventive/OPD health checkup packages.
@@ -868,6 +870,10 @@ Operational HMS domain table.
 | `updated_by` | `TEXT` | - | YES | `-` |
 | `created_at` | `TEXT` | - | YES | `-` |
 | `updated_at` | `TEXT` | - | YES | `-` |
+| `holder_name` | `TEXT` | - | YES | `-` |
+| `responsible_user_id` | `INTEGER` | - | YES | `-` |
+| `responsible_role` | `TEXT` | - | YES | `-` |
+| `authority_contact` | `TEXT` | - | YES | `-` |
 
 ### `hospital_profile`
 Operational HMS domain table.
@@ -887,6 +893,7 @@ Operational HMS domain table.
 | `gstin` | `TEXT` | - | YES | `NULL` |
 | `pan` | `TEXT` | - | YES | `NULL` |
 | `state_code` | `TEXT` | - | YES | `NULL` |
+| `discounts_enabled` | `INTEGER` | - | NO | `1` |
 
 ### `housekeeping_tasks`
 Operational HMS domain table.
@@ -1704,6 +1711,43 @@ Applied idempotent database migration versions.
 | `version` | `INTEGER` | PK | YES | `-` |
 | `name` | `TEXT` | - | NO | `-` |
 | `applied_at` | `TEXT` | - | NO | `-` |
+
+### `scheme_entitlement_usage`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `usage_id` | `INTEGER` | PK | YES | `-` |
+| `rule_id` | `INTEGER` | FK -> `scheme_package_rules.rule_id` | NO | `-` |
+| `patient_id` | `INTEGER` | FK -> `patients.patient_id` | NO | `-` |
+| `package_id` | `INTEGER` | FK -> `health_packages.package_id` | NO | `-` |
+| `bill_id` | `INTEGER` | FK -> `bills.bill_id` | YES | `-` |
+| `used_on` | `TEXT` | - | NO | `-` |
+| `override_reason` | `TEXT` | - | YES | `-` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `created_at` | `TEXT` | - | YES | `-` |
+
+### `scheme_package_rules`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `rule_id` | `INTEGER` | PK | YES | `-` |
+| `coverage_type` | `TEXT` | - | NO | `-` |
+| `provider_name` | `TEXT` | - | YES | `-` |
+| `package_id` | `INTEGER` | FK -> `health_packages.package_id` | NO | `-` |
+| `coverage_mode` | `TEXT` | - | NO | `-` |
+| `coverage_value` | `REAL` | - | NO | `0` |
+| `annual_limit_count` | `INTEGER` | - | NO | `1` |
+| `min_age` | `INTEGER` | - | YES | `-` |
+| `max_age` | `INTEGER` | - | YES | `-` |
+| `requires_preauth` | `INTEGER` | - | NO | `0` |
+| `valid_from` | `TEXT` | - | YES | `-` |
+| `valid_to` | `TEXT` | - | YES | `-` |
+| `active` | `INTEGER` | - | NO | `1` |
+| `note` | `TEXT` | - | YES | `-` |
+| `created_by` | `TEXT` | - | YES | `-` |
+| `created_at` | `TEXT` | - | YES | `-` |
 
 ### `security_gate_log`
 Operational HMS domain table.

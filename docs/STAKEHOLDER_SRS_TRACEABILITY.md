@@ -183,6 +183,8 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-INT-005** | Ward Manager, Nurse, Receptionist | Bed Concurrency Lock & Status History Audit | `admissions`, `room_status_history`, `admission_status_history` | `POST /admissions`, `PUT /wards/beds/<id>/status` | `scripts/smoke_check.py` (AdminExt 4, 5) | **PASS** |
 | **SR-EQ-001** | Store Manager, Biomedical Engineer | Equipment PO, Delayed Flag, GRN & Commissioning | `equipment_purchase_orders`, `equipment_receipts`, `biomedical_equipment` | `POST /equipment-flow/pos`, `POST /equipment-flow/pos/<id>/receive` | `scripts/smoke_check.py` (EquipFlow 1, 2, 5) | **PASS** |
 | **SR-EQ-002** | Nurse, Ward/OT Manager, Biomed | Equipment Desk Issue/Return, Open-Issue Lock & Timeline | `equipment_movements`, `facility_tickets` | `POST /equipment-flow/issue`, `POST /equipment-flow/return` | `scripts/smoke_check.py` (EquipFlow 3, 4, 6) | **PASS** |
+| **SR-POL-001** | Finance Admin, TPA Desk, Cashier, Receptionist | Scheme Package Eligibility, GST Policy & Discount Switch | `scheme_package_rules`, `scheme_entitlement_usage`, `hospital_profile` | `GET /health-packages/<id>/eligibility`, `PUT /settings/discounts` | `scripts/smoke_check.py` (PolicyExt 1..4, 6) | **PASS** |
+| **SR-ADM-005** | Hospital Admin, Compliance Officer, Owner | Licence Holder/Contact, Document View & A4 Inspection Pack | `hospital_licenses`, `biomedical_equipment` | `GET /licences/inspection-pack`, Ctrl+K | `scripts/smoke_check.py` (PolicyExt 5) | **PASS** |
 
 ---
 

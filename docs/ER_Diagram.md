@@ -301,4 +301,22 @@ erDiagram
         datetime moved_at
         datetime returned_at
     }
+    HEALTH_PACKAGES ||--o{ SCHEME_PACKAGE_RULES : "covered_by"
+    SCHEME_PACKAGE_RULES ||--o{ SCHEME_ENTITLEMENT_USAGE : "tracks"
+    SCHEME_PACKAGE_RULES {
+        int rule_id PK
+        string coverage_type
+        int package_id FK
+        string coverage_mode
+        float coverage_value
+        int annual_limit_count
+    }
+    SCHEME_ENTITLEMENT_USAGE {
+        int usage_id PK
+        int rule_id FK
+        int patient_id FK
+        int package_id FK
+        int bill_id FK
+        date used_on
+    }
 ```

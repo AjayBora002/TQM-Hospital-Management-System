@@ -76,6 +76,11 @@ Formula-driven metrics: $\text{Pre-RPN} = S \times O \times D$, $\text{Post-RPN}
 | 42 | Equipment not returned or double-issued | 175 | Medium |
 | 43 | Short or damaged delivery / damaged return re-issued | 160 | Medium |
 | 44 | Delayed equipment supplier delivery unnoticed | 150 | Medium |
+| 45 | Duplicate free annual health checkup claimed | 140 | Medium |
+| 46 | Wrong scheme eligibility rule applied to package | 140 | Medium |
+| 47 | Discount applied when hospital discounts disabled | 120 | Medium |
+| 48 | Wrong GST exempt/inclusive price quoted | 120 | Medium |
+| 49 | Statutory licence legal holder/responsible person unknown | 140 | Medium |
 
 ## Post-Mitigation Summary
 
