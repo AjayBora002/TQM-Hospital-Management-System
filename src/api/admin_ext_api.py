@@ -250,3 +250,136 @@ def record_equipment_calibration(equip_id):
     except ValidationError as e:
         code = 404 if "not found" in e.message.lower() else 400
         return jsonify({"error": e.message, "field": e.field}), code
+
+
+# ==============================================================================
+# 4. EQUIPMENT LIFECYCLE, PO/GRN, COMMISSIONING & MOVEMENTS
+# ==============================================================================
+
+from models import equipment_flow as eq_flow
+from utils.exception_handler import ConflictError
+
+
+@admin_ext_bp.route("/equipment-flow/locations", methods=["GET"])
+@require_any_permission("support.equipment.procure", "support.equipment.manage", "support.equipment.issue", "support.equipment.view")
+def list_equipment_locations():
+    return jsonify({"locations": eq_flow.list_equipment_locations()}), 200
+
+
+@admin_ext_bp.route("/equipment-flow/pos", methods=["GET"])
+@require_any_permission("support.equipment.procure", "support.equipment.manage", "support.equipment.view")
+def list_equipment_pos():
+    return jsonify({"purchase_orders": eq_flow.list_equipment_pos()}), 200
+
+
+@admin_ext_bp.route("/equipment-flow/pos", methods=["POST"])
+@require_permission("support.equipment.procure")
+def create_equipment_po():
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "store_mgr")
+    try:
+        po = eq_flow.create_equipment_po(data, actor)
+        return jsonify(po), 201
+    except ValidationError as e:
+        return jsonify({"error": e.message, "field": e.field}), 400
+
+
+@admin_ext_bp.route("/equipment-flow/pos/<int:po_id>/receive", methods=["POST"])
+@require_permission("support.equipment.procure")
+def receive_equipment_po(po_id):
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "store_mgr")
+    try:
+        res = eq_flow.receive_equipment_po(po_id, data, actor)
+        return jsonify(res), 201
+    except ValidationError as e:
+        code = 404 if "not found" in e.message.lower() else 400
+        return jsonify({"error": e.message, "field": e.field}), code
+
+
+@admin_ext_bp.route("/equipment-flow/<int:equip_id>/commission", methods=["POST"])
+@require_permission("support.equipment.manage")
+def commission_equipment(equip_id):
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "biomed_eng")
+    try:
+        res = eq_flow.commission_equipment(equip_id, data, actor)
+        return jsonify(res), 200
+    except ValidationError as e:
+        code = 404 if "not found" in e.message.lower() else 400
+        return jsonify({"error": e.message, "field": e.field}), code
+
+
+@admin_ext_bp.route("/equipment-flow/issue", methods=["POST"])
+@require_permission("support.equipment.issue")
+def issue_equipment():
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "nurse")
+    is_biomed = has_permission(session.get("role", ""), "support.equipment.manage")
+    try:
+        res = eq_flow.issue_equipment(data, actor, is_biomed=is_biomed)
+        return jsonify(res), 201
+    except ConflictError as e:
+        return jsonify({"error": e.message, "field": e.field}), 409
+    except ValidationError as e:
+        return jsonify({"error": e.message, "field": e.field}), 400
+
+
+@admin_ext_bp.route("/equipment-flow/return", methods=["POST"])
+@require_permission("support.equipment.issue")
+def return_equipment():
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "nurse")
+    try:
+        res = eq_flow.return_equipment(data, actor)
+        return jsonify(res), 200
+    except ValidationError as e:
+        return jsonify({"error": e.message, "field": e.field}), 400
+
+
+@admin_ext_bp.route("/equipment-flow/transfer", methods=["POST"])
+@require_any_permission("support.equipment.manage", "support.equipment.issue")
+def transfer_equipment():
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "biomed_eng")
+    try:
+        res = eq_flow.transfer_equipment(data, actor)
+        return jsonify(res), 200
+    except ValidationError as e:
+        return jsonify({"error": e.message, "field": e.field}), 400
+
+
+@admin_ext_bp.route("/equipment-flow/stock", methods=["GET"])
+@require_any_permission("support.equipment.manage", "support.equipment.procure", "support.equipment.view")
+def get_equipment_stock():
+    search = request.args.get("search", "")
+    return jsonify(eq_flow.get_equipment_stock_summary(search=search)), 200
+
+
+@admin_ext_bp.route("/equipment-flow/desk/available", methods=["GET"])
+@require_permission("support.equipment.issue")
+def get_equipment_desk_available():
+    search = request.args.get("search", "")
+    return jsonify({"available": eq_flow.list_available_for_desk(search=search)}), 200
+
+
+@admin_ext_bp.route("/equipment-flow/open-issues", methods=["GET"])
+@require_any_permission("support.equipment.issue", "support.equipment.manage", "support.equipment.view")
+def get_equipment_open_issues():
+    return jsonify({"open_issues": eq_flow.list_open_issues()}), 200
+
+
+@admin_ext_bp.route("/equipment-flow/<int:equip_id>/timeline", methods=["GET"])
+@require_any_permission("support.equipment.manage", "support.equipment.view", "support.equipment.procure")
+def get_equipment_timeline(equip_id):
+    tl = eq_flow.get_equipment_timeline(equip_id)
+    if not tl:
+        return jsonify({"error": "Equipment not found"}), 404
+    return jsonify(tl), 200
+
+
+@admin_ext_bp.route("/equipment-flow/lifecycle-alerts", methods=["GET"])
+@require_any_permission("support.equipment.manage", "support.equipment.procure", "support.equipment.issue", "support.equipment.view")
+def get_equipment_lifecycle_alerts():
+    notify = request.args.get("notify", "1") in ("1", "true", "yes")
+    return jsonify(eq_flow.check_equipment_lifecycle_alerts(create_notifications=notify)), 200

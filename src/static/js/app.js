@@ -224,6 +224,9 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'quality-goals') window.hmsLoadQualityGoals && window.hmsLoadQualityGoals();
     if (tabId === 'licences') window.hmsLoadLicences && window.hmsLoadLicences();
     if (tabId === 'equipment') window.hmsLoadEquipmentRegister && window.hmsLoadEquipmentRegister();
+    if (tabId === 'equipment-incoming') window.hmsLoadEquipmentIncoming && window.hmsLoadEquipmentIncoming();
+    if (tabId === 'equipment-stock') window.hmsLoadEquipmentStock && window.hmsLoadEquipmentStock();
+    if (tabId === 'equipment-desk') window.hmsLoadEquipmentDesk && window.hmsLoadEquipmentDesk();
     if (tabId === 'tariffs') window.hmsLoadMasters && window.hmsLoadMasters();
     if (tabId === 'emr') { window.hmsInitEmrConsultation && window.hmsInitEmrConsultation(); }
     if (tabId === 'departments') { loadDepartments(); loadSpecializedDoctors(); }
@@ -905,6 +908,10 @@ function renderRoleSpecificDashboard(container, stats) {
         if (w.critical_equipment_out) {
             const ce = w.critical_equipment_out;
             extraBanner += `<div class="card" style="margin-bottom:12px; padding:12px 16px; border-left:4px solid ${ce.count > 0 ? 'var(--danger, #b3261e)' : 'var(--primary, #0e4a47)'};"><strong>Critical Equipment Out of Service:</strong> ${ce.count || 0}</div>`;
+        }
+        if (w.equipment_lifecycle_alerts) {
+            const ea = w.equipment_lifecycle_alerts;
+            extraBanner += `<div class="card" style="margin-bottom:12px; padding:12px 16px; border-left:4px solid ${(ea.delayed_pos > 0 || ea.overdue_returns > 0) ? 'var(--warning, #9a5b13)' : 'var(--primary, #0e4a47)'};"><strong>Equipment Lifecycle Alerts:</strong> ${ea.delayed_pos || 0} delayed PO(s), ${ea.overdue_returns || 0} overdue return(s)</div>`;
         }
         container.innerHTML = `
             ${extraBanner}
@@ -2311,7 +2318,10 @@ const TAB_REQUIRED_FINE_PERMS = {
     'nurse-assignments': ['people.nurse_assignment.manage'],
     'quality-goals': ['quality.goal.manage', 'quality.goal.view'],
     'licences': ['admin.licence.manage', 'admin.licence.view'],
-    'equipment': ['support.equipment.manage', 'support.equipment.view']
+    'equipment': ['support.equipment.manage', 'support.equipment.view'],
+    'equipment-incoming': ['support.equipment.procure'],
+    'equipment-stock': ['support.equipment.manage', 'support.equipment.procure', 'support.equipment.view'],
+    'equipment-desk': ['support.equipment.issue']
 };
 
 function isTabPermittedByFinePerms(tab) {
@@ -8309,5 +8319,229 @@ window.hmsChangeEquipmentStatus = async function(equipId) {
         showToast('Equipment status updated', 'success');
         window.hmsViewEquipment(equipId);
         window.hmsLoadEquipmentRegister();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+
+// ==============================================================================
+// EQUIPMENT LIFECYCLE: INCOMING PO/GRN, STOCK, DESK & TIMELINE
+// ==============================================================================
+
+window.hmsLoadEquipmentIncoming = async function() {
+    const tbody = document.getElementById('eq-po-tbody');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/equipment-flow/pos');
+        if (!res.ok) { tbody.innerHTML = '<tr><td colspan="7">Unable to load purchase orders.</td></tr>'; return; }
+        const data = await res.json();
+        tbody.innerHTML = (data.purchase_orders || []).map(po => {
+            const cls = po.status === 'Received' ? 'badge-success' : (po.status === 'Delayed' ? 'badge-danger' : 'badge-warning');
+            const itemsTxt = (po.items || []).map(i => `${escapeHtml(i.equipment_name)} (${i.quantity_received}/${i.quantity_ordered})`).join(', ');
+            const canRec = po.status !== 'Received' && po.status !== 'Cancelled';
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(po.po_no)}</strong></td>
+                    <td>${escapeHtml(po.supplier_name)}</td>
+                    <td>${escapeHtml(po.order_date)}</td>
+                    <td>${escapeHtml(po.expected_delivery_date)}</td>
+                    <td>${itemsTxt || '-'}</td>
+                    <td><span class="badge ${cls}">${escapeHtml(po.status)}</span></td>
+                    <td>${canRec ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsReceiveEquipmentPo(${po.po_id})">Receive (GRN)</button>` : '-'}</td>
+                </tr>
+            `;
+        }).join('') || '<tr><td colspan="7">No equipment purchase orders yet.</td></tr>';
+    } catch (_) {}
+};
+
+window.hmsOpenEquipmentPoModal = async function() {
+    const supplier_name = prompt('Supplier Name:');
+    if (!supplier_name) return;
+    const equipment_name = prompt('Equipment Name:');
+    if (!equipment_name) return;
+    const category = prompt('Category (Imaging, Life support, Lab analyser, OT, Monitoring, Dialysis, Other):', 'Monitoring') || 'Other';
+    const quantity_ordered = parseInt(prompt('Quantity:', '2') || '1', 10);
+    const unit_cost = parseFloat(prompt('Unit Cost (INR):', '25000') || '0');
+    const expected_delivery_date = prompt('Expected Delivery Date (YYYY-MM-DD):', new Date(Date.now() + 7*86400000).toISOString().slice(0,10));
+    if (!expected_delivery_date) return;
+    try {
+        const res = await fetch('/api/equipment/pos', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ supplier_name, expected_delivery_date, items: [{ equipment_name, category, quantity_ordered, unit_cost }] })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to create PO', 'error'); return; }
+        showToast(`PO ${data.po_no} created`, 'success');
+        window.hmsLoadEquipmentIncoming();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsReceiveEquipmentPo = async function(poId) {
+    try {
+        const posRes = await fetch('/api/equipment-flow/pos');
+        const posData = await posRes.json();
+        const po = (posData.purchase_orders || []).find(p => p.po_id === poId);
+        if (!po) return;
+        const firstPending = (po.items || []).find(i => i.quantity_received < i.quantity_ordered);
+        if (!firstPending) { showToast('All items already received', 'info'); return; }
+        const rem = firstPending.quantity_ordered - firstPending.quantity_received;
+        const qty = parseInt(prompt(`Receive qty for ${firstPending.equipment_name} (remaining ${rem}):`, String(rem)) || '0', 10);
+        if (qty <= 0) return;
+        const challan_no = prompt('Challan / Invoice No:', 'CH-001') || '';
+        const res = await fetch(`/api/equipment-flow/pos/${poId}/receive`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ challan_no, condition: 'OK', items: [{ po_item_id: firstPending.item_id, qty_received: qty }] })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'GRN failed', 'error'); return; }
+        showToast(`GRN #${data.grn_id} recorded (${(data.created_equipment_ids || []).length} unit(s))`, 'success');
+        window.hmsLoadEquipmentIncoming();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsLoadEquipmentStock = async function() {
+    const cards = document.getElementById('eq-stock-cards');
+    const bTb = document.getElementById('eq-stock-breakdown-tbody');
+    const iTb = document.getElementById('eq-stock-items-tbody');
+    if (!iTb) return;
+    const search = document.getElementById('eq-stock-search')?.value || '';
+    try {
+        const res = await fetch('/api/equipment-flow/stock?search=' + encodeURIComponent(search));
+        if (!res.ok) return;
+        const data = await res.json();
+        if (cards) {
+            cards.innerHTML = `
+                <div class="stat-card"><div class="stat-label">In Store Now</div><div class="stat-value">${data.in_store_now || 0}</div></div>
+                <div class="stat-card"><div class="stat-label">In Use Now</div><div class="stat-value">${data.in_use_now || 0}</div></div>
+                <div class="stat-card"><div class="stat-label">Total Units</div><div class="stat-value">${(data.items || []).length}</div></div>
+            `;
+        }
+        if (bTb) {
+            bTb.innerHTML = (data.breakdown || []).map(r => `<tr><td>${escapeHtml(r.category)}</td><td>${escapeHtml(r.status)}</td><td>${escapeHtml(r.location_name || '-')}</td><td><strong>${r.cnt}</strong></td></tr>`).join('') || '<tr><td colspan="4">No stock data.</td></tr>';
+        }
+        iTb.innerHTML = (data.items || []).map(e => `
+            <tr>
+                <td><code>${escapeHtml(e.asset_tag || '')}</code></td>
+                <td><strong>${escapeHtml(e.equipment_name)}</strong></td>
+                <td>${escapeHtml(e.location_name || e.location || '-')}</td>
+                <td><span class="badge ${e.commissioning_status === 'Accepted' ? 'badge-success' : 'badge-warning'}">${escapeHtml(e.commissioning_status || 'Accepted')}</span></td>
+                <td>${escapeHtml(e.status)}</td>
+                <td style="white-space:nowrap;">
+                    ${e.commissioning_status !== 'Accepted' ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsCommissionEquipment(${e.equip_id})">Accept</button>` : ''}
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsViewEquipmentTimeline(${e.equip_id})">Timeline</button>
+                </td>
+            </tr>
+        `).join('') || '<tr><td colspan="6">No equipment found.</td></tr>';
+    } catch (_) {}
+};
+
+window.hmsCommissionEquipment = async function(equipId) {
+    try {
+        const res = await fetch(`/api/equipment-flow/${equipId}/commission`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ commissioning_status: 'Accepted' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Commissioning failed', 'error'); return; }
+        showToast('Equipment commissioned & accepted', 'success');
+        window.hmsLoadEquipmentStock();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsViewEquipmentTimeline = async function(equipId) {
+    const drawer = document.getElementById('eq-timeline-drawer');
+    const title = document.getElementById('eq-timeline-title');
+    const body = document.getElementById('eq-timeline-body');
+    if (!drawer || !body) return;
+    try {
+        const res = await fetch(`/api/equipment-flow/${equipId}/timeline`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const eq = data.equipment || {};
+        if (title) title.textContent = `Timeline: ${eq.asset_tag || ''} — ${eq.equipment_name || ''}`;
+        body.innerHTML = `<ul>${(data.timeline || []).map(ev => `<li><strong>${escapeHtml(ev.timestamp || '')}</strong> · ${escapeHtml(ev.event)} — ${escapeHtml(ev.details || '')} <em>(${escapeHtml(ev.actor || '')})</em></li>`).join('') || '<li>No lifecycle events yet.</li>'}</ul>`;
+        drawer.style.display = 'block';
+    } catch (_) {}
+};
+
+window.hmsLoadEquipmentDesk = async function() {
+    const locSel = document.getElementById('eq-desk-loc');
+    const openTb = document.getElementById('eq-open-issues-tbody');
+    const availTb = document.getElementById('eq-desk-avail-tbody');
+    if (!openTb || !availTb) return;
+    try {
+        const [locRes, openRes, avRes] = await Promise.all([
+            fetch('/api/equipment-flow/locations'),
+            fetch('/api/equipment-flow/open-issues'),
+            fetch('/api/equipment-flow/desk/available')
+        ]);
+        if (locRes.ok && locSel && locSel.options.length === 0) {
+            const ld = await locRes.json();
+            locSel.innerHTML = (ld.locations || []).map(l => `<option value="${l.location_id}">${escapeHtml(l.name)} (${escapeHtml(l.location_type)})</option>`).join('');
+        }
+        if (openRes.ok) {
+            const od = await openRes.json();
+            openTb.innerHTML = (od.open_issues || []).map(o => `
+                <tr style="${o.is_overdue ? 'background:rgba(179,38,30,0.08);' : ''}">
+                    <td><code>${escapeHtml(o.asset_tag)}</code></td>
+                    <td>${escapeHtml(o.equipment_name)}</td>
+                    <td>${escapeHtml(o.to_location_name || '-')}</td>
+                    <td>${escapeHtml(o.moved_by)}</td>
+                    <td>${escapeHtml(o.expected_return_at || '-')}</td>
+                    <td>${o.is_overdue ? '<span class="badge badge-danger">Overdue</span>' : '<span class="badge badge-info">In use</span>'}</td>
+                    <td><button type="button" class="btn btn-sm btn-secondary" onclick="document.getElementById('eq-desk-tag').value='${escapeHtml(o.asset_tag)}'; window.hmsDeskReturnTag()">Return</button></td>
+                </tr>
+            `).join('') || '<tr><td colspan="7">No open issues.</td></tr>';
+        }
+        if (avRes.ok) {
+            const ad = await avRes.json();
+            availTb.innerHTML = (ad.available || []).map(a => `
+                <tr>
+                    <td><code>${escapeHtml(a.asset_tag || '')}</code></td>
+                    <td><strong>${escapeHtml(a.equipment_name)}</strong></td>
+                    <td>${escapeHtml(a.category || 'Other')}</td>
+                    <td>${escapeHtml(a.location_name || a.location || '-')}</td>
+                    <td>${a.calibration_overdue ? '<span class="badge badge-danger">Overdue</span>' : '<span class="badge badge-success">OK</span>'}</td>
+                    <td><button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('eq-desk-tag').value='${escapeHtml(a.asset_tag || '')}'; window.hmsDeskIssueTag()">Issue</button></td>
+                </tr>
+            `).join('') || '<tr><td colspan="6">No available equipment in store.</td></tr>';
+        }
+    } catch (_) {}
+};
+
+window.hmsDeskIssueTag = async function() {
+    const asset_tag = document.getElementById('eq-desk-tag')?.value?.trim();
+    const to_location_id = document.getElementById('eq-desk-loc')?.value;
+    const purpose = document.getElementById('eq-desk-purpose')?.value?.trim() || 'Clinical use';
+    if (!asset_tag || !to_location_id) { showToast('Enter asset tag and target location', 'error'); return; }
+    try {
+        const res = await fetch('/api/equipment-flow/issue', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ asset_tag, to_location_id: parseInt(to_location_id, 10), purpose })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Issue failed', 'error'); return; }
+        showToast(`Issued ${data.asset_tag} to ${data.location}`, 'success');
+        window.hmsLoadEquipmentDesk();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsDeskReturnTag = async function() {
+    const asset_tag = document.getElementById('eq-desk-tag')?.value?.trim();
+    if (!asset_tag) { showToast('Enter asset tag to return', 'error'); return; }
+    const condition_in = prompt('Return condition (Good / Damaged):', 'Good') || 'Good';
+    try {
+        const res = await fetch('/api/equipment-flow/return', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ asset_tag, condition_in })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Return failed', 'error'); return; }
+        showToast(`Returned ${data.asset_tag} (${data.status})`, 'success');
+        window.hmsLoadEquipmentDesk();
     } catch (_) { showToast('Network error', 'error'); }
 };

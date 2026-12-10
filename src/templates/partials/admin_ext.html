@@ -155,3 +155,114 @@
                 <div id="eq-drawer-body"></div>
             </div>
         </section>
+
+        <!-- ================= INCOMING EQUIPMENT (PO & GRN) TAB ================= -->
+        <section id="tab-equipment-incoming" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Incoming Equipment (PO &amp; Receiving)</h2>
+                    <p class="module-subtitle">Track equipment purchase orders, delayed deliveries, and Goods Receipt Notes (GRN)</p>
+                </div>
+                <div class="page-header-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="window.hmsLoadEquipmentIncoming && window.hmsLoadEquipmentIncoming()">Refresh</button>
+                    <button class="btn btn-primary btn-sm" onclick="window.hmsOpenEquipmentPoModal && window.hmsOpenEquipmentPoModal()">+ New Equipment PO</button>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="table-header"><h3>Equipment Purchase Orders</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>PO No</th><th>Supplier</th><th>Order Date</th><th>Expected Date</th><th>Items</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody id="eq-po-tbody"><tr><td colspan="7">Loading POs...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= EQUIPMENT STOCK & TIMELINE TAB ================= -->
+        <section id="tab-equipment-stock" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Equipment Stock &amp; Lifecycle Timeline</h2>
+                    <p class="module-subtitle">Live stock by category, status &amp; location, commissioning status, and full per-asset timeline</p>
+                </div>
+                <div class="page-header-actions">
+                    <input type="text" id="eq-stock-search" class="form-control" placeholder="Search asset tag or name..." style="width:220px;" oninput="window.hmsLoadEquipmentStock && window.hmsLoadEquipmentStock()">
+                </div>
+            </div>
+            <div class="kpi-grid" id="eq-stock-cards" style="margin-bottom:16px;"></div>
+            <div class="table-card" style="margin-bottom:16px;">
+                <div class="table-header"><h3>Stock Breakdown (Category &times; Status &times; Location)</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Category</th><th>Status</th><th>Location</th><th>Count</th></tr></thead>
+                        <tbody id="eq-stock-breakdown-tbody"><tr><td colspan="4">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="table-header"><h3>Equipment Units</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Asset Tag</th><th>Name</th><th>Location</th><th>Commissioning</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody id="eq-stock-items-tbody"><tr><td colspan="6">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="eq-timeline-drawer" class="form-card" style="display:none; margin-top:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3 id="eq-timeline-title" style="margin:0;">Equipment Timeline</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="document.getElementById('eq-timeline-drawer').style.display='none'">Close</button>
+                </div>
+                <div id="eq-timeline-body"></div>
+            </div>
+        </section>
+
+        <!-- ================= EQUIPMENT DESK (ISSUE / RETURN / WHO HAS IT) TAB ================= -->
+        <section id="tab-equipment-desk" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Equipment Desk (Check Out / Check In)</h2>
+                    <p class="module-subtitle">Scan or enter asset tag to issue/return equipment and monitor who has it now</p>
+                </div>
+                <div class="page-header-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="window.hmsLoadEquipmentDesk && window.hmsLoadEquipmentDesk()">Refresh</button>
+                </div>
+            </div>
+            <div class="form-card" style="margin-bottom:16px;">
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+                    <div class="form-group" style="margin:0; min-width:180px;">
+                        <label for="eq-desk-tag">Asset Tag (Scanner / Manual)</label>
+                        <input type="text" id="eq-desk-tag" class="form-control" placeholder="e.g. AST-0001">
+                    </div>
+                    <div class="form-group" style="margin:0; min-width:180px;">
+                        <label for="eq-desk-loc">Target Location</label>
+                        <select id="eq-desk-loc" class="form-control"></select>
+                    </div>
+                    <div class="form-group" style="margin:0; min-width:180px;">
+                        <label for="eq-desk-purpose">Purpose / Notes</label>
+                        <input type="text" id="eq-desk-purpose" class="form-control" placeholder="e.g. ICU Bed 4">
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="window.hmsDeskIssueTag && window.hmsDeskIssueTag()">Check Out (Issue)</button>
+                    <button type="button" class="btn btn-secondary" onclick="window.hmsDeskReturnTag && window.hmsDeskReturnTag()">Check In (Return)</button>
+                </div>
+            </div>
+            <div class="table-card" style="margin-bottom:16px;">
+                <div class="table-header"><h3>Who Has It Now (Open Issues)</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Asset Tag</th><th>Equipment</th><th>Issued To</th><th>Moved By</th><th>Expected Return</th><th>Status</th><th>Action</th></tr></thead>
+                        <tbody id="eq-open-issues-tbody"><tr><td colspan="7">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="table-header"><h3>Available Equipment in Store</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Asset Tag</th><th>Equipment</th><th>Category</th><th>Location</th><th>Calibration</th><th>Action</th></tr></thead>
+                        <tbody id="eq-desk-avail-tbody"><tr><td colspan="6">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>

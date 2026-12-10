@@ -276,6 +276,7 @@ DASHBOARD_WIDGETS = {
         "ward_bed_occupancy",
         "pending_nursing_tasks",
         "medication_due",
+        "equipment_lifecycle_alerts",
     ],
     "Lab Technician": [
         "pending_samples",
@@ -330,6 +331,7 @@ DASHBOARD_WIDGETS = {
         "bed_turnaround",
         "recent_audit",
         "critical_equipment_out",
+        "equipment_lifecycle_alerts",
     ],
     "System Administrator": [
         "total_patients",
@@ -390,6 +392,10 @@ DASHBOARD_WIDGETS = {
     ],
     "Vendor Support": [
         "welcome_modules",
+    ],
+    "Biomedical Engineer": [
+        "welcome_modules",
+        "equipment_lifecycle_alerts",
     ],
     "Patient": [
         "my_upcoming_appointments",
@@ -684,7 +690,7 @@ COVERAGE_MAP = [
     {"area": "Medical Records & Certificates", "priority": "P2", "status": "Working", "evidence": "src/api/records_phase5_api.py (medical_certificates, mlc_records, medical_records)", "srs_ids": "SR-MRD-001", "note": "Medical/fitness certificates, MLC register, and MRD record indexing."},
     {"area": "Patient Portal & Telemedicine", "priority": "P2", "status": "Working", "evidence": "src/api/patient_portal_api.py, src/api/hospital_services_api.py", "srs_ids": "SR-RBAC-04", "note": "Patient portal cancel/reschedule/reports/pay works; telemedicine video link is simulated."},
     {"area": "Inventory & Procurement", "priority": "P3", "status": "Prototype", "evidence": "src/api/inventory_api.py (inventory_items, ward_requisitions)", "srs_ids": "SR-INV-001", "note": "General store catalog and ward issue requisitions; no full PO/GRN accounting."},
-    {"area": "Housekeeping, Laundry, CSSD, Biomedical & Facilities", "priority": "P3", "status": "Working", "evidence": "src/api/support_api.py, src/api/admin_ext_api.py, src/models/admin_ext.py (biomedical_equipment, equipment_maintenance_log, facility_tickets)", "srs_ids": "SR-SUP-001, SR-SUP-003", "note": "Operational support logs plus Biomedical Equipment Register with asset tags, calibration/AMC alerts, maintenance logs, and downtime KPI."},
+    {"area": "Housekeeping, Laundry, CSSD, Biomedical & Facilities", "priority": "P3", "status": "Working", "evidence": "src/api/support_api.py, src/api/admin_ext_api.py, src/models/admin_ext.py, src/models/equipment_flow.py (biomedical_equipment, equipment_locations, equipment_purchase_orders, equipment_receipts, equipment_movements, equipment_maintenance_log, facility_tickets)", "srs_ids": "SR-SUP-001, SR-SUP-003, SR-EQ-001, SR-EQ-002", "note": "Full equipment lifecycle: PO/GRN receiving, commissioning gate, nurse issue/return desk, open-issue lock, timeline, calibration/AMC/overdue alerts, and downtime KPI."},
     {"area": "Hospital Licences & Accreditation", "priority": "P2", "status": "Working", "evidence": "src/api/admin_ext_api.py, src/models/admin_ext.py (hospital_licenses)", "srs_ids": "SR-ADM-004", "note": "Tracks statutory/accreditation licences, 60/30/7-day expiry alerts, document uploads, and dashboard expiry counts."},
     {"area": "TQM Quality Goals", "priority": "P1", "status": "Working", "evidence": "src/api/admin_ext_api.py, src/models/admin_ext.py (quality_goals)", "srs_ids": "SR-QLT-008", "note": "Live KPI target-vs-actual tracking with FMEA/PDCA linkage and Q07 safety feature drilldowns."},
     {"area": "Diet & Nutrition", "priority": "P3", "status": "Prototype", "evidence": "src/api/support_api.py (diet_orders)", "srs_ids": "SR-SUP-002", "note": "Basic patient diet order and delivery acknowledgement."},

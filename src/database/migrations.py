@@ -1222,6 +1222,191 @@ def _mig_018_admin_integrity_extensions(conn):
                 conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {cname} TEXT")
 
 
+def _mig_019_equipment_lifecycle(conn):
+    """
+    Migration 19 (additive):
+    - equipment_locations (seeded synthetic stores/OT/ICU/ward/workshop/vendor)
+    - biomedical_equipment extended with current_location_id, commissioning_status, commissioned_on, commissioned_by, po_id, grn_id
+      and status CHECK widened to include 'In store' and 'In use'
+    - equipment_purchase_orders, equipment_po_items
+    - equipment_receipts, equipment_receipt_items
+    - equipment_movements + partial UNIQUE index idx_equip_one_open_issue
+    """
+    now_ts = _now()
+
+    # 1. equipment_locations
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS equipment_locations (
+            location_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+            name          TEXT NOT NULL UNIQUE,
+            location_type TEXT NOT NULL CHECK(location_type IN (
+                'Central Store','Biomedical Store','Ward Store','OT','ICU','Department','Workshop','Vendor Service'
+            )),
+            department_id INTEGER REFERENCES departments(department_id),
+            is_active     INTEGER NOT NULL DEFAULT 1
+        )
+    """)
+    seed_locs = [
+        ("Central Equipment Store", "Central Store", None),
+        ("Biomedical Engineering Store", "Biomedical Store", None),
+        ("Biomedical Calibration Workshop", "Workshop", None),
+        ("General Ward Store", "Ward Store", None),
+        ("Main Operation Theatre", "OT", None),
+        ("Intensive Care Unit (ICU)", "ICU", None),
+        ("OPD Clinical Department", "Department", None),
+        ("External Vendor Service Center", "Vendor Service", None),
+    ]
+    for lname, ltype, did in seed_locs:
+        conn.execute(
+            "INSERT OR IGNORE INTO equipment_locations (name, location_type, department_id, is_active) VALUES (?,?,?,1)",
+            (lname, ltype, did),
+        )
+
+    bio_store = conn.execute(
+        "SELECT location_id FROM equipment_locations WHERE location_type = 'Biomedical Store' LIMIT 1"
+    ).fetchone()
+    default_loc_id = bio_store["location_id"] if bio_store else 1
+
+    # 2. Rebuild biomedical_equipment idempotently if current_location_id missing
+    bio_cols = {r["name"] for r in conn.execute("PRAGMA table_info(biomedical_equipment)").fetchall()}
+    if "current_location_id" not in bio_cols:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS biomedical_equipment_v19 (
+                equip_id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+                equipment_name            TEXT NOT NULL,
+                model                     TEXT NOT NULL,
+                serial_number             TEXT NOT NULL UNIQUE,
+                department_id             INTEGER,
+                location                  TEXT NOT NULL,
+                status                    TEXT NOT NULL DEFAULT 'In store' CHECK(status IN (
+                    'Operational','Under Maintenance','Calibrated','Breakdown','Decommissioned',
+                    'In service','Under maintenance','Out of service','Condemned','In store','In use'
+                )),
+                last_service_date         TEXT,
+                next_service_date         TEXT,
+                calibration_due           TEXT,
+                vendor_contact            TEXT,
+                asset_tag                 TEXT,
+                category                  TEXT NOT NULL DEFAULT 'Other' CHECK(category IN ('Imaging','Life support','Lab analyser','OT','Monitoring','Dialysis','Other')),
+                make                      TEXT,
+                serial_no                 TEXT,
+                purchase_date             TEXT,
+                purchase_cost             REAL DEFAULT 0,
+                vendor                    TEXT,
+                warranty_expiry           TEXT,
+                amc_vendor                TEXT,
+                amc_expiry                TEXT,
+                calibration_interval_days INTEGER DEFAULT 365,
+                last_calibrated_on        TEXT,
+                next_calibration_due      TEXT,
+                criticality               TEXT NOT NULL DEFAULT 'Medium' CHECK(criticality IN ('Low','Medium','High','Critical')),
+                current_location_id       INTEGER REFERENCES equipment_locations(location_id),
+                commissioning_status      TEXT NOT NULL DEFAULT 'Accepted' CHECK(commissioning_status IN ('Pending','Installed','Accepted')),
+                commissioned_on           TEXT,
+                commissioned_by           TEXT,
+                po_id                     INTEGER,
+                grn_id                    INTEGER
+            )
+        """)
+        conn.execute(f"""
+            INSERT INTO biomedical_equipment_v19
+                (equip_id, equipment_name, model, serial_number, department_id, location, status,
+                 last_service_date, next_service_date, calibration_due, vendor_contact,
+                 asset_tag, category, make, serial_no, purchase_date, purchase_cost, vendor,
+                 warranty_expiry, amc_vendor, amc_expiry, calibration_interval_days,
+                 last_calibrated_on, next_calibration_due, criticality,
+                 current_location_id, commissioning_status, commissioned_on, commissioned_by)
+            SELECT equip_id, equipment_name, model, serial_number, department_id, location, status,
+                   last_service_date, next_service_date, calibration_due, vendor_contact,
+                   asset_tag, category, make, serial_no, purchase_date, purchase_cost, vendor,
+                   warranty_expiry, amc_vendor, amc_expiry, calibration_interval_days,
+                   last_calibrated_on, next_calibration_due, criticality,
+                   {int(default_loc_id)}, 'Accepted', COALESCE(last_calibrated_on, ?), 'system_migration'
+            FROM biomedical_equipment
+        """, (now_ts[:10],))
+        conn.execute("DROP TABLE biomedical_equipment")
+        conn.execute("ALTER TABLE biomedical_equipment_v19 RENAME TO biomedical_equipment")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_biomedical_asset_tag ON biomedical_equipment(asset_tag) WHERE asset_tag IS NOT NULL")
+
+    # 3. Equipment Purchase Orders & Items (separate from medicine purchase_orders)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS equipment_purchase_orders (
+            po_id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+            po_no                  TEXT NOT NULL UNIQUE,
+            supplier_name          TEXT NOT NULL,
+            order_date             TEXT NOT NULL,
+            expected_delivery_date TEXT NOT NULL,
+            status                 TEXT NOT NULL DEFAULT 'Ordered' CHECK(status IN ('Ordered','Partially Received','Received','Delayed','Cancelled')),
+            ordered_by             TEXT NOT NULL,
+            notes                  TEXT,
+            created_at             TEXT,
+            updated_at             TEXT
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS equipment_po_items (
+            item_id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+            po_id                     INTEGER NOT NULL REFERENCES equipment_purchase_orders(po_id),
+            equipment_name            TEXT NOT NULL,
+            category                  TEXT NOT NULL DEFAULT 'Other' CHECK(category IN ('Imaging','Life support','Lab analyser','OT','Monitoring','Dialysis','Other')),
+            quantity_ordered          INTEGER NOT NULL,
+            quantity_received         INTEGER NOT NULL DEFAULT 0,
+            unit_cost                 REAL NOT NULL DEFAULT 0,
+            calibration_interval_days INTEGER
+        )
+    """)
+
+    # 4. Receiving (GRN)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS equipment_receipts (
+            grn_id                INTEGER PRIMARY KEY AUTOINCREMENT,
+            po_id                 INTEGER NOT NULL REFERENCES equipment_purchase_orders(po_id),
+            received_on           TEXT NOT NULL,
+            received_by           TEXT NOT NULL,
+            supplier_invoice_no   TEXT,
+            challan_no            TEXT,
+            condition             TEXT NOT NULL DEFAULT 'OK' CHECK(condition IN ('OK','Damaged','Short')),
+            notes                 TEXT,
+            receiving_location_id INTEGER REFERENCES equipment_locations(location_id),
+            created_at            TEXT
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS equipment_receipt_items (
+            receipt_item_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            grn_id          INTEGER NOT NULL REFERENCES equipment_receipts(grn_id),
+            po_item_id      INTEGER NOT NULL REFERENCES equipment_po_items(item_id),
+            qty_received    INTEGER NOT NULL,
+            serial_numbers  TEXT
+        )
+    """)
+
+    # 5. Equipment Movements
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS equipment_movements (
+            move_id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            equipment_id       INTEGER NOT NULL REFERENCES biomedical_equipment(equip_id),
+            movement_type      TEXT NOT NULL CHECK(movement_type IN ('Issue','Return','Transfer','To service','From service')),
+            from_location_id   INTEGER REFERENCES equipment_locations(location_id),
+            to_location_id     INTEGER REFERENCES equipment_locations(location_id),
+            moved_by           TEXT NOT NULL,
+            received_by        TEXT,
+            moved_at           TEXT NOT NULL,
+            expected_return_at TEXT,
+            returned_at        TEXT,
+            purpose            TEXT,
+            patient_id         INTEGER REFERENCES patients(patient_id),
+            condition_out      TEXT,
+            condition_in       TEXT,
+            notes              TEXT
+        )
+    """)
+    conn.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_equip_one_open_issue
+        ON equipment_movements(equipment_id) WHERE movement_type = 'Issue' AND returned_at IS NULL
+    """)
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -1241,6 +1426,7 @@ MIGRATIONS = [
     (16, "016_bed_turnaround_timestamps", _mig_016_bed_turnaround_timestamps),
     (17, "017_billing_extensions", _mig_017_billing_extensions),
     (18, "018_admin_integrity_extensions", _mig_018_admin_integrity_extensions),
+    (19, "019_equipment_lifecycle", _mig_019_equipment_lifecycle),
 ]
 
 

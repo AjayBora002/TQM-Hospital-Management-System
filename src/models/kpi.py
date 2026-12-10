@@ -440,6 +440,60 @@ def get_equipment_downtime_kpi(threshold_hours: float = 24.0):
         conn.close()
 
 
+def get_supplier_on_time_delivery_kpi(threshold_pct: float = 85.0):
+    """Computes Supplier On-Time Delivery % from equipment_purchase_orders and equipment_receipts."""
+    conn = get_connection()
+    try:
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "equipment_purchase_orders" not in tbls:
+            return {"name": "Supplier On-Time Delivery", "unit": "percent", "total_received": 0, "on_time": 0, "on_time_pct": 100.0, "threshold_pct": threshold_pct, "breached": False}
+        rows = conn.execute("""
+            SELECT po.po_id, po.expected_delivery_date, MAX(r.received_on) AS last_received
+            FROM equipment_purchase_orders po
+            JOIN equipment_receipts r ON r.po_id = po.po_id
+            WHERE po.status = 'Received'
+            GROUP BY po.po_id
+        """).fetchall()
+        tot = len(rows)
+        on_time = sum(1 for r in rows if str(r["last_received"])[:10] <= str(r["expected_delivery_date"])[:10])
+        pct = round((on_time / tot * 100.0), 2) if tot > 0 else 100.0
+        return {"name": "Supplier On-Time Delivery", "unit": "percent", "total_received": tot, "on_time": on_time, "on_time_pct": pct, "threshold_pct": threshold_pct, "breached": tot > 0 and pct < threshold_pct}
+    finally:
+        conn.close()
+
+
+def get_equipment_overdue_returns_kpi():
+    """Counts open equipment issues past expected_return_at."""
+    conn = get_connection()
+    try:
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "equipment_movements" not in tbls:
+            return {"name": "Overdue Equipment Returns", "unit": "count", "overdue_count": 0}
+        now_str = datetime.now().isoformat(timespec="seconds")
+        cnt = conn.execute(
+            "SELECT COUNT(*) AS c FROM equipment_movements WHERE movement_type = 'Issue' AND returned_at IS NULL AND expected_return_at IS NOT NULL AND expected_return_at < ?",
+            (now_str,),
+        ).fetchone()["c"]
+        return {"name": "Overdue Equipment Returns", "unit": "count", "overdue_count": int(cnt)}
+    finally:
+        conn.close()
+
+
+def get_equipment_in_use_kpi():
+    """Computes Equipment In-Use % = In use / active non-condemned equipment * 100."""
+    conn = get_connection()
+    try:
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "biomedical_equipment" not in tbls:
+            return {"name": "Equipment In-Use %", "unit": "percent", "total": 0, "in_use": 0, "in_use_pct": 0.0}
+        tot = conn.execute("SELECT COUNT(*) AS c FROM biomedical_equipment WHERE status NOT IN ('Condemned', 'Decommissioned')").fetchone()["c"]
+        in_use = conn.execute("SELECT COUNT(*) AS c FROM biomedical_equipment WHERE status = 'In use'").fetchone()["c"]
+        pct = round((in_use / tot * 100.0), 2) if tot > 0 else 0.0
+        return {"name": "Equipment In-Use %", "unit": "percent", "total": tot, "in_use": in_use, "in_use_pct": pct}
+    finally:
+        conn.close()
+
+
 def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
                  lab_tat_threshold: float = 240.0, noshow_threshold: float = 10.0,
                  occupancy_threshold: float = 85.0):
@@ -454,6 +508,9 @@ def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
         "capa_overdue_rate": get_capa_overdue_rate_kpi(),
         "equipment_calibration_overdue": get_equipment_calibration_overdue_kpi(),
         "equipment_downtime": get_equipment_downtime_kpi(),
+        "supplier_on_time_delivery": get_supplier_on_time_delivery_kpi(),
+        "equipment_overdue_returns": get_equipment_overdue_returns_kpi(),
+        "equipment_in_use": get_equipment_in_use_kpi(),
     }
 
 
@@ -1005,6 +1062,15 @@ def _compute_widget_payload(widget_name: str, role: str, user_id=None, full_name
         from models.admin_ext import get_critical_out_of_service
         items = get_critical_out_of_service()
         return {"count": len(items), "items": items}
+
+    if widget_name == "equipment_lifecycle_alerts":
+        from models.equipment_flow import check_equipment_lifecycle_alerts
+        res = check_equipment_lifecycle_alerts(create_notifications=False)
+        return {
+            "delayed_pos": len(res.get("delayed_pos") or []),
+            "overdue_returns": len(res.get("overdue_returns") or []),
+            "items": res,
+        }
 
     return {}
 

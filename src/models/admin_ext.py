@@ -436,6 +436,7 @@ EQUIPMENT_CATEGORIES = ("Imaging", "Life support", "Lab analyser", "OT", "Monito
 EQUIPMENT_STATUSES = (
     "In service", "Under maintenance", "Out of service", "Condemned",
     "Operational", "Under Maintenance", "Calibrated", "Breakdown", "Decommissioned",
+    "In store", "In use",
 )
 EQUIPMENT_CRITICALITIES = ("Low", "Medium", "High", "Critical")
 
@@ -611,9 +612,11 @@ def change_equipment_status(equip_id: int, new_status: str, reason: str, actor: 
         raise ValidationError("Reason is required for equipment status change", field="reason")
     conn = get_connection()
     try:
-        row = conn.execute("SELECT equip_id, status, equipment_name FROM biomedical_equipment WHERE equip_id = ?", (int(equip_id),)).fetchone()
+        row = conn.execute("SELECT equip_id, status, equipment_name, commissioning_status FROM biomedical_equipment WHERE equip_id = ?", (int(equip_id),)).fetchone()
         if not row:
             raise ValidationError("Equipment not found", field="equip_id")
+        if new_status in ("In service", "In use") and row["commissioning_status"] != "Accepted":
+            raise ValidationError(f"Equipment must be Accepted/commissioned before becoming '{new_status}'", field="commissioning_status")
         conn.execute("UPDATE biomedical_equipment SET status = ? WHERE equip_id = ?", (new_status, int(equip_id)))
         log_audit(conn, "biomedical_equipment", int(equip_id), "UPDATE",
                   f"Equipment '{row['equipment_name']}' status '{row['status']}' -> '{new_status}': {reason.strip()}", actor)

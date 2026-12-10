@@ -74,7 +74,7 @@ ROLE_FINE_PERMISSIONS = {
         "inpatient.admission.create", "inpatient.admission.discharge",
         "front_office.patient.deactivate", "communication.send",
         "quality.view", "front_office.patient.view",
-        "quality.goal.manage", "admin.licence.manage",
+        "quality.goal.manage", "admin.licence.manage", "support.equipment.procure",
     },
     "Hospital Manager": {
         "reports.operational.view", "opd_desk.queue.view", "inpatient.bed.view",
@@ -171,6 +171,7 @@ ROLE_FINE_PERMISSIONS = {
         "inpatient.bed.status_update", "inpatient.bed.view",
         "inpatient.admission.view", "front_office.patient.view",
         "diagnostics.lab.view", "diagnostics.radiology.view",
+        "support.equipment.issue",
     },
     "Ward Manager": {
         "inpatient.bed.allocate", "inpatient.bed.transfer",
@@ -180,12 +181,12 @@ ROLE_FINE_PERMISSIONS = {
         "support.housekeeping.request", "support.facility_ticket.raise",
         "support.inventory.issue", "compliance.consent.record",
         "clinical.summary.view", "front_office.patient.view", "communication.send",
-        "support.equipment.view",
+        "support.equipment.view", "support.equipment.issue",
     },
     "OT Manager": {
         "ot.schedule.manage", "ot.checklist.manage", "ot.checklist.fill", "ot.view",
         "clinical.summary.view", "front_office.patient.view", "communication.send",
-        "support.equipment.view",
+        "support.equipment.view", "support.equipment.issue",
     },
     "Receptionist": {
         "front_office.patient.register", "front_office.patient.edit",
@@ -248,11 +249,15 @@ ROLE_FINE_PERMISSIONS = {
         "support.inventory.issue", "communication.send",
     },
     "Biomedical Engineer": {
-        "support.biomedical.manage", "support.equipment.manage", "support.facility_ticket.raise", "communication.send",
+        "support.biomedical.manage", "support.equipment.manage", "support.equipment.procure",
+        "support.equipment.issue", "support.facility_ticket.raise", "communication.send",
     },
     "Ambulance Dispatcher": {"support.ambulance.manage", "communication.send"},
     "Security Officer": {"support.security.manage", "front_office.visitor.manage", "communication.send"},
-    "Store/Inventory Manager": {"support.store.manage", "support.inventory.issue", "communication.send"},
+    "Store/Inventory Manager": {
+        "support.store.manage", "support.inventory.issue",
+        "support.equipment.procure", "support.equipment.issue", "communication.send",
+    },
     "Mortuary Attendant": {"support.mortuary.manage", "communication.send"},
     "CSSD Technician": {"support.cssd.manage", "communication.send"},
     "Infection Control Nurse": {
@@ -377,6 +382,9 @@ TAB_REQUIRED_FINE_PERMS = {
     "quality-goals": ["quality.goal.manage", "quality.goal.view"],
     "licences": ["admin.licence.manage", "admin.licence.view"],
     "equipment": ["support.equipment.manage", "support.equipment.view"],
+    "equipment-incoming": ["support.equipment.procure"],
+    "equipment-stock": ["support.equipment.manage", "support.equipment.procure", "support.equipment.view"],
+    "equipment-desk": ["support.equipment.issue"],
 }
 
 
