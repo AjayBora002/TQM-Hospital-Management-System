@@ -72,6 +72,10 @@ Formula-driven metrics: $\text{Pre-RPN} = S \times O \times D$, $\text{Post-RPN}
 | 38 | Biomedical equipment used past calibration due date | 180 | High |
 | 39 | Concurrent double allocation of one inpatient bed | 135 | Medium |
 | 40 | Quality goal drift without live KPI tracking | 140 | Medium |
+| 41 | Equipment issued while uncalibrated or uncommissioned | 180 | High |
+| 42 | Equipment not returned or double-issued | 175 | Medium |
+| 43 | Short or damaged delivery / damaged return re-issued | 160 | Medium |
+| 44 | Delayed equipment supplier delivery unnoticed | 150 | Medium |
 
 ## Post-Mitigation Summary
 

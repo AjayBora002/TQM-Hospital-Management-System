@@ -16,5 +16,8 @@ All operational and quality KPIs are computed deterministically from stored SQLi
 | `discount_pct_of_billed` | Discount % of Billed Amount | `SUM(bill_discounts.discount_amount WHERE status='Applied') / SUM(bills.subtotal) * 100` | Percent | Configurable | Finance Admin |
 | `equipment_calibration_overdue` | Overdue Calibration % | `COUNT(biomedical_equipment WHERE next_calibration_due < today AND status NOT IN ('Condemned','Decommissioned')) / COUNT(active) * 100` | Percent | `<= 5%` | Biomedical Engineer, Quality Manager, Hospital Manager |
 | `equipment_downtime` | Equipment Downtime Hours | `SUM(facility_tickets.resolved_at - facility_tickets.reported_at WHERE equipment_id IS NOT NULL)` | Hours (total & avg) | `<= 24h` avg | Biomedical Engineer, Hospital Manager |
+| `supplier_on_time_delivery` | Supplier On-Time Delivery % | `COUNT(equipment_purchase_orders WHERE last_received <= expected_delivery_date) / COUNT(received POs) * 100` | Percent | `>= 85%` | Store/Inventory Manager, Biomedical Engineer, Hospital Manager |
+| `equipment_overdue_returns` | Overdue Equipment Returns | `COUNT(equipment_movements WHERE movement_type='Issue' AND returned_at IS NULL AND expected_return_at < now)` | Count | `0` | Biomedical Engineer, Ward Manager, Hospital Manager |
+| `equipment_in_use` | Equipment In-Use % | `COUNT(biomedical_equipment WHERE status='In use') / COUNT(active non-condemned) * 100` | Percent | Operational | Biomedical Engineer, Hospital Manager |
 
 > **Bed Turnaround Tracking:** `rooms` (`last_vacated_at`, `bed_ready_at`) and `admissions` (`bed_cleaned_at`, `bed_ready_at`) record discharge-to-ready timestamps in `_mig_016_bed_turnaround_timestamps` so `bed_turnaround` is computed live from stored timestamps.

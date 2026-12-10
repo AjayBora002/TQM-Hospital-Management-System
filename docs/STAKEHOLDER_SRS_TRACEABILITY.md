@@ -181,6 +181,8 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 | **SR-ADM-004** | Hospital Admin, Compliance Officer | Statutory Licences, Alerts & Renewals | `hospital_licenses`, `notifications` | `GET /licences/alerts`, Licences tab | `scripts/smoke_check.py` (AdminExt 2) | **PASS** |
 | **SR-SUP-003** | Biomedical Engineer, Hospital Manager | Equipment Register, Calibration & Downtime KPI | `biomedical_equipment`, `equipment_maintenance_log` | `GET /equipment/alerts`, Equipment Register | `scripts/smoke_check.py` (AdminExt 3) | **PASS** |
 | **SR-INT-005** | Ward Manager, Nurse, Receptionist | Bed Concurrency Lock & Status History Audit | `admissions`, `room_status_history`, `admission_status_history` | `POST /admissions`, `PUT /wards/beds/<id>/status` | `scripts/smoke_check.py` (AdminExt 4, 5) | **PASS** |
+| **SR-EQ-001** | Store Manager, Biomedical Engineer | Equipment PO, Delayed Flag, GRN & Commissioning | `equipment_purchase_orders`, `equipment_receipts`, `biomedical_equipment` | `POST /equipment-flow/pos`, `POST /equipment-flow/pos/<id>/receive` | `scripts/smoke_check.py` (EquipFlow 1, 2, 5) | **PASS** |
+| **SR-EQ-002** | Nurse, Ward/OT Manager, Biomed | Equipment Desk Issue/Return, Open-Issue Lock & Timeline | `equipment_movements`, `facility_tickets` | `POST /equipment-flow/issue`, `POST /equipment-flow/return` | `scripts/smoke_check.py` (EquipFlow 3, 4, 6) | **PASS** |
 
 ---
 

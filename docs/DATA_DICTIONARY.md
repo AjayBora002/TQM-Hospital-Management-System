@@ -1,6 +1,6 @@
 # HMS Data Dictionary
 
-Generated automatically from the live SQLite schema (`107` tables) via `scripts/gen_data_dictionary.py`.
+Generated automatically from the live SQLite schema (`113` tables) via `scripts/gen_data_dictionary.py`.
 
 ## Mapping to the Guideline's 23 Core Entities
 
@@ -291,7 +291,7 @@ Operational HMS domain table.
 | `serial_number` | `TEXT` | - | NO | `-` |
 | `department_id` | `INTEGER` | - | YES | `-` |
 | `location` | `TEXT` | - | NO | `-` |
-| `status` | `TEXT` | - | NO | `'In service'` |
+| `status` | `TEXT` | - | NO | `'In store'` |
 | `last_service_date` | `TEXT` | - | YES | `-` |
 | `next_service_date` | `TEXT` | - | YES | `-` |
 | `calibration_due` | `TEXT` | - | YES | `-` |
@@ -310,6 +310,12 @@ Operational HMS domain table.
 | `last_calibrated_on` | `TEXT` | - | YES | `-` |
 | `next_calibration_due` | `TEXT` | - | YES | `-` |
 | `criticality` | `TEXT` | - | NO | `'Medium'` |
+| `current_location_id` | `INTEGER` | FK -> `equipment_locations.location_id` | YES | `-` |
+| `commissioning_status` | `TEXT` | - | NO | `'Accepted'` |
+| `commissioned_on` | `TEXT` | - | YES | `-` |
+| `commissioned_by` | `TEXT` | - | YES | `-` |
+| `po_id` | `INTEGER` | - | YES | `-` |
+| `grn_id` | `INTEGER` | - | YES | `-` |
 
 ### `blood_donors`
 Operational HMS domain table.
@@ -646,6 +652,17 @@ Clinical SOAP/specialty consultation notes with diagnosis and follow-up date.
 | `updated_by` | `TEXT` | - | YES | `-` |
 | `updated_at` | `TEXT` | - | YES | `-` |
 
+### `equipment_locations`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `location_id` | `INTEGER` | PK | YES | `-` |
+| `name` | `TEXT` | - | NO | `-` |
+| `location_type` | `TEXT` | - | NO | `-` |
+| `department_id` | `INTEGER` | FK -> `departments.department_id` | YES | `-` |
+| `is_active` | `INTEGER` | - | NO | `1` |
+
 ### `equipment_maintenance_log`
 Operational HMS domain table.
 
@@ -660,6 +677,84 @@ Operational HMS domain table.
 | `cost` | `REAL` | - | YES | `0` |
 | `notes` | `TEXT` | - | YES | `-` |
 | `next_due` | `TEXT` | - | YES | `-` |
+| `created_at` | `TEXT` | - | YES | `-` |
+
+### `equipment_movements`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `move_id` | `INTEGER` | PK | YES | `-` |
+| `equipment_id` | `INTEGER` | FK -> `biomedical_equipment.equip_id` | NO | `-` |
+| `movement_type` | `TEXT` | - | NO | `-` |
+| `from_location_id` | `INTEGER` | FK -> `equipment_locations.location_id` | YES | `-` |
+| `to_location_id` | `INTEGER` | FK -> `equipment_locations.location_id` | YES | `-` |
+| `moved_by` | `TEXT` | - | NO | `-` |
+| `received_by` | `TEXT` | - | YES | `-` |
+| `moved_at` | `TEXT` | - | NO | `-` |
+| `expected_return_at` | `TEXT` | - | YES | `-` |
+| `returned_at` | `TEXT` | - | YES | `-` |
+| `purpose` | `TEXT` | - | YES | `-` |
+| `patient_id` | `INTEGER` | FK -> `patients.patient_id` | YES | `-` |
+| `condition_out` | `TEXT` | - | YES | `-` |
+| `condition_in` | `TEXT` | - | YES | `-` |
+| `notes` | `TEXT` | - | YES | `-` |
+
+### `equipment_po_items`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `item_id` | `INTEGER` | PK | YES | `-` |
+| `po_id` | `INTEGER` | FK -> `equipment_purchase_orders.po_id` | NO | `-` |
+| `equipment_name` | `TEXT` | - | NO | `-` |
+| `category` | `TEXT` | - | NO | `'Other'` |
+| `quantity_ordered` | `INTEGER` | - | NO | `-` |
+| `quantity_received` | `INTEGER` | - | NO | `0` |
+| `unit_cost` | `REAL` | - | NO | `0` |
+| `calibration_interval_days` | `INTEGER` | - | YES | `-` |
+
+### `equipment_purchase_orders`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `po_id` | `INTEGER` | PK | YES | `-` |
+| `po_no` | `TEXT` | - | NO | `-` |
+| `supplier_name` | `TEXT` | - | NO | `-` |
+| `order_date` | `TEXT` | - | NO | `-` |
+| `expected_delivery_date` | `TEXT` | - | NO | `-` |
+| `status` | `TEXT` | - | NO | `'Ordered'` |
+| `ordered_by` | `TEXT` | - | NO | `-` |
+| `notes` | `TEXT` | - | YES | `-` |
+| `created_at` | `TEXT` | - | YES | `-` |
+| `updated_at` | `TEXT` | - | YES | `-` |
+
+### `equipment_receipt_items`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `receipt_item_id` | `INTEGER` | PK | YES | `-` |
+| `grn_id` | `INTEGER` | FK -> `equipment_receipts.grn_id` | NO | `-` |
+| `po_item_id` | `INTEGER` | FK -> `equipment_po_items.item_id` | NO | `-` |
+| `qty_received` | `INTEGER` | - | NO | `-` |
+| `serial_numbers` | `TEXT` | - | YES | `-` |
+
+### `equipment_receipts`
+Operational HMS domain table.
+
+| Column | Type | Key | Nullable | Default |
+|---|---|---|---|---|
+| `grn_id` | `INTEGER` | PK | YES | `-` |
+| `po_id` | `INTEGER` | FK -> `equipment_purchase_orders.po_id` | NO | `-` |
+| `received_on` | `TEXT` | - | NO | `-` |
+| `received_by` | `TEXT` | - | NO | `-` |
+| `supplier_invoice_no` | `TEXT` | - | YES | `-` |
+| `challan_no` | `TEXT` | - | YES | `-` |
+| `condition` | `TEXT` | - | NO | `'OK'` |
+| `notes` | `TEXT` | - | YES | `-` |
+| `receiving_location_id` | `INTEGER` | FK -> `equipment_locations.location_id` | YES | `-` |
 | `created_at` | `TEXT` | - | YES | `-` |
 
 ### `facility_safety_checklists`

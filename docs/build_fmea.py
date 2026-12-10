@@ -223,6 +223,26 @@ rows = [
     [40, "TQM Quality Goals", "Quality targets drift without live operational feedback", "Missed SLA targets and unaddressed process degradation",
      "Static manually typed KPI targets disconnected from live tables", "quality_goals computes live actuals from KPI model (On track / At risk / Off track) linked to FMEA & PDCA",
      7, 4, 5, None, 7, 1, 1, None, None],
+
+    # 41. Equipment Issued While Uncalibrated
+    [41, "Equipment Desk Issue", "Uncalibrated or non-commissioned equipment issued to ward/OT", "Inaccurate clinical readings or patient harm",
+     "No calibration-due or commissioning gate at checkout", "issue_equipment() blocks uncommissioned or calibration-overdue units unless Biomedical Engineer logs audited override",
+     9, 4, 5, None, 9, 1, 1, None, None],
+
+    # 42. Equipment Not Returned
+    [42, "Equipment Movement Tracking", "Issued equipment not returned or double-issued", "Lost mobile assets and ward shortage",
+     "No open-issue uniqueness or overdue return alerting", "Partial UNIQUE index idx_equip_one_open_issue (HTTP 409) + Who Has It Now + overdue return notifications",
+     7, 5, 5, None, 7, 1, 1, None, None],
+
+    # 43. Short or Damaged Delivery / Return
+    [43, "GRN & Damaged Return", "Short/damaged delivery or damaged return put back in store", "Faulty device re-issued to patient care",
+     "No GRN condition tracking or auto-ticket on damaged return", "GRN records condition (OK/Damaged/Short); damaged return sets Under maintenance and auto-creates facility_tickets",
+     8, 4, 5, None, 8, 1, 1, None, None],
+
+    # 44. Delayed Equipment Supplier
+    [44, "Equipment Procurement", "Equipment PO delivery delayed past expected date unnoticed", "Delayed clinical readiness and no supplier accountability",
+     "Manual PO tracking without expected-date escalation", "_refresh_delayed_pos() auto-flags Delayed POs, raises notifications, and computes Supplier On-Time Delivery % KPI",
+     6, 5, 5, None, 6, 1, 1, None, None],
 ]
 
 bold = Font(bold=True, color="FFFFFF")

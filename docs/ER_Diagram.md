@@ -268,4 +268,37 @@ erDiagram
         string changed_by
         datetime changed_at
     }
+    EQUIPMENT_LOCATIONS ||--o{ BIOMEDICAL_EQUIPMENT : "stores"
+    EQUIPMENT_PURCHASE_ORDERS ||--o{ EQUIPMENT_PO_ITEMS : "contains"
+    EQUIPMENT_PURCHASE_ORDERS ||--o{ EQUIPMENT_RECEIPTS : "fulfilled_by"
+    EQUIPMENT_RECEIPTS ||--o{ EQUIPMENT_RECEIPT_ITEMS : "details"
+    BIOMEDICAL_EQUIPMENT ||--o{ EQUIPMENT_MOVEMENTS : "moves"
+    EQUIPMENT_LOCATIONS {
+        int location_id PK
+        string name UK
+        string location_type
+    }
+    EQUIPMENT_PURCHASE_ORDERS {
+        int po_id PK
+        string po_no UK
+        string supplier_name
+        date expected_delivery_date
+        string status
+    }
+    EQUIPMENT_RECEIPTS {
+        int grn_id PK
+        int po_id FK
+        date received_on
+        string condition
+    }
+    EQUIPMENT_MOVEMENTS {
+        int move_id PK
+        int equipment_id FK
+        string movement_type
+        int from_location_id FK
+        int to_location_id FK
+        string moved_by
+        datetime moved_at
+        datetime returned_at
+    }
 ```
