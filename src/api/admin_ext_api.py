@@ -383,3 +383,29 @@ def get_equipment_timeline(equip_id):
 def get_equipment_lifecycle_alerts():
     notify = request.args.get("notify", "1") in ("1", "true", "yes")
     return jsonify(eq_flow.check_equipment_lifecycle_alerts(create_notifications=notify)), 200
+
+
+@admin_ext_bp.route("/licences/<int:licence_id>/document", methods=["GET"])
+@require_any_permission("admin.licence.manage", "admin.licence.view")
+def view_licence_document(licence_id):
+    from flask import send_from_directory
+    from database.db_manager import get_connection
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT document_ref FROM hospital_licenses WHERE licence_id = ?", (int(licence_id),)).fetchone()
+    finally:
+        conn.close()
+    if not row or not row["document_ref"]:
+        return jsonify({"error": "Document not found"}), 404
+    base_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data", "licence_docs")
+    fname = os.path.basename(row["document_ref"])
+    if not os.path.exists(os.path.join(base_dir, fname)):
+        return jsonify({"error": "Stored file missing"}), 404
+    return send_from_directory(base_dir, fname)
+
+
+@admin_ext_bp.route("/licences/inspection-pack", methods=["GET"])
+@require_any_permission("admin.licence.manage", "admin.licence.view")
+def get_inspection_pack():
+    from utils.report_generator import generate_inspection_pack_html
+    return generate_inspection_pack_html(), 200, {"Content-Type": "text/html; charset=utf-8"}

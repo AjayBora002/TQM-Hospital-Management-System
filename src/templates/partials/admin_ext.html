@@ -52,6 +52,7 @@
                     <p class="module-subtitle">Track clinical establishment, NABH, NABL, AERB, blood bank, PCPNDT, fire, and pollution clearances</p>
                 </div>
                 <div class="page-header-actions">
+                    <a class="btn btn-secondary btn-sm" href="/api/licences/inspection-pack" target="_blank">Print Inspection Pack (A4)</a>
                     <button class="btn btn-secondary btn-sm" onclick="window.hmsCheckLicenceAlerts && window.hmsCheckLicenceAlerts()">Check Alerts</button>
                     <button class="btn btn-primary btn-sm" id="btn-new-licence" onclick="window.hmsOpenLicenceModal && window.hmsOpenLicenceModal()">+ Add Licence</button>
                 </div>
@@ -66,6 +67,7 @@
                                 <th>Licence Type</th>
                                 <th>Licence No</th>
                                 <th>Authority</th>
+                                <th>Holder / Responsible</th>
                                 <th>Valid Until</th>
                                 <th>Days Left</th>
                                 <th>Status</th>
@@ -262,6 +264,61 @@
                     <table class="data-table">
                         <thead><tr><th>Asset Tag</th><th>Equipment</th><th>Category</th><th>Location</th><th>Calibration</th><th>Action</th></tr></thead>
                         <tbody id="eq-desk-avail-tbody"><tr><td colspan="6">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SCHEME PACKAGE RULES TAB ================= -->
+        <section id="tab-scheme-rules" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">Health-Checkup Scheme Eligibility Rules</h2>
+                    <p class="module-subtitle">Annual entitlement rules by coverage type &amp; package (example defaults seeded — real terms must come from scheme/insurer documents)</p>
+                </div>
+                <div class="page-header-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="window.hmsLoadSchemeRules && window.hmsLoadSchemeRules()">Refresh</button>
+                    <button class="btn btn-primary btn-sm" onclick="window.hmsOpenSchemeRuleModal && window.hmsOpenSchemeRuleModal()">+ Add Scheme Rule</button>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="table-header"><h3>Configured Entitlement Rules</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Coverage Type</th><th>Package</th><th>Mode</th><th>Value</th><th>Annual Limit</th><th>Active</th><th>Note</th></tr></thead>
+                        <tbody id="scheme-rules-tbody"><tr><td colspan="7">Loading rules...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GST & PRICING POLICY TAB ================= -->
+        <section id="tab-gst-policy" class="tab-panel">
+            <div class="page-header">
+                <div class="page-header-text">
+                    <h2 class="module-title">GST &amp; Pricing Policy</h2>
+                    <p class="module-subtitle">Categories, HSN/SAC codes, tax rates, package tax status, and hospital discount switch (rates must be confirmed by a Chartered Accountant)</p>
+                </div>
+                <div class="page-header-actions">
+                    <button class="btn btn-secondary btn-sm" id="btn-toggle-discounts" onclick="window.hmsToggleDiscountsEnabled && window.hmsToggleDiscountsEnabled()">Toggle Discounts</button>
+                </div>
+            </div>
+            <div class="card" id="gst-policy-banner" style="padding:12px 16px; margin-bottom:16px;">Loading policy...</div>
+            <div class="table-card" style="margin-bottom:16px;">
+                <div class="table-header"><h3>Service Tariffs &amp; Tax Status</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Service</th><th>Category</th><th>HSN/SAC</th><th>Rate</th><th>Price (INR)</th><th>Tax Label</th></tr></thead>
+                        <tbody id="gst-policy-tariffs-tbody"><tr><td colspan="6">Loading...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="table-header"><h3>Health Packages &amp; Tax Status</h3></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Package</th><th>Code</th><th>Price (INR)</th><th>Tax Label</th></tr></thead>
+                        <tbody id="gst-policy-pkgs-tbody"><tr><td colspan="4">Loading...</td></tr></tbody>
                     </table>
                 </div>
             </div>

@@ -4,7 +4,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database.db_manager import get_connection, log_audit, stamp_audit_columns  # noqa: E402
 from utils.validators import validate_billing_payload  # noqa: E402
-from utils.exception_handler import ValidationError  # noqa: E402
+from utils.exception_handler import ValidationError, ConflictError  # noqa: E402
 from config import PAYMENT_STATUS  # noqa: E402
 
 
@@ -152,11 +152,38 @@ def add(patient_id, room_charges, consultation_charges, medicine_charges,
         if "payer_type" in cols:
             totals = billing_ext.recompute_bill_totals(conn, new_id, is_interstate=bool(is_interstate))
             total = totals["total_amount"]
+            pkg_elig = None
+            if package_id and coverage_id and "scheme_package_rules" in tbls:
+                pkg_elig = billing_ext.evaluate_package_eligibility(int(package_id), patient_id=patient_id, coverage_id=int(coverage_id), conn=conn)
+                if pkg_elig.get("rule_id") and not pkg_elig.get("eligible"):
+                    if override_reason and actor_role == "Insurance/TPA Desk":
+                        log_audit(conn, "scheme_entitlement_usage", int(package_id), "OVERRIDE", f"TPA override for exhausted entitlement: {override_reason}", performed_by)
+                    else:
+                        conn.rollback()
+                        raise ConflictError(pkg_elig.get("reason") or "Annual scheme entitlement exhausted", field="package_id")
+
             split = billing_ext.compute_payer_split(
                 conn, coverage_id, total, package_amount=pkg_amt, is_ipd=bool(is_ipd),
                 pre_auth_number=pre_auth_number, approved_preauth=approved_preauth,
                 override_reason=override_reason, actor=performed_by, actor_role=actor_role,
             )
+            if pkg_elig and pkg_elig.get("rule_id"):
+                non_pkg = max(0.0, total - pkg_amt)
+                if non_pkg > 0 and pkg_amt > 0:
+                    non_pkg_split = billing_ext.compute_payer_split(
+                        conn, coverage_id, non_pkg, package_amount=0.0, is_ipd=bool(is_ipd),
+                        pre_auth_number=pre_auth_number, approved_preauth=approved_preauth,
+                        override_reason=override_reason, actor=performed_by, actor_role=actor_role,
+                    )
+                    split["insurer_share"] = round(float(pkg_elig["scheme_share"]) + float(non_pkg_split["insurer_share"]), 2)
+                else:
+                    split["insurer_share"] = round(float(pkg_elig["scheme_share"]), 2)
+                split["patient_share"] = round(max(0.0, total - split["insurer_share"]), 2)
+                billing_ext.record_scheme_entitlement_usage(
+                    conn, pkg_elig["rule_id"], patient_id, int(package_id), new_id, performed_by,
+                    override_reason=override_reason if not pkg_elig.get("eligible") else None,
+                )
+
             eff_status = "Insurance Pending" if split["insurer_share"] > 0 else payment_status
             conn.execute(
                 "UPDATE bills SET payer_type=?, coverage_id=?, insurer_share=?, patient_share=?, payment_status=? WHERE bill_id=?",

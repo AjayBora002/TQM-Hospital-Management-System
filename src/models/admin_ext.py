@@ -246,6 +246,7 @@ def _hydrate_licence(row) -> dict:
     status, days_left = _compute_licence_status(d.get("valid_until"), d.get("reminder_days", 60))
     d["status"] = status
     d["days_remaining"] = days_left
+    d["document_url"] = f"/api/licences/{d['licence_id']}/document" if d.get("document_ref") else None
     return d
 
 
@@ -276,11 +277,16 @@ def create_licence(data: dict, actor: str) -> dict:
         cur = conn.execute("""
             INSERT INTO hospital_licenses
                 (licence_type, licence_no, issuing_authority, issued_on, valid_until, reminder_days, note, document_ref,
+                 holder_name, responsible_user_id, responsible_role, authority_contact,
                  created_by, updated_by, created_at, updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """, (
             ltype, lno, auth, data.get("issued_on"), valid_until[:10], rem,
             (data.get("note") or "").strip(), data.get("document_ref"),
+            (data.get("holder_name") or "").strip() or None,
+            data.get("responsible_user_id"),
+            (data.get("responsible_role") or "Hospital Administrator").strip(),
+            (data.get("authority_contact") or "").strip() or None,
             actor, actor, now_ts, now_ts,
         ))
         lid = cur.lastrowid
@@ -307,6 +313,7 @@ def update_licence(licence_id: int, data: dict, actor: str) -> dict:
             UPDATE hospital_licenses SET
                 licence_type = ?, licence_no = ?, issuing_authority = ?, issued_on = ?,
                 valid_until = ?, reminder_days = ?, note = ?, document_ref = ?,
+                holder_name = ?, responsible_user_id = ?, responsible_role = ?, authority_contact = ?,
                 updated_by = ?, updated_at = ?
             WHERE licence_id = ?
         """, (
@@ -318,6 +325,10 @@ def update_licence(licence_id: int, data: dict, actor: str) -> dict:
             int(data.get("reminder_days", row["reminder_days"] or 60)),
             data.get("note", row["note"]),
             data.get("document_ref", row["document_ref"]),
+            data.get("holder_name", row["holder_name"]),
+            data.get("responsible_user_id", row["responsible_user_id"]),
+            data.get("responsible_role", row["responsible_role"]),
+            data.get("authority_contact", row["authority_contact"]),
             actor, _now(), int(licence_id),
         ))
         log_audit(conn, "hospital_licenses", int(licence_id), "UPDATE", f"Updated licence #{licence_id}", actor)

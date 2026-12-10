@@ -227,6 +227,8 @@ function switchTab(tabId, pushHash = true) {
     if (tabId === 'equipment-incoming') window.hmsLoadEquipmentIncoming && window.hmsLoadEquipmentIncoming();
     if (tabId === 'equipment-stock') window.hmsLoadEquipmentStock && window.hmsLoadEquipmentStock();
     if (tabId === 'equipment-desk') window.hmsLoadEquipmentDesk && window.hmsLoadEquipmentDesk();
+    if (tabId === 'scheme-rules') window.hmsLoadSchemeRules && window.hmsLoadSchemeRules();
+    if (tabId === 'gst-policy') window.hmsLoadGstPolicy && window.hmsLoadGstPolicy();
     if (tabId === 'tariffs') window.hmsLoadMasters && window.hmsLoadMasters();
     if (tabId === 'emr') { window.hmsInitEmrConsultation && window.hmsInitEmrConsultation(); }
     if (tabId === 'departments') { loadDepartments(); loadSpecializedDoctors(); }
@@ -2321,7 +2323,9 @@ const TAB_REQUIRED_FINE_PERMS = {
     'equipment': ['support.equipment.manage', 'support.equipment.view'],
     'equipment-incoming': ['support.equipment.procure'],
     'equipment-stock': ['support.equipment.manage', 'support.equipment.procure', 'support.equipment.view'],
-    'equipment-desk': ['support.equipment.issue']
+    'equipment-desk': ['support.equipment.issue'],
+    'scheme-rules': ['billing.scheme_rules.manage', 'billing.scheme_rules.view'],
+    'gst-policy': ['billing.tax.manage', 'billing.view', 'billing.scheme_rules.view']
 };
 
 function isTabPermittedByFinePerms(tab) {
@@ -8109,10 +8113,11 @@ window.hmsLoadLicences = async function() {
                     <td><strong>${escapeHtml(l.licence_type)}</strong></td>
                     <td>${escapeHtml(l.licence_no)}</td>
                     <td>${escapeHtml(l.issuing_authority)}</td>
+                    <td>${escapeHtml(l.holder_name || '-')}<br><small>${escapeHtml(l.responsible_role || 'Hospital Administrator')}</small></td>
                     <td>${escapeHtml(l.valid_until)}</td>
                     <td>${escapeHtml(String(l.days_remaining))}d</td>
                     <td><span class="badge ${cls}">${escapeHtml(l.status)}</span></td>
-                    <td>${l.document_ref ? escapeHtml(l.document_ref) : '<span style="color:var(--text-muted);">None</span>'}</td>
+                    <td>${l.document_url ? `<a href="${escapeHtml(l.document_url)}" target="_blank">View</a>` : '<span style="color:var(--text-muted);">None</span>'}</td>
                     <td style="white-space:nowrap;">
                         <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsRenewLicence(${l.licence_id})">Renew</button>
                         <button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsUploadLicenceDoc(${l.licence_id})">Upload</button>
@@ -8543,5 +8548,99 @@ window.hmsDeskReturnTag = async function() {
         if (!res.ok) { showToast(data.error || 'Return failed', 'error'); return; }
         showToast(`Returned ${data.asset_tag} (${data.status})`, 'success');
         window.hmsLoadEquipmentDesk();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+
+// ==============================================================================
+// BILLING POLICY: SCHEME RULES, GST POLICY & DISCOUNT SWITCH
+// ==============================================================================
+
+window.hmsLoadSchemeRules = async function() {
+    const tbody = document.getElementById('scheme-rules-tbody');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/scheme-rules');
+        if (!res.ok) { tbody.innerHTML = '<tr><td colspan="7">Unable to load scheme rules.</td></tr>'; return; }
+        const data = await res.json();
+        tbody.innerHTML = (data.rules || []).map(r => `
+            <tr>
+                <td><strong>${escapeHtml(r.coverage_type)}</strong>${r.provider_name ? `<br><small>${escapeHtml(r.provider_name)}</small>` : ''}</td>
+                <td>${escapeHtml(r.package_name)} (₹${Number(r.package_price || 0).toLocaleString('en-IN')})</td>
+                <td>${escapeHtml(r.coverage_mode)}</td>
+                <td>${escapeHtml(String(r.coverage_value))}</td>
+                <td>${escapeHtml(String(r.annual_limit_count))}/yr</td>
+                <td>${r.active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-secondary">Inactive</span>'}</td>
+                <td><small>${escapeHtml(r.note || '')}</small></td>
+            </tr>
+        `).join('') || '<tr><td colspan="7">No scheme rules configured.</td></tr>';
+    } catch (_) {}
+};
+
+window.hmsOpenSchemeRuleModal = async function() {
+    const coverage_type = prompt('Coverage Type (PM-JAY (Ayushman Bharat), Private Insurance, Government Scheme, Corporate):', 'PM-JAY (Ayushman Bharat)');
+    if (!coverage_type) return;
+    const package_id = parseInt(prompt('Health Package ID (e.g. 1):', '1') || '1', 10);
+    const coverage_mode = prompt('Mode (Free, Percent, FixedAmount):', 'Percent') || 'Percent';
+    const coverage_value = parseFloat(prompt('Value (100 for Free, % for Percent, INR for FixedAmount):', '30') || '0');
+    try {
+        const res = await fetch('/api/scheme-rules', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ coverage_type, package_id, coverage_mode, coverage_value })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to add rule', 'error'); return; }
+        showToast('Scheme rule added', 'success');
+        window.hmsLoadSchemeRules();
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsLoadGstPolicy = async function() {
+    const banner = document.getElementById('gst-policy-banner');
+    const tTb = document.getElementById('gst-policy-tariffs-tbody');
+    const pTb = document.getElementById('gst-policy-pkgs-tbody');
+    if (!banner || !tTb || !pTb) return;
+    try {
+        const res = await fetch('/api/gst-policy');
+        if (!res.ok) return;
+        const d = await res.json();
+        const hp = d.hospital_tax_profile || {};
+        window._hmsDiscountsEnabled = !!hp.discounts_enabled;
+        banner.innerHTML = `<strong>GSTIN:</strong> ${escapeHtml(hp.gstin || 'Not set')} | <strong>Discounts:</strong> <span class="badge ${hp.discounts_enabled ? 'badge-success' : 'badge-danger'}">${hp.discounts_enabled ? 'Enabled' : 'Disabled'}</span><br><small>${escapeHtml(d.disclaimer || '')}</small>`;
+        tTb.innerHTML = (d.tariffs || []).map(t => `
+            <tr>
+                <td>${escapeHtml(t.service_name)}</td>
+                <td>${escapeHtml(t.category)}</td>
+                <td>${escapeHtml(t.hsn_sac_code || '-')}</td>
+                <td>${escapeHtml(String(t.gst_rate || 0))}%</td>
+                <td>₹${Number(t.amount || 0).toLocaleString('en-IN')}</td>
+                <td><span class="badge ${t.gst_label === 'GST exempt' ? 'badge-secondary' : 'badge-info'}">${escapeHtml(t.gst_label)}</span></td>
+            </tr>
+        `).join('') || '<tr><td colspan="6">No tariffs found.</td></tr>';
+        pTb.innerHTML = (d.health_packages || []).map(p => `
+            <tr>
+                <td>${escapeHtml(p.package_name)}</td>
+                <td>${escapeHtml(p.code)}</td>
+                <td>₹${Number(p.price || 0).toLocaleString('en-IN')}</td>
+                <td><span class="badge badge-secondary">${escapeHtml(p.gst_label)}</span></td>
+            </tr>
+        `).join('') || '<tr><td colspan="4">No health packages found.</td></tr>';
+    } catch (_) {}
+};
+
+window.hmsToggleDiscountsEnabled = async function() {
+    const nextVal = !(window._hmsDiscountsEnabled !== false);
+    try {
+        const res = await fetch('/api/settings/discounts', {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ discounts_enabled: nextVal })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Only Finance Admin / Hospital Admin can toggle discounts', 'error'); return; }
+        window._hmsDiscountsEnabled = !!data.discounts_enabled;
+        showToast(`Discounts ${data.discounts_enabled ? 'enabled' : 'disabled'}`, 'success');
+        window.hmsLoadGstPolicy();
     } catch (_) { showToast('Network error', 'error'); }
 };

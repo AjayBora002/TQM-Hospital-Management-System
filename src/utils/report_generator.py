@@ -564,3 +564,63 @@ def generate_discharge_summary_html(admission_id: int) -> str:
         return html
     finally:
         conn.close()
+
+
+def generate_inspection_pack_html() -> str:
+    """Generates a printable A4 Inspection Pack listing valid licences and equipment calibration status."""
+    from models.hospital_profile import get_profile
+    from models.admin_ext import list_licences, list_equipment
+
+    prof = get_profile()
+    h_name = prof.get("hospital_name") or "HMS Hospital"
+    h_addr = prof.get("address") or ""
+    licences = [l for l in list_licences() if l.get("status") in ("Valid", "Expiring")]
+    equipment = list_equipment()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    lic_rows = "".join(
+        f"<tr><td>{l['licence_type']}</td><td>{l['licence_no']}</td><td>{l['issuing_authority']}</td>"
+        f"<td>{l.get('holder_name') or h_name}</td><td>{l['valid_until']} ({l['status']})</td>"
+        f"<td>{l.get('responsible_role') or 'Hospital Administrator'}</td></tr>"
+        for l in licences
+    ) or "<tr><td colspan='6'>No active licences found.</td></tr>"
+
+    eq_rows = "".join(
+        f"<tr><td>{e.get('asset_tag') or ''}</td><td>{e['equipment_name']}</td><td>{e.get('category') or 'Other'}</td>"
+        f"<td>{e.get('status')}</td><td>{e.get('next_calibration_due') or e.get('calibration_due') or '-'}</td>"
+        f"<td>{'DUE / OVERDUE' if e.get('calibration_alert') else 'OK'}</td></tr>"
+        for e in equipment
+    ) or "<tr><td colspan='6'>No equipment records found.</td></tr>"
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hospital Inspection Pack - {h_name}</title>
+<style>
+@page {{ size: A4; margin: 14mm; }}
+body {{ font-family: Arial, sans-serif; color: #16201F; margin: 0; padding: 18px; background: #fff; }}
+h1 {{ margin: 0 0 4px; color: #0E4A47; font-size: 20px; }}
+h2 {{ margin: 18px 0 8px; color: #0E4A47; font-size: 14px; border-bottom: 1px solid #D9D5CB; padding-bottom: 4px; }}
+table {{ width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 12px; }}
+th, td {{ border: 1px solid #D9D5CB; padding: 6px 8px; text-align: left; }}
+th {{ background: #F5F3EE; }}
+@media print {{ .no-print {{ display: none; }} }}
+</style>
+</head>
+<body>
+<div class="no-print" style="margin-bottom:12px;"><button onclick="window.print()">Print A4 Inspection Pack</button></div>
+<h1>{h_name} — Regulatory &amp; Quality Inspection Pack</h1>
+<div style="font-size:12px; color:#5B6663;">{h_addr} · Generated: {now_str}</div>
+<h2>1. Statutory Licences &amp; Accreditations ({len(licences)})</h2>
+<table>
+<thead><tr><th>Licence Type</th><th>Number</th><th>Issuing Authority</th><th>Legal Holder</th><th>Validity</th><th>Responsible Role</th></tr></thead>
+<tbody>{lic_rows}</tbody>
+</table>
+<h2>2. Biomedical Equipment Calibration Status ({len(equipment)})</h2>
+<table>
+<thead><tr><th>Asset Tag</th><th>Equipment</th><th>Category</th><th>Status</th><th>Next Calibration Due</th><th>Calibration Alert</th></tr></thead>
+<tbody>{eq_rows}</tbody>
+</table>
+</body>
+</html>"""

@@ -388,7 +388,9 @@ def get_bill_receipt(bill_id):
 @bills_bp.route("/bills/<int:bill_id>/discount", methods=["POST"])
 @require_permission("billing.discount.apply")
 def apply_bill_discount_route(bill_id):
-    from models.billing_ext import apply_or_request_discount
+    from models.billing_ext import apply_or_request_discount, is_discounts_enabled
+    if not is_discounts_enabled():
+        return jsonify({"error": "Discounts are disabled"}), 403
     data = request.get_json() or {}
     res, code = apply_or_request_discount(
         bill_id=bill_id,
@@ -440,6 +442,9 @@ def update_discount_rule(role_name):
 @bills_bp.route("/reports/discounts", methods=["GET"])
 @require_any_permission("billing.view", "reports.financial.view", "billing.discount.approve")
 def get_discount_report():
+    from models.billing_ext import is_discounts_enabled
+    if not is_discounts_enabled():
+        return jsonify({"error": "Discounts are disabled"}), 403
     from database.db_manager import get_connection
     d_from = request.args.get("date_from", "").strip()
     d_to = request.args.get("date_to", "").strip()
@@ -489,6 +494,9 @@ def get_discount_report():
 @bills_bp.route("/reports/discounts/export", methods=["GET"])
 @require_any_permission("billing.view", "reports.financial.view", "billing.discount.approve")
 def export_discount_report():
+    from models.billing_ext import is_discounts_enabled
+    if not is_discounts_enabled():
+        return jsonify({"error": "Discounts are disabled"}), 403
     import csv, io
     from database.db_manager import get_connection
     conn = get_connection()
@@ -648,3 +656,56 @@ def export_gst_summary():
         return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=gst_summary.csv"})
     finally:
         conn.close()
+
+
+# ==============================================================================
+# BILLING POLICY: DISCOUNT SWITCH, GST POLICY, SCHEME PACKAGE RULES
+# ==============================================================================
+
+@bills_bp.route("/settings/discounts", methods=["GET"])
+@require_any_permission("billing.discount.toggle", "billing.discount.apply", "billing.view")
+def get_discount_setting():
+    from models.billing_ext import is_discounts_enabled
+    return jsonify({"discounts_enabled": is_discounts_enabled()}), 200
+
+
+@bills_bp.route("/settings/discounts", methods=["PUT"])
+@require_permission("billing.discount.toggle")
+def update_discount_setting():
+    from models.billing_ext import set_discounts_enabled
+    data = request.get_json(silent=True) or {}
+    enabled = bool(data.get("discounts_enabled", True))
+    actor = session.get("username", "fin_admin")
+    return jsonify(set_discounts_enabled(enabled, actor)), 200
+
+
+@bills_bp.route("/gst-policy", methods=["GET"])
+@require_any_permission("billing.tax.manage", "billing.view", "billing.scheme_rules.view")
+def get_gst_policy():
+    from models.billing_ext import get_gst_policy_overview
+    return jsonify(get_gst_policy_overview()), 200
+
+
+@bills_bp.route("/scheme-rules", methods=["GET"])
+@require_any_permission("billing.scheme_rules.manage", "billing.scheme_rules.view")
+def list_scheme_rules_route():
+    from models.billing_ext import list_scheme_rules
+    return jsonify({"rules": list_scheme_rules()}), 200
+
+
+@bills_bp.route("/scheme-rules", methods=["POST"])
+@require_permission("billing.scheme_rules.manage")
+def create_scheme_rule_route():
+    from models.billing_ext import create_scheme_rule
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "fin_admin")
+    return jsonify(create_scheme_rule(data, actor)), 201
+
+
+@bills_bp.route("/scheme-rules/<int:rule_id>", methods=["PUT"])
+@require_permission("billing.scheme_rules.manage")
+def update_scheme_rule_route(rule_id):
+    from models.billing_ext import update_scheme_rule
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "fin_admin")
+    return jsonify(update_scheme_rule(rule_id, data, actor)), 200

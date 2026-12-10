@@ -370,6 +370,20 @@ def toggle_health_package_status(pkg_id):
         return jsonify({"error": str(e.message)}), 400
 
 
+@hospital_services_bp.route("/health-packages/<int:pkg_id>/eligibility", methods=["GET"])
+@require_any_permission("billing.scheme_rules.manage", "billing.scheme_rules.view", "billing.invoice.create", "front_office.patient.register")
+def check_health_package_eligibility(pkg_id):
+    from models.billing_ext import evaluate_package_eligibility
+    patient_id = request.args.get("patient_id")
+    coverage_id = request.args.get("coverage_id")
+    res = evaluate_package_eligibility(
+        pkg_id,
+        patient_id=int(patient_id) if patient_id else None,
+        coverage_id=int(coverage_id) if coverage_id else None,
+    )
+    return jsonify(res), 200
+
+
 # -------------------------------------------------------------
 # 10. VACCINATION REGISTER
 # -------------------------------------------------------------

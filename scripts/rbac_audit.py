@@ -117,6 +117,16 @@ ONLY_ROLES = {
     "GET /equipment-flow/open-issues": {"Nurse", "Ward Manager", "OT Manager", "Biomedical Engineer", "Store/Inventory Manager", "Hospital Manager", "Quality Manager", "Compliance Officer"},
     "GET /equipment-flow/*/timeline": {"Store/Inventory Manager", "Biomedical Engineer", "Hospital Administrator", "Ward Manager", "OT Manager", "Hospital Manager", "Quality Manager", "Compliance Officer"},
     "GET /equipment-flow/lifecycle-alerts": {"Store/Inventory Manager", "Biomedical Engineer", "Hospital Administrator", "Nurse", "Ward Manager", "OT Manager", "Hospital Manager", "Quality Manager", "Compliance Officer"},
+    # billing policy & licence additions
+    "GET /health-packages/*/eligibility": {"Finance Admin", "Insurance/TPA Desk", "Cashier", "Receptionist", "Hospital Administrator"},
+    "GET /settings/discounts": {"Finance Admin", "Hospital Administrator", "Hospital Manager", "Cashier", "Receptionist", "Insurance/TPA Desk", "Demo Evaluator"},
+    "PUT /settings/discounts": {"Finance Admin", "Hospital Administrator"},
+    "GET /gst-policy": {"Finance Admin", "Cashier", "Receptionist", "Insurance/TPA Desk", "Hospital Administrator", "Hospital Manager", "Demo Evaluator"},
+    "GET /scheme-rules": {"Finance Admin", "Insurance/TPA Desk", "Cashier", "Receptionist"},
+    "POST /scheme-rules": {"Finance Admin", "Insurance/TPA Desk"},
+    "PUT /scheme-rules/*": {"Finance Admin", "Insurance/TPA Desk"},
+    "GET /licences/*/document": {"Hospital Administrator", "System Administrator", "Compliance Officer", "Quality Manager", "Hospital Owner"},
+    "GET /licences/inspection-pack": {"Hospital Administrator", "System Administrator", "Compliance Officer", "Quality Manager", "Hospital Owner"},
     # support services: one owner per domain
     "POST /support/ambulance-trips": {"Ambulance Dispatcher"},
     "POST /support/biomedical": {"Biomedical Engineer"},

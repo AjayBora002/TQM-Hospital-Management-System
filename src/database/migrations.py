@@ -1407,6 +1407,98 @@ def _mig_019_equipment_lifecycle(conn):
     """)
 
 
+def _mig_020_billing_policy_and_licences(conn):
+    """
+    Migration 20 (additive):
+    - scheme_package_rules + scheme_entitlement_usage (with 2 EXAMPLE rules)
+    - gst_rules gains effective_from, notes
+    - hospital_profile gains discounts_enabled (default 1)
+    - hospital_licenses gains holder_name, responsible_user_id, responsible_role, authority_contact
+    """
+    from datetime import date, timedelta
+    now_ts = _now()
+    today = date.today().isoformat()
+    next_yr = (date.today() + timedelta(days=365)).isoformat()
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS scheme_package_rules (
+            rule_id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            coverage_type      TEXT NOT NULL,
+            provider_name      TEXT,
+            package_id         INTEGER NOT NULL REFERENCES health_packages(package_id),
+            coverage_mode      TEXT NOT NULL CHECK(coverage_mode IN ('Free','Percent','FixedAmount')),
+            coverage_value     REAL NOT NULL DEFAULT 0,
+            annual_limit_count INTEGER NOT NULL DEFAULT 1,
+            min_age            INTEGER,
+            max_age            INTEGER,
+            requires_preauth   INTEGER NOT NULL DEFAULT 0,
+            valid_from         TEXT,
+            valid_to           TEXT,
+            active             INTEGER NOT NULL DEFAULT 1,
+            note               TEXT,
+            created_by         TEXT,
+            created_at         TEXT
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS scheme_entitlement_usage (
+            usage_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+            rule_id         INTEGER NOT NULL REFERENCES scheme_package_rules(rule_id),
+            patient_id      INTEGER NOT NULL REFERENCES patients(patient_id),
+            package_id      INTEGER NOT NULL REFERENCES health_packages(package_id),
+            bill_id         INTEGER REFERENCES bills(bill_id),
+            used_on         TEXT NOT NULL,
+            override_reason TEXT,
+            created_by      TEXT,
+            created_at      TEXT
+        )
+    """)
+
+    if conn.execute("SELECT COUNT(*) AS c FROM scheme_package_rules").fetchone()["c"] == 0:
+        pkgs = conn.execute("SELECT package_id FROM health_packages ORDER BY package_id ASC LIMIT 2").fetchall()
+        if pkgs:
+            p1 = pkgs[0]["package_id"]
+            p2 = pkgs[1]["package_id"] if len(pkgs) > 1 else p1
+            note_txt = "EXAMPLE RULE: Real terms must come from the scheme or insurer documents."
+            conn.execute("""
+                INSERT INTO scheme_package_rules
+                    (coverage_type, provider_name, package_id, coverage_mode, coverage_value, annual_limit_count,
+                     requires_preauth, valid_from, valid_to, active, note, created_by, created_at)
+                VALUES ('PM-JAY (Ayushman Bharat)', NULL, ?, 'Free', 100.0, 1, 0, ?, ?, 1, ?, 'system_seed', ?)
+            """, (p1, today, next_yr, note_txt, now_ts))
+            conn.execute("""
+                INSERT INTO scheme_package_rules
+                    (coverage_type, provider_name, package_id, coverage_mode, coverage_value, annual_limit_count,
+                     requires_preauth, valid_from, valid_to, active, note, created_by, created_at)
+                VALUES ('Private Insurance', NULL, ?, 'Percent', 30.0, 1, 0, ?, ?, 1, ?, 'system_seed', ?)
+            """, (p2, today, next_yr, note_txt, now_ts))
+
+    gcols = {r["name"] for r in conn.execute("PRAGMA table_info(gst_rules)").fetchall()}
+    if "effective_from" not in gcols:
+        conn.execute("ALTER TABLE gst_rules ADD COLUMN effective_from TEXT")
+    if "notes" not in gcols:
+        conn.execute("ALTER TABLE gst_rules ADD COLUMN notes TEXT")
+
+    hp_cols = {r["name"] for r in conn.execute("PRAGMA table_info(hospital_profile)").fetchall()}
+    if "discounts_enabled" not in hp_cols:
+        conn.execute("ALTER TABLE hospital_profile ADD COLUMN discounts_enabled INTEGER NOT NULL DEFAULT 1")
+
+    lcols = {r["name"] for r in conn.execute("PRAGMA table_info(hospital_licenses)").fetchall()}
+    for cname, cdef in (
+        ("holder_name", "TEXT"),
+        ("responsible_user_id", "INTEGER"),
+        ("responsible_role", "TEXT"),
+        ("authority_contact", "TEXT"),
+    ):
+        if cname not in lcols:
+            conn.execute(f"ALTER TABLE hospital_licenses ADD COLUMN {cname} {cdef}")
+    conn.execute("""
+        UPDATE hospital_licenses
+        SET holder_name = COALESCE(holder_name, 'Apex Central Hospital Trust (Synthetic)'),
+            responsible_role = COALESCE(responsible_role, 'Hospital Administrator')
+    """)
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -1427,6 +1519,7 @@ MIGRATIONS = [
     (17, "017_billing_extensions", _mig_017_billing_extensions),
     (18, "018_admin_integrity_extensions", _mig_018_admin_integrity_extensions),
     (19, "019_equipment_lifecycle", _mig_019_equipment_lifecycle),
+    (20, "020_billing_policy_and_licences", _mig_020_billing_policy_and_licences),
 ]
 
 

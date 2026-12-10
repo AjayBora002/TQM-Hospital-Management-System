@@ -2080,6 +2080,28 @@ def init_db(seed_defaults=None):
             [(p[0], p[1], p[2], p[3], p[4], now_str) for p in pkgs]
         )
 
+    # Seed EXAMPLE scheme_package_rules if table exists and is empty
+    try:
+        if conn.execute("SELECT COUNT(*) AS c FROM scheme_package_rules").fetchone()["c"] == 0:
+            hp_rows = conn.execute("SELECT package_id FROM health_packages ORDER BY package_id ASC LIMIT 2").fetchall()
+            if hp_rows:
+                p1 = hp_rows[0]["package_id"]
+                p2 = hp_rows[1]["package_id"] if len(hp_rows) > 1 else p1
+                from datetime import date as _d, timedelta as _td
+                _t0 = _d.today().isoformat()
+                _t1 = (_d.today() + _td(days=365)).isoformat()
+                _note = "EXAMPLE RULE: Real terms must come from the scheme or insurer documents."
+                conn.execute(
+                    "INSERT INTO scheme_package_rules (coverage_type, provider_name, package_id, coverage_mode, coverage_value, annual_limit_count, requires_preauth, valid_from, valid_to, active, note, created_by, created_at) VALUES ('PM-JAY (Ayushman Bharat)', NULL, ?, 'Free', 100.0, 1, 0, ?, ?, 1, ?, 'system_seed', ?)",
+                    (p1, _t0, _t1, _note, now_str),
+                )
+                conn.execute(
+                    "INSERT INTO scheme_package_rules (coverage_type, provider_name, package_id, coverage_mode, coverage_value, annual_limit_count, requires_preauth, valid_from, valid_to, active, note, created_by, created_at) VALUES ('Private Insurance', NULL, ?, 'Percent', 30.0, 1, 0, ?, ?, 1, ?, 'system_seed', ?)",
+                    (p2, _t0, _t1, _note, now_str),
+                )
+    except sqlite3.OperationalError:
+        pass
+
     # 2. Medical Records (MRD)
     if conn.execute("SELECT COUNT(*) as c FROM medical_records").fetchone()["c"] == 0:
         mrds = [

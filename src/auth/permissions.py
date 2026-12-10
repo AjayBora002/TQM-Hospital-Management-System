@@ -75,6 +75,7 @@ ROLE_FINE_PERMISSIONS = {
         "front_office.patient.deactivate", "communication.send",
         "quality.view", "front_office.patient.view",
         "quality.goal.manage", "admin.licence.manage", "support.equipment.procure",
+        "billing.discount.toggle",
     },
     "Hospital Manager": {
         "reports.operational.view", "opd_desk.queue.view", "inpatient.bed.view",
@@ -102,7 +103,7 @@ ROLE_FINE_PERMISSIONS = {
     },
     "Finance Admin": {
         "billing.tariff.manage", "billing.discount.apply", "billing.discount.approve", "billing.refund.approve",
-        "billing.tax.manage",
+        "billing.tax.manage", "billing.scheme_rules.manage", "billing.discount.toggle",
         "billing.day_end.reconcile", "billing.invoice.create", "billing.payment.take",
         "billing.advance.manage", "billing.refund.request",
         "insurance.claims.manage", "insurance.view",
@@ -196,6 +197,7 @@ ROLE_FINE_PERMISSIONS = {
         "front_office.visitor.manage", "opd_desk.checkin",
         "opd_desk.token.issue", "opd_desk.queue.view",
         "billing.view", "billing.consultation_fee.collect", "billing.coverage.manage",
+        "billing.scheme_rules.view",
         "clinical.emergency.register", "compliance.consent.record", "communication.send",
     },
     "OPD Desk Attendant": {
@@ -209,13 +211,13 @@ ROLE_FINE_PERMISSIONS = {
         "billing.invoice.create", "billing.payment.take", "billing.receipt.print",
         "billing.advance.manage", "billing.refund.request",
         "billing.day_end.reconcile", "billing.consultation_fee.collect", "billing.view",
-        "billing.coverage.manage", "billing.discount.apply",
+        "billing.coverage.manage", "billing.discount.apply", "billing.scheme_rules.view",
         "front_office.patient.view", "front_office.appointment.view",
         "communication.send",
     },
     "Insurance/TPA Desk": {
         "insurance.claims.manage", "insurance.view", "billing.view",
-        "billing.coverage.manage", "billing.coverage.verify",
+        "billing.coverage.manage", "billing.coverage.verify", "billing.scheme_rules.manage",
         "clinical.summary.view", "front_office.patient.view", "communication.send",
     },
     "Lab Technician": {
@@ -385,6 +387,8 @@ TAB_REQUIRED_FINE_PERMS = {
     "equipment-incoming": ["support.equipment.procure"],
     "equipment-stock": ["support.equipment.manage", "support.equipment.procure", "support.equipment.view"],
     "equipment-desk": ["support.equipment.issue"],
+    "scheme-rules": ["billing.scheme_rules.manage", "billing.scheme_rules.view"],
+    "gst-policy": ["billing.tax.manage", "billing.view", "billing.scheme_rules.view"],
 }
 
 

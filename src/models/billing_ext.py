@@ -472,3 +472,244 @@ def apply_or_request_discount(bill_id: int, actor: str, actor_role: str, data: d
         raise
     finally:
         conn.close()
+
+
+# ==============================================================================
+# 4. DISCOUNT SWITCH, SCHEME PACKAGE ELIGIBILITY & GST POLICY
+# ==============================================================================
+
+def is_discounts_enabled(conn=None) -> bool:
+    own = conn is None
+    c = conn or get_connection()
+    try:
+        cols = {r["name"] for r in c.execute("PRAGMA table_info(hospital_profile)").fetchall()}
+        if "discounts_enabled" not in cols:
+            return True
+        row = c.execute("SELECT discounts_enabled FROM hospital_profile WHERE profile_id = 1").fetchone()
+        return bool(row["discounts_enabled"]) if row and row["discounts_enabled"] is not None else True
+    finally:
+        if own:
+            c.close()
+
+
+def set_discounts_enabled(enabled: bool, actor: str) -> dict:
+    conn = get_connection()
+    try:
+        val = 1 if enabled else 0
+        conn.execute("UPDATE hospital_profile SET discounts_enabled = ?, updated_at = ? WHERE profile_id = 1", (val, _now()))
+        log_audit(conn, "hospital_profile", 1, "UPDATE", f"Set hospital discounts_enabled = {val}", actor)
+        conn.commit()
+        return {"discounts_enabled": bool(val)}
+    finally:
+        conn.close()
+
+
+def list_scheme_rules() -> list:
+    conn = get_connection()
+    try:
+        rows = conn.execute("""
+            SELECT r.*, hp.package_name, hp.code AS package_code, hp.price AS package_price
+            FROM scheme_package_rules r
+            JOIN health_packages hp ON r.package_id = hp.package_id
+            ORDER BY r.rule_id ASC
+        """).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def create_scheme_rule(data: dict, actor: str) -> dict:
+    ctype = (data.get("coverage_type") or "").strip()
+    pkg_id = data.get("package_id")
+    mode = data.get("coverage_mode") or "Percent"
+    if not ctype or not pkg_id:
+        raise ValidationError("coverage_type and package_id are required", field="coverage_type")
+    if mode not in ("Free", "Percent", "FixedAmount"):
+        raise ValidationError("coverage_mode must be Free, Percent, or FixedAmount", field="coverage_mode")
+    val = float(data.get("coverage_value") or (100.0 if mode == "Free" else 0.0))
+    limit_cnt = int(data.get("annual_limit_count") or 1)
+    now_ts = _now()
+    conn = get_connection()
+    try:
+        cur = conn.execute("""
+            INSERT INTO scheme_package_rules
+                (coverage_type, provider_name, package_id, coverage_mode, coverage_value, annual_limit_count,
+                 min_age, max_age, requires_preauth, valid_from, valid_to, active, note, created_by, created_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        """, (
+            ctype, (data.get("provider_name") or "").strip() or None, int(pkg_id),
+            mode, val, limit_cnt, data.get("min_age"), data.get("max_age"),
+            1 if data.get("requires_preauth") else 0,
+            data.get("valid_from"), data.get("valid_to"),
+            1 if data.get("active", True) else 0,
+            (data.get("note") or "EXAMPLE / Hospital-configured scheme rule").strip(),
+            actor, now_ts,
+        ))
+        rid = cur.lastrowid
+        log_audit(conn, "scheme_package_rules", rid, "INSERT", f"Created scheme rule #{rid} ({ctype} -> pkg #{pkg_id})", actor)
+        conn.commit()
+        return next(r for r in list_scheme_rules() if r["rule_id"] == rid)
+    finally:
+        conn.close()
+
+
+def update_scheme_rule(rule_id: int, data: dict, actor: str) -> dict:
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM scheme_package_rules WHERE rule_id = ?", (int(rule_id),)).fetchone()
+        if not row:
+            raise ValidationError("Scheme rule not found", field="rule_id")
+        mode = data.get("coverage_mode", row["coverage_mode"])
+        if mode not in ("Free", "Percent", "FixedAmount"):
+            raise ValidationError("Invalid coverage_mode", field="coverage_mode")
+        conn.execute("""
+            UPDATE scheme_package_rules SET
+                coverage_type = ?, provider_name = ?, coverage_mode = ?, coverage_value = ?,
+                annual_limit_count = ?, min_age = ?, max_age = ?, requires_preauth = ?,
+                valid_from = ?, valid_to = ?, active = ?, note = ?
+            WHERE rule_id = ?
+        """, (
+            data.get("coverage_type", row["coverage_type"]),
+            data.get("provider_name", row["provider_name"]),
+            mode,
+            float(data.get("coverage_value", row["coverage_value"])),
+            int(data.get("annual_limit_count", row["annual_limit_count"])),
+            data.get("min_age", row["min_age"]),
+            data.get("max_age", row["max_age"]),
+            1 if data.get("requires_preauth", row["requires_preauth"]) else 0,
+            data.get("valid_from", row["valid_from"]),
+            data.get("valid_to", row["valid_to"]),
+            1 if data.get("active", row["active"]) else 0,
+            data.get("note", row["note"]),
+            int(rule_id),
+        ))
+        log_audit(conn, "scheme_package_rules", int(rule_id), "UPDATE", f"Updated scheme rule #{rule_id}", actor)
+        conn.commit()
+        return next(r for r in list_scheme_rules() if r["rule_id"] == int(rule_id))
+    finally:
+        conn.close()
+
+
+def evaluate_package_eligibility(package_id: int, patient_id=None, coverage_id=None, conn=None) -> dict:
+    own = conn is None
+    c = conn or get_connection()
+    try:
+        pkg = c.execute("SELECT * FROM health_packages WHERE package_id = ?", (int(package_id),)).fetchone()
+        if not pkg:
+            raise ValidationError("Health package not found", field="package_id")
+        pkg_price = float(pkg["price"] or 0.0)
+        if not coverage_id:
+            return {
+                "eligible": False, "rule_id": None, "mode": "Self",
+                "package_price": pkg_price, "scheme_share": 0.0, "patient_share": pkg_price,
+                "annual_limit_count": 0, "used_this_year": 0, "remaining_this_year": 0,
+                "reason": "Self-pay (no coverage card selected)",
+            }
+        cov = c.execute("SELECT * FROM patient_coverages WHERE coverage_id = ?", (int(coverage_id),)).fetchone()
+        if not cov:
+            raise ValidationError("Coverage card not found", field="coverage_id")
+        today = datetime.now().strftime("%Y-%m-%d")
+        if cov["status"] != "Verified" or (cov["valid_to"] and cov["valid_to"] < today):
+            return {
+                "eligible": False, "rule_id": None, "mode": cov["coverage_type"],
+                "package_price": pkg_price, "scheme_share": 0.0, "patient_share": pkg_price,
+                "annual_limit_count": 0, "used_this_year": 0, "remaining_this_year": 0,
+                "reason": f"Coverage card is {cov['status']} (expired or unverified)",
+            }
+
+        rule = c.execute("""
+            SELECT * FROM scheme_package_rules
+            WHERE active = 1 AND package_id = ? AND coverage_type = ?
+              AND (provider_name IS NULL OR provider_name = '' OR provider_name = ?)
+              AND (valid_from IS NULL OR valid_from <= ?)
+              AND (valid_to IS NULL OR valid_to >= ?)
+            ORDER BY CASE WHEN provider_name IS NOT NULL AND provider_name != '' THEN 0 ELSE 1 END, rule_id ASC
+            LIMIT 1
+        """, (int(package_id), cov["coverage_type"], cov["provider_name"] or "", today, today)).fetchone()
+
+        if not rule:
+            return {
+                "eligible": False, "rule_id": None, "mode": "None",
+                "package_price": pkg_price, "scheme_share": 0.0, "patient_share": pkg_price,
+                "annual_limit_count": 0, "used_this_year": 0, "remaining_this_year": 0,
+                "reason": f"No active scheme rule for {cov['coverage_type']} on {pkg['package_name']}",
+            }
+
+        pid = int(patient_id or cov["patient_id"])
+        yr = today[:4]
+        used = c.execute("""
+            SELECT COUNT(*) AS c FROM scheme_entitlement_usage
+            WHERE rule_id = ? AND patient_id = ? AND substr(used_on, 1, 4) = ?
+        """, (rule["rule_id"], pid, yr)).fetchone()["c"]
+        limit_cnt = int(rule["annual_limit_count"] or 1)
+        remaining = max(0, limit_cnt - int(used))
+
+        mode = rule["coverage_mode"]
+        val = float(rule["coverage_value"] or 0.0)
+        if mode == "Free":
+            scheme_share = pkg_price
+        elif mode == "Percent":
+            scheme_share = round(pkg_price * (min(100.0, max(0.0, val)) / 100.0), 2)
+        else:
+            scheme_share = round(min(pkg_price, max(0.0, val)), 2)
+        patient_share = round(max(0.0, pkg_price - scheme_share), 2)
+
+        if remaining <= 0:
+            return {
+                "eligible": False, "rule_id": rule["rule_id"], "mode": mode,
+                "package_price": pkg_price, "scheme_share": 0.0, "patient_share": pkg_price,
+                "annual_limit_count": limit_cnt, "used_this_year": int(used), "remaining_this_year": 0,
+                "reason": f"Annual entitlement exhausted ({used} of {limit_cnt} used this year)",
+                "is_example_rule": "EXAMPLE" in (rule["note"] or "").upper(),
+            }
+
+        label = "Free" if mode == "Free" else (f"{val:.0f}% off" if mode == "Percent" else f"₹{val:.0f} off")
+        return {
+            "eligible": True, "rule_id": rule["rule_id"], "mode": mode,
+            "package_price": pkg_price, "scheme_share": scheme_share, "patient_share": patient_share,
+            "annual_limit_count": limit_cnt, "used_this_year": int(used), "remaining_this_year": remaining,
+            "reason": f"{label} under {cov['coverage_type']}, {used} of {limit_cnt} used this year",
+            "is_example_rule": "EXAMPLE" in (rule["note"] or "").upper(),
+        }
+    finally:
+        if own:
+            c.close()
+
+
+def record_scheme_entitlement_usage(conn, rule_id: int, patient_id: int, package_id: int, bill_id: int, actor: str, override_reason: str = None):
+    today = datetime.now().strftime("%Y-%m-%d")
+    conn.execute("""
+        INSERT INTO scheme_entitlement_usage
+            (rule_id, patient_id, package_id, bill_id, used_on, override_reason, created_by, created_at)
+        VALUES (?,?,?,?,?,?,?,?)
+    """, (int(rule_id), int(patient_id), int(package_id), int(bill_id), today, override_reason, actor, _now()))
+
+
+def get_gst_policy_overview() -> dict:
+    conn = get_connection()
+    try:
+        prof = dict(conn.execute("SELECT * FROM hospital_profile WHERE profile_id = 1").fetchone() or {})
+        rules = [dict(r) for r in conn.execute("SELECT * FROM gst_rules ORDER BY rule_id ASC").fetchall()]
+        tariffs = [dict(r) for r in conn.execute(
+            "SELECT tariff_id, service_code, service_name, category, amount, hsn_sac_code, gst_rate, tax_category FROM service_tariffs WHERE is_active = 1 ORDER BY category, service_name"
+        ).fetchall()]
+        for t in tariffs:
+            rate = float(t.get("gst_rate") or 0)
+            t["gst_label"] = "GST exempt" if (t.get("tax_category") == "Exempt" or rate == 0) else f"incl. {rate:g}% GST"
+        pkgs = [dict(r) for r in conn.execute("SELECT package_id, package_name, code, price, active FROM health_packages ORDER BY package_id ASC").fetchall()]
+        for p in pkgs:
+            p["gst_label"] = "GST exempt"
+        return {
+            "hospital_tax_profile": {
+                "gstin": prof.get("gstin") or "",
+                "pan": prof.get("pan") or "",
+                "state_code": prof.get("state_code") or "",
+                "discounts_enabled": bool(prof.get("discounts_enabled", 1)),
+            },
+            "gst_rules": rules,
+            "tariffs": tariffs,
+            "health_packages": pkgs,
+            "disclaimer": "All GST rates and exemptions are configurable and MUST be confirmed by a Chartered Accountant before statutory filing.",
+        }
+    finally:
+        conn.close()
