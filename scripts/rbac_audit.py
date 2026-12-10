@@ -127,6 +127,16 @@ ONLY_ROLES = {
     "PUT /scheme-rules/*": {"Finance Admin", "Insurance/TPA Desk"},
     "GET /licences/*/document": {"Hospital Administrator", "System Administrator", "Compliance Officer", "Quality Manager", "Hospital Owner"},
     "GET /licences/inspection-pack": {"Hospital Administrator", "System Administrator", "Compliance Officer", "Quality Manager", "Hospital Owner"},
+    # insurance at billing & claim tracking
+    "POST /bills/preview-coverage": {"Cashier", "Finance Admin", "Receptionist", "Insurance/TPA Desk", "Hospital Administrator", "Hospital Manager", "Demo Evaluator"},
+    "GET /settings/billing-policy": {"Finance Admin", "Cashier", "Insurance/TPA Desk", "Receptionist", "Hospital Administrator", "Hospital Manager", "Demo Evaluator"},
+    "PUT /settings/billing-policy": {"Finance Admin"},
+    "PUT /finance/insurance-claims/*/checklist": {"Insurance/TPA Desk", "Finance Admin"},
+    "PUT /finance/insurance-claims/*/transition": {"Insurance/TPA Desk", "Finance Admin"},
+    "PUT /finance/insurance-claims/*/record-settlement": {"Insurance/TPA Desk", "Finance Admin"},
+    "GET /finance/insurance-claims/*/history": {"Cashier", "Finance Admin", "Insurance/TPA Desk", "Receptionist", "Demo Evaluator"},
+    "GET /finance/insurance-receivables": {"Cashier", "Finance Admin", "Insurance/TPA Desk", "Receptionist", "Demo Evaluator"},
+    "GET /finance/insurance-receivables/export": {"Cashier", "Finance Admin", "Insurance/TPA Desk", "Receptionist", "Demo Evaluator"},
     # support services: one owner per domain
     "POST /support/ambulance-trips": {"Ambulance Dispatcher"},
     "POST /support/biomedical": {"Biomedical Engineer"},
@@ -173,6 +183,7 @@ REQUIRED = {
 # These roles may not change anything except these harmless calls.
 READ_ONLY_ROLES = {"Demo Evaluator", "Hospital Owner"}
 READ_ONLY_OK = ["POST /appointments/check-conflict", "POST /triage/evaluate", "POST /patients/*/allergy-check",
+                "POST /bills/preview-coverage",
                 "* /notifications/*/read", "* /communication/messages/*/read", "POST /system/backups/*/verify"]
 
 PUBLIC_OK = {"/auth/*", "/display-data/*", "/healthz", "/setup"}   # routes allowed to have no permission

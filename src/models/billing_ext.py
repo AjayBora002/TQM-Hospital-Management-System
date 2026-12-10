@@ -65,12 +65,16 @@ def create_coverage(patient_id: int, data: dict, created_by: str = "staff") -> d
 
     conn = get_connection()
     try:
+        room_limit = data.get("room_rent_limit_per_day")
+        room_limit_val = float(room_limit) if room_limit not in (None, "", "null") else None
+        np_note = (data.get("non_payable_note") or "").strip() or None
         cur = conn.execute(
             """
             INSERT INTO patient_coverages
             (patient_id, coverage_type, provider_name, card_or_policy_no, member_id, holder_name, relation,
-             valid_from, valid_to, sum_insured, co_pay_percent, status, document_note, created_by, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             valid_from, valid_to, sum_insured, co_pay_percent, status, document_note,
+             room_rent_limit_per_day, non_payable_note, created_by, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 int(patient_id), ctype, provider, card_no,
@@ -78,7 +82,7 @@ def create_coverage(patient_id: int, data: dict, created_by: str = "staff") -> d
                 (data.get("holder_name") or "").strip(),
                 (data.get("relation") or "Self").strip(),
                 valid_from, valid_to, sum_ins_val, co_pay, status,
-                (data.get("document_note") or "").strip(), created_by, ts,
+                (data.get("document_note") or "").strip(), room_limit_val, np_note, created_by, ts,
             ),
         )
         cid = cur.lastrowid
@@ -110,11 +114,15 @@ def update_coverage(coverage_id: int, data: dict, actor: str = "staff") -> dict:
         sum_ins_val = float(sum_ins) if sum_ins not in (None, "", "null") else existing["sum_insured"]
         today = datetime.now().strftime("%Y-%m-%d")
         new_status = "Expired" if (valid_to and valid_to < today) else existing["status"]
+        room_limit = data.get("room_rent_limit_per_day")
+        room_limit_val = float(room_limit) if room_limit not in (None, "", "null") else existing["room_rent_limit_per_day"]
+        np_note = data.get("non_payable_note") if data.get("non_payable_note") is not None else existing["non_payable_note"]
         conn.execute(
             """
             UPDATE patient_coverages
             SET coverage_type=?, provider_name=?, card_or_policy_no=?, member_id=?, holder_name=?, relation=?,
-                valid_from=?, valid_to=?, sum_insured=?, co_pay_percent=?, status=?, document_note=?
+                valid_from=?, valid_to=?, sum_insured=?, co_pay_percent=?, status=?, document_note=?,
+                room_rent_limit_per_day=?, non_payable_note=?
             WHERE coverage_id=?
             """,
             (
@@ -124,6 +132,7 @@ def update_coverage(coverage_id: int, data: dict, actor: str = "staff") -> dict:
                 (data.get("relation") if data.get("relation") is not None else existing["relation"]).strip(),
                 valid_from, valid_to, sum_ins_val, co_pay, new_status,
                 (data.get("document_note") if data.get("document_note") is not None else existing["document_note"]).strip(),
+                room_limit_val, np_note,
                 int(coverage_id),
             ),
         )
@@ -710,6 +719,424 @@ def get_gst_policy_overview() -> dict:
             "tariffs": tariffs,
             "health_packages": pkgs,
             "disclaimer": "All GST rates and exemptions are configurable and MUST be confirmed by a Chartered Accountant before statutory filing.",
+        }
+    finally:
+        conn.close()
+
+
+# ==============================================================================
+# 5. SHARED COVERAGE PREVIEW, LINE-LEVEL SPLIT & CLAIM LIFECYCLE
+# ==============================================================================
+
+def get_billing_policy_settings(conn=None) -> dict:
+    own = conn is None
+    c = conn or get_connection()
+    try:
+        defaults = {
+            "non_payable_categories": ["Consumables", "Admin Charges", "Registration Fee", "Dietary Extras"],
+            "claim_document_checklist": [
+                {"key": "discharge_summary", "label": "Discharge Summary", "mandatory": True},
+                {"key": "final_bill", "label": "Final Itemized Bill", "mandatory": True},
+                {"key": "investigation_reports", "label": "Investigation Reports", "mandatory": True},
+                {"key": "id_proof", "label": "Patient ID Proof", "mandatory": True},
+                {"key": "card_copy", "label": "Insurance / Ayushman Card Copy", "mandatory": True},
+            ],
+        }
+        tbls = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "billing_policy_settings" in tbls:
+            for row in c.execute("SELECT setting_key, setting_value_json FROM billing_policy_settings").fetchall():
+                try:
+                    defaults[row["setting_key"]] = json.loads(row["setting_value_json"])
+                except Exception:
+                    pass
+        return defaults
+    finally:
+        if own:
+            c.close()
+
+
+def update_billing_policy_setting(key: str, value, actor: str) -> dict:
+    if key not in ("non_payable_categories", "claim_document_checklist"):
+        raise ValidationError("Invalid billing policy setting key", field="setting_key")
+    conn = get_connection()
+    try:
+        now_ts = _now()
+        conn.execute("""
+            INSERT INTO billing_policy_settings (setting_key, setting_value_json, updated_by, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(setting_key) DO UPDATE SET
+                setting_value_json = excluded.setting_value_json,
+                updated_by = excluded.updated_by,
+                updated_at = excluded.updated_at
+        """, (key, json.dumps(value), actor, now_ts))
+        log_audit(conn, "billing_policy_settings", 1, "UPDATE", f"Updated billing policy '{key}'", actor)
+        conn.commit()
+        return get_billing_policy_settings(conn)
+    finally:
+        conn.close()
+
+
+def calculate_coverage_breakdown(conn, lines: list, coverage_id=None, package_id=None, patient_id=None,
+                                 is_ipd: bool = False, pre_auth_number: str = "", approved_preauth: float = None,
+                                 override_reason: str = "", actor: str = "cashier", actor_role: str = "Cashier",
+                                 enforce_gates: bool = True) -> dict:
+    """
+    Single source of truth for payer split & line-level breakdown.
+    Called by BOTH the read-only preview endpoint and bill.add() on save.
+    """
+    settings = get_billing_policy_settings(conn)
+    np_cats = {str(x).strip().lower() for x in (settings.get("non_payable_categories") or [])}
+
+    norm_lines = []
+    total_bill = 0.0
+    non_payable_amt = 0.0
+    package_amt = 0.0
+    room_amt = 0.0
+    room_days = 1
+
+    for ln in (lines or []):
+        amt = round(float(ln.get("amount") or 0.0), 2)
+        if amt < 0:
+            amt = 0.0
+        itype = (ln.get("item_type") or "Other").strip()
+        desc = (ln.get("description") or itype).strip()
+        explicit_payable = ln.get("is_payable")
+        if explicit_payable is not None:
+            is_pay = bool(explicit_payable)
+        else:
+            is_pay = (itype.lower() not in np_cats) and (desc.lower() not in np_cats)
+        is_pkg = bool(ln.get("is_package_item"))
+        total_bill = round(total_bill + amt, 2)
+        if not is_pay:
+            non_payable_amt = round(non_payable_amt + amt, 2)
+        if is_pkg:
+            package_amt = round(package_amt + amt, 2)
+        if itype.lower() == "room":
+            room_amt = round(room_amt + amt, 2)
+            room_days = max(1, int(ln.get("quantity") or 1))
+        norm_lines.append({
+            "item_type": itype,
+            "description": desc,
+            "quantity": float(ln.get("quantity") or 1),
+            "unit_price": float(ln.get("unit_price") or amt),
+            "amount": amt,
+            "is_payable": 1 if is_pay else 0,
+            "is_package_item": is_pkg,
+            "insurer_amount": 0.0,
+            "patient_amount": amt,
+        })
+
+    if not coverage_id:
+        return {
+            "total_bill": total_bill,
+            "insurer_share": 0.0,
+            "co_pay_amount": 0.0,
+            "non_payable_amount": non_payable_amt,
+            "room_rent_excess": 0.0,
+            "patient_share": total_bill,
+            "remaining_sum_insured": None,
+            "payer_type": "Self",
+            "coverage": None,
+            "cashless_blocked": False,
+            "block_reason": None,
+            "requires_preauth": False,
+            "lines": norm_lines,
+        }
+
+    cov = conn.execute("SELECT * FROM patient_coverages WHERE coverage_id = ?", (int(coverage_id),)).fetchone()
+    if not cov:
+        raise ValidationError("Selected coverage not found", field="coverage_id")
+    cov_d = dict(cov)
+    today = datetime.now().strftime("%Y-%m-%d")
+    is_expired = (cov_d["status"] == "Expired") or bool(cov_d.get("valid_to") and cov_d["valid_to"] < today)
+    blocked = is_expired or cov_d["status"] != "Verified"
+    block_reason = (f"Coverage is {cov_d['status']}" + (" (expired)" if is_expired else " (unverified)")) if blocked else None
+
+    if enforce_gates and blocked:
+        if actor_role == "Insurance/TPA Desk" and (override_reason or "").strip():
+            log_audit(conn, "patient_coverages", cov_d["coverage_id"], "UPDATE",
+                      f"TPA cashless override on {cov_d['status']} coverage #{cov_d['coverage_id']}: {override_reason.strip()}", actor)
+        else:
+            raise ValidationError(f"Cashless billing blocked: {block_reason}", field="coverage_id")
+
+    req_preauth = bool(is_ipd)
+    if package_id:
+        r_pre = conn.execute(
+            "SELECT requires_preauth FROM scheme_package_rules WHERE active = 1 AND package_id = ? AND coverage_type = ? LIMIT 1",
+            (int(package_id), cov_d["coverage_type"]),
+        ).fetchone()
+        if r_pre and r_pre["requires_preauth"]:
+            req_preauth = True
+    if enforce_gates and req_preauth and not (pre_auth_number or "").strip():
+        raise ValidationError("Pre-auth number is required for IPD / pre-auth cashless billing", field="pre_auth_number")
+
+    room_limit = cov_d.get("room_rent_limit_per_day")
+    room_excess = 0.0
+    if room_limit is not None and float(room_limit) > 0 and room_amt > 0:
+        allowed_room = round(float(room_limit) * room_days, 2)
+        if room_amt > allowed_room:
+            room_excess = round(room_amt - allowed_room, 2)
+
+    ctype = cov_d["coverage_type"]
+    co_pay_pct = float(cov_d.get("co_pay_percent") or 0.0)
+    co_pay_amt = 0.0
+    insurer_share = 0.0
+
+    if ctype == "Self":
+        insurer_share = 0.0
+    elif ctype == "PM-JAY (Ayushman Bharat)":
+        insurer_share = round(min(total_bill - non_payable_amt, package_amt), 2)
+        if cov_d.get("sum_insured") is not None and float(cov_d["sum_insured"]) > 0:
+            insurer_share = min(insurer_share, float(cov_d["sum_insured"]))
+    else:
+        payable_pool = max(0.0, round(total_bill - non_payable_amt - room_excess, 2))
+        co_pay_amt = round(payable_pool * co_pay_pct / 100.0, 2)
+        insurer_share = round(max(0.0, payable_pool - co_pay_amt), 2)
+        cap = None
+        if cov_d.get("sum_insured") is not None and float(cov_d["sum_insured"]) > 0:
+            cap = float(cov_d["sum_insured"])
+        if approved_preauth is not None and float(approved_preauth) > 0:
+            cap = min(cap, float(approved_preauth)) if cap is not None else float(approved_preauth)
+        if cap is not None:
+            insurer_share = min(insurer_share, cap)
+
+    insurer_share = round(max(0.0, insurer_share), 2)
+    patient_share = round(max(0.0, total_bill - insurer_share), 2)
+
+    # Distribute insurer_amount across payable lines proportionally
+    rem_ins = insurer_share
+    for ln in norm_lines:
+        if not ln["is_payable"] or ln["amount"] <= 0 or rem_ins <= 0:
+            ln["insurer_amount"] = 0.0
+            ln["patient_amount"] = ln["amount"]
+            continue
+        if ctype == "PM-JAY (Ayushman Bharat)" and not ln["is_package_item"]:
+            ln["insurer_amount"] = 0.0
+            ln["patient_amount"] = ln["amount"]
+            continue
+        take = min(ln["amount"], rem_ins)
+        if ctype != "PM-JAY (Ayushman Bharat)" and co_pay_pct > 0:
+            take = min(take, round(ln["amount"] * (100.0 - co_pay_pct) / 100.0, 2))
+        ln["insurer_amount"] = round(take, 2)
+        ln["patient_amount"] = round(max(0.0, ln["amount"] - ln["insurer_amount"]), 2)
+        rem_ins = round(max(0.0, rem_ins - ln["insurer_amount"]), 2)
+
+    sum_ins = cov_d.get("sum_insured")
+    rem_sum_ins = round(max(0.0, float(sum_ins) - insurer_share), 2) if (sum_ins is not None and float(sum_ins) > 0) else None
+
+    return {
+        "total_bill": total_bill,
+        "insurer_share": insurer_share,
+        "co_pay_amount": co_pay_amt,
+        "non_payable_amount": non_payable_amt,
+        "room_rent_excess": room_excess,
+        "patient_share": patient_share,
+        "remaining_sum_insured": rem_sum_ins,
+        "payer_type": ctype,
+        "coverage": cov_d,
+        "cashless_blocked": blocked,
+        "block_reason": block_reason,
+        "requires_preauth": req_preauth,
+        "lines": norm_lines,
+    }
+
+
+def preview_bill_coverage(data: dict) -> dict:
+    """Read-only preview wrapper calling calculate_coverage_breakdown without DB writes."""
+    conn = get_connection()
+    try:
+        lines = list(data.get("lines") or [])
+        if not lines:
+            if float(data.get("consultation_charges") or 0) > 0:
+                lines.append({"item_type": "Consultation", "description": "Consultation Fee", "amount": float(data["consultation_charges"]), "is_payable": True})
+            if float(data.get("room_charges") or 0) > 0:
+                lines.append({"item_type": "Room", "description": "Room Charges", "amount": float(data["room_charges"]), "quantity": float(data.get("room_days") or 1), "is_payable": True})
+            if float(data.get("medicine_charges") or 0) > 0:
+                lines.append({"item_type": "Procedure", "description": "Procedures / Lab / Radiology", "amount": float(data["medicine_charges"]), "is_payable": True})
+            if data.get("package_id"):
+                prow = conn.execute("SELECT package_name, price FROM health_packages WHERE package_id = ?", (int(data["package_id"]),)).fetchone()
+                if prow:
+                    lines.append({"item_type": "Package", "description": prow["package_name"], "amount": float(prow["price"]), "is_payable": True, "is_package_item": True})
+        res = calculate_coverage_breakdown(
+            conn,
+            lines=lines,
+            coverage_id=data.get("coverage_id"),
+            package_id=data.get("package_id"),
+            patient_id=data.get("patient_id"),
+            is_ipd=bool(data.get("is_ipd")),
+            pre_auth_number=data.get("pre_auth_number") or "",
+            approved_preauth=data.get("approved_preauth"),
+            enforce_gates=False,
+        )
+        res.pop("coverage", None)
+        return res
+    finally:
+        conn.close()
+
+
+CLAIM_STATUS_TRANSITIONS = {
+    "Draft": {"Pre-auth requested", "Claim submitted", "Submitted"},
+    "Pre-auth requested": {"Pre-auth approved", "Query", "Rejected"},
+    "Pre-auth approved": {"Claim submitted", "Submitted", "Query", "Rejected"},
+    "Query": {"Pre-auth requested", "Pre-auth approved", "Claim submitted", "Rejected"},
+    "Claim submitted": {"Settled", "Partially settled", "Rejected"},
+    "Submitted": {"Pre-auth requested", "Pre-auth approved", "Claim submitted", "Settled", "Partially settled", "Rejected", "In Review"},
+    "In Review": {"Settled", "Partially settled", "Rejected"},
+    "Partially settled": {"Settled"},
+    "Settled": set(),
+    "Rejected": set(),
+}
+
+
+def update_claim_checklist(claim_id: int, checklist: dict, actor: str) -> dict:
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT claim_id FROM insurance_claims WHERE claim_id = ?", (int(claim_id),)).fetchone()
+        if not row:
+            raise ValidationError("Claim not found", field="claim_id")
+        conn.execute("UPDATE insurance_claims SET checklist_json = ? WHERE claim_id = ?", (json.dumps(checklist or {}), int(claim_id)))
+        log_audit(conn, "insurance_claims", int(claim_id), "UPDATE", f"Updated document checklist on claim #{claim_id}", actor)
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM insurance_claims WHERE claim_id = ?", (int(claim_id),)).fetchone())
+    finally:
+        conn.close()
+
+
+def transition_claim_status(claim_id: int, new_status: str, data: dict, actor: str) -> dict:
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM insurance_claims WHERE claim_id = ?", (int(claim_id),)).fetchone()
+        if not row:
+            raise ValidationError("Claim not found", field="claim_id")
+        cur_status = row["claim_status"]
+        allowed = CLAIM_STATUS_TRANSITIONS.get(cur_status, set())
+        if new_status != cur_status and new_status not in allowed:
+            raise ValidationError(f"Invalid claim transition '{cur_status}' -> '{new_status}'", field="claim_status")
+
+        if new_status in ("Claim submitted", "Submitted"):
+            settings = get_billing_policy_settings(conn)
+            req_docs = [d["key"] for d in (settings.get("claim_document_checklist") or []) if d.get("mandatory")]
+            try:
+                chk = json.loads(row["checklist_json"] or "{}")
+            except Exception:
+                chk = {}
+            missing = [k for k in req_docs if not chk.get(k)]
+            if missing:
+                raise ValidationError(f"Cannot submit claim: mandatory checklist documents missing ({', '.join(missing)})", field="checklist")
+
+        now_ts = _now()
+        updates = ["claim_status = ?"]
+        params = [new_status]
+        if new_status == "Pre-auth requested":
+            updates.append("preauth_requested_amount = ?")
+            params.append(float(data.get("preauth_requested_amount") or row["claim_amount"] or 0))
+            updates.append("pre_auth_status = 'Pending'")
+        elif new_status == "Pre-auth approved":
+            app_amt = float(data.get("preauth_approved_amount") or data.get("approved_amount") or row["claim_amount"] or 0)
+            enh_amt = float(data.get("preauth_enhancement_amount") or 0)
+            updates.extend(["preauth_approved_amount = ?", "approved_amount = ?", "preauth_enhancement_amount = ?", "pre_auth_status = 'Approved'"])
+            params.extend([app_amt, app_amt, enh_amt])
+            if data.get("pre_auth_number"):
+                updates.append("pre_auth_number = ?")
+                params.append(data["pre_auth_number"])
+        elif new_status == "Query":
+            updates.append("pre_auth_status = 'Queried'")
+        elif new_status in ("Claim submitted", "Submitted"):
+            updates.append("submission_date = COALESCE(submission_date, ?)")
+            params.append(now_ts[:10])
+        elif new_status == "Rejected":
+            updates.append("pre_auth_status = 'Rejected'")
+
+        params.append(int(claim_id))
+        conn.execute(f"UPDATE insurance_claims SET {', '.join(updates)} WHERE claim_id = ?", tuple(params))
+        conn.execute(
+            "INSERT INTO claim_status_history (claim_id, from_status, to_status, changed_by, changed_at, note) VALUES (?,?,?,?,?,?)",
+            (int(claim_id), cur_status, new_status, actor, now_ts, (data.get("note") or "").strip()),
+        )
+        log_audit(conn, "insurance_claims", int(claim_id), "UPDATE", f"Claim #{claim_id}: {cur_status} -> {new_status}", actor)
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM insurance_claims WHERE claim_id = ?", (int(claim_id),)).fetchone())
+    finally:
+        conn.close()
+
+
+def record_claim_settlement(claim_id: int, data: dict, actor: str) -> dict:
+    utr = (data.get("utr_reference") or "").strip()
+    settled_amt = float(data.get("settled_amount") or data.get("approved_amount") or 0)
+    ded_amt = float(data.get("deduction_amount") or 0)
+    ded_reason = (data.get("deduction_reason") or "").strip()
+    if settled_amt < 0 or not utr:
+        raise ValidationError("settled_amount (>=0) and utr_reference are required", field="utr_reference")
+    if ded_amt > 0 and not ded_reason:
+        raise ValidationError("deduction_reason is required when deduction_amount > 0", field="deduction_reason")
+
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM insurance_claims WHERE claim_id = ?", (int(claim_id),)).fetchone()
+        if not row:
+            raise ValidationError("Claim not found", field="claim_id")
+        cur_status = row["claim_status"]
+        new_status = "Partially settled" if (settled_amt + ded_amt < float(row["claim_amount"] or 0) and data.get("partial")) else "Settled"
+        now_ts = _now()
+        conn.execute("""
+            UPDATE insurance_claims
+            SET claim_status = ?, approved_amount = ?, settled_amount = ?, utr_reference = ?,
+                deduction_amount = ?, deduction_reason = ?, settled_date = ?
+            WHERE claim_id = ?
+        """, (new_status, settled_amt, settled_amt, utr, ded_amt, ded_reason, now_ts[:10], int(claim_id)))
+        conn.execute(
+            "INSERT INTO claim_status_history (claim_id, from_status, to_status, changed_by, changed_at, note) VALUES (?,?,?,?,?,?)",
+            (int(claim_id), cur_status, new_status, actor, now_ts, f"UTR {utr}, settled {settled_amt}, deduction {ded_amt}"),
+        )
+        if row["bill_id"] and new_status == "Settled":
+            b = conn.execute("SELECT bill_id, patient_share, payment_status FROM bills WHERE bill_id = ?", (row["bill_id"],)).fetchone()
+            if b:
+                paid_pat = conn.execute(
+                    "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE bill_id = ? AND status IN ('Paid','Partial')",
+                    (b["bill_id"],),
+                ).fetchone()[0] or 0.0
+                if float(paid_pat) >= float(b["patient_share"] or 0):
+                    conn.execute("UPDATE bills SET payment_status = 'Paid' WHERE bill_id = ?", (b["bill_id"],))
+        log_audit(conn, "insurance_claims", int(claim_id), "UPDATE", f"Claim #{claim_id} {new_status} (UTR: {utr}, Settled: {settled_amt})", actor)
+        conn.commit()
+        return dict(conn.execute("SELECT * FROM insurance_claims WHERE claim_id = ?", (int(claim_id),)).fetchone())
+    finally:
+        conn.close()
+
+
+def get_insurer_receivables_report() -> dict:
+    conn = get_connection()
+    try:
+        today = datetime.now().date()
+        rows = conn.execute("""
+            SELECT claim_id, tpa_name, claim_amount, settled_amount, claim_status, submission_date
+            FROM insurance_claims
+            WHERE claim_status NOT IN ('Settled', 'Rejected')
+        """).fetchall()
+        by_insurer = {}
+        buckets = {"0-30d": 0.0, "31-60d": 0.0, "61-90d": 0.0, ">90d": 0.0}
+        for r in rows:
+            ins = r["tpa_name"] or "Unknown"
+            out_amt = round(max(0.0, float(r["claim_amount"] or 0) - float(r["settled_amount"] or 0)), 2)
+            by_insurer[ins] = round(by_insurer.get(ins, 0.0) + out_amt, 2)
+            sub = (r["submission_date"] or "")[:10]
+            try:
+                days = (today - datetime.strptime(sub, "%Y-%m-%d").date()).days if sub else 0
+            except Exception:
+                days = 0
+            if days <= 30:
+                buckets["0-30d"] = round(buckets["0-30d"] + out_amt, 2)
+            elif days <= 60:
+                buckets["31-60d"] = round(buckets["31-60d"] + out_amt, 2)
+            elif days <= 90:
+                buckets["61-90d"] = round(buckets["61-90d"] + out_amt, 2)
+            else:
+                buckets[">90d"] = round(buckets[">90d"] + out_amt, 2)
+        return {
+            "total_outstanding": round(sum(by_insurer.values()), 2),
+            "by_insurer": [{"insurer": k, "outstanding": v} for k, v in sorted(by_insurer.items())],
+            "ageing_buckets": buckets,
+            "open_claim_count": len(rows),
         }
     finally:
         conn.close()

@@ -193,3 +193,70 @@ def verify_patient_coverage(coverage_id):
     row = verify_coverage_simulated(coverage_id, verified_by=session.get("username", "tpa_desk"))
     return jsonify(row), 200
 
+
+
+@finance_ext_bp.route("/finance/insurance-claims/<int:claim_id>/checklist", methods=["PUT"])
+@require_permission("insurance.claims.manage")
+def update_claim_checklist_route(claim_id):
+    from models.billing_ext import update_claim_checklist
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "tpa_desk")
+    return jsonify(update_claim_checklist(claim_id, data.get("checklist") or data, actor)), 200
+
+
+@finance_ext_bp.route("/finance/insurance-claims/<int:claim_id>/transition", methods=["PUT"])
+@require_permission("insurance.claims.manage")
+def transition_claim_status_route(claim_id):
+    from models.billing_ext import transition_claim_status
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "tpa_desk")
+    return jsonify(transition_claim_status(claim_id, data.get("claim_status"), data, actor)), 200
+
+
+@finance_ext_bp.route("/finance/insurance-claims/<int:claim_id>/record-settlement", methods=["PUT"])
+@require_permission("insurance.claims.manage")
+def record_claim_settlement_route(claim_id):
+    from models.billing_ext import record_claim_settlement
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "tpa_desk")
+    return jsonify(record_claim_settlement(claim_id, data, actor)), 200
+
+
+@finance_ext_bp.route("/finance/insurance-claims/<int:claim_id>/history", methods=["GET"])
+@require_any_permission("billing.view", "insurance.view")
+def get_claim_history_route(claim_id):
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM claim_status_history WHERE claim_id = ? ORDER BY history_id ASC",
+            (int(claim_id),),
+        ).fetchall()
+        return jsonify({"history": [dict(r) for r in rows]}), 200
+    finally:
+        conn.close()
+
+
+@finance_ext_bp.route("/finance/insurance-receivables", methods=["GET"])
+@require_any_permission("billing.view", "insurance.view", "reports.financial.view")
+def get_insurance_receivables_route():
+    from models.billing_ext import get_insurer_receivables_report
+    return jsonify(get_insurer_receivables_report()), 200
+
+
+@finance_ext_bp.route("/finance/insurance-receivables/export", methods=["GET"])
+@require_any_permission("billing.view", "insurance.view", "reports.financial.view")
+def export_insurance_receivables_route():
+    import csv, io
+    from flask import Response
+    from models.billing_ext import get_insurer_receivables_report
+    rep = get_insurer_receivables_report()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["Insurer / TPA", "Outstanding (INR)"])
+    for row in rep["by_insurer"]:
+        w.writerow([row["insurer"], row["outstanding"]])
+    w.writerow([])
+    w.writerow(["Ageing Bucket", "Amount (INR)"])
+    for b, amt in rep["ageing_buckets"].items():
+        w.writerow([b, amt])
+    return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=insurer_receivables.csv"})

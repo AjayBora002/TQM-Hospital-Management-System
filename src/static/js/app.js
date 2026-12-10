@@ -8644,3 +8644,143 @@ window.hmsToggleDiscountsEnabled = async function() {
         window.hmsLoadGstPolicy();
     } catch (_) { showToast('Network error', 'error'); }
 };
+
+
+// ==============================================================================
+// INSURANCE AT BILLING: INLINE CARD, LIVE COVERAGE PREVIEW & CLAIM TRACKING
+// ==============================================================================
+
+window.hmsToggleInsuranceSwitch = function() {
+    const sw = document.getElementById('bill-has-insurance');
+    const panel = document.getElementById('bill-inline-cards-panel');
+    if (panel) panel.style.display = (sw && sw.checked) ? 'block' : 'none';
+    if (sw && sw.checked) {
+        window.hmsRenderInlinePatientCards && window.hmsRenderInlinePatientCards();
+    } else {
+        const sel = document.getElementById('bill-coverage-id');
+        if (sel) sel.value = '';
+        window.hmsRefreshCoveragePreview && window.hmsRefreshCoveragePreview();
+    }
+};
+
+window.hmsRenderInlinePatientCards = async function(autoSelectId = null) {
+    const pid = document.getElementById('bill-patient-id')?.value;
+    const listEl = document.getElementById('bill-inline-cards-list');
+    const warnEl = document.getElementById('bill-card-warning');
+    const sel = document.getElementById('bill-coverage-id');
+    if (!listEl) return;
+    if (!pid) { listEl.textContent = 'Select a patient first.'; return; }
+    try {
+        const res = await fetch(`/api/patients/${pid}/coverages`);
+        if (!res.ok) return;
+        const cards = await res.json();
+        window._hmsInlineCardsCache = cards;
+        if (sel) {
+            const curVal = autoSelectId ? String(autoSelectId) : sel.value;
+            sel.innerHTML = '<option value="">Self-pay</option>' + cards.map(c => `<option value="${c.coverage_id}">${escapeHtml(c.coverage_type)} (${escapeHtml(c.card_or_policy_masked || c.card_or_policy_no)}) [${escapeHtml(c.status)}]</option>`).join('');
+            if (curVal) sel.value = curVal;
+        }
+        if (!cards.length) {
+            listEl.innerHTML = 'No cards found. Click <strong>+ Add card</strong> to add one.';
+            if (warnEl) warnEl.style.display = 'none';
+        } else {
+            const chosenId = autoSelectId ? String(autoSelectId) : (sel?.value || '');
+            listEl.innerHTML = cards.map(c => `
+                <label style="display:block; margin-bottom:4px; cursor:pointer;">
+                    <input type="radio" name="bill-inline-card-radio" value="${c.coverage_id}" ${String(c.coverage_id) === chosenId ? 'checked' : ''} onchange="document.getElementById('bill-coverage-id').value='${c.coverage_id}'; window.hmsRefreshCoveragePreview && window.hmsRefreshCoveragePreview();">
+                    <strong>${escapeHtml(c.coverage_type)}</strong> · ${escapeHtml(c.provider_name || '')} · <code>${escapeHtml(c.card_or_policy_masked || c.card_or_policy_no)}</code> · Valid: ${escapeHtml(c.valid_to || '-')} · <span class="badge ${c.status === 'Verified' ? 'badge-success' : 'badge-warning'}">${escapeHtml(c.status)}</span>
+                </label>
+            `).join('');
+        }
+        window.hmsRefreshCoveragePreview && window.hmsRefreshCoveragePreview();
+    } catch (_) {}
+};
+
+window.hmsAddCardFromBillForm = async function() {
+    const pid = document.getElementById('bill-patient-id')?.value;
+    if (!pid) { showToast('Select a patient in the bill form first', 'error'); return; }
+    const coverage_type = prompt('Coverage Type (PM-JAY (Ayushman Bharat), Private Insurance, Government Scheme, Corporate):', 'Private Insurance');
+    if (!coverage_type) return;
+    const provider_name = prompt('Provider / Scheme Name:', coverage_type.startsWith('PM-JAY') ? 'NHA' : 'Star Health') || '';
+    const card_or_policy_no = prompt('Card / Policy Number (min 6 chars):');
+    if (!card_or_policy_no) return;
+    const valid_to = prompt('Valid To (YYYY-MM-DD):', '2028-12-31') || '2028-12-31';
+    const co_pay_percent = parseFloat(prompt('Co-pay % (0 for PM-JAY):', coverage_type.startsWith('PM-JAY') ? '0' : '20') || '0');
+    try {
+        const res = await fetch(`/api/patients/${pid}/coverages`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ coverage_type, provider_name, card_or_policy_no, valid_to, co_pay_percent })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast(data.error || 'Failed to add card', 'error'); return; }
+        const sw = document.getElementById('bill-has-insurance');
+        if (sw) sw.checked = true;
+        const panel = document.getElementById('bill-inline-cards-panel');
+        if (panel) panel.style.display = 'block';
+        showToast('Coverage card added & selected', 'success');
+        await window.hmsRenderInlinePatientCards(data.coverage_id);
+    } catch (_) { showToast('Network error', 'error'); }
+};
+
+window.hmsRefreshCoveragePreview = async function() {
+    const out = document.getElementById('bill-preview-rows');
+    const warnEl = document.getElementById('bill-card-warning');
+    if (!out) return;
+    const payload = {
+        patient_id: document.getElementById('bill-patient-id')?.value || null,
+        coverage_id: document.getElementById('bill-coverage-id')?.value || null,
+        consultation_charges: parseFloat(document.getElementById('bill-consult')?.value || '0') || 0,
+        room_charges: parseFloat(document.getElementById('bill-room')?.value || '0') || 0,
+        medicine_charges: parseFloat(document.getElementById('bill-med')?.value || '0') || 0,
+        package_id: document.getElementById('bill-package-select')?.value || null,
+        pre_auth_number: document.getElementById('bill-pre-auth')?.value || ''
+    };
+    try {
+        const res = await fetch('/api/bills/preview-coverage', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) return;
+        const p = await res.json();
+        out.innerHTML = `
+            <div>Total bill: <strong>₹${Number(p.total_bill || 0).toFixed(2)}</strong> | Covered by insurer/scheme: <strong>₹${Number(p.insurer_share || 0).toFixed(2)}</strong></div>
+            <div>Co-pay: ₹${Number(p.co_pay_amount || 0).toFixed(2)} | Non-payable: ₹${Number(p.non_payable_amount || 0).toFixed(2)} | Room excess: ₹${Number(p.room_rent_excess || 0).toFixed(2)}</div>
+            <div>Patient pays now: <strong>₹${Number(p.patient_share || 0).toFixed(2)}</strong>${p.remaining_sum_insured !== null && p.remaining_sum_insured !== undefined ? ` | Sum Insured Balance: ₹${Number(p.remaining_sum_insured).toFixed(2)}` : ''}</div>
+        `;
+        if (warnEl) {
+            if (p.cashless_blocked && p.block_reason) {
+                warnEl.textContent = `Cashless blocked: ${p.block_reason} (Insurance/TPA Desk override required).`;
+                warnEl.style.display = 'block';
+            } else {
+                warnEl.style.display = 'none';
+            }
+        }
+    } catch (_) {}
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    ['bill-consult', 'bill-room', 'bill-med', 'bill-tariff-select', 'bill-package-select'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', () => window.hmsRefreshCoveragePreview && window.hmsRefreshCoveragePreview());
+    });
+});
+
+window.hmsLoadInsurerReceivables = async function() {
+    const panel = document.getElementById('insurance-receivables-panel');
+    if (!panel) return;
+    try {
+        const res = await fetch('/api/finance/insurance-receivables');
+        if (!res.ok) return;
+        const r = await res.json();
+        const b = r.ageing_buckets || {};
+        const insHtml = (r.by_insurer || []).map(x => `<li>${escapeHtml(x.insurer)}: <strong>₹${Number(x.outstanding || 0).toLocaleString('en-IN')}</strong></li>`).join('') || '<li>No outstanding receivables.</li>';
+        panel.innerHTML = `
+            <div><strong>Total Outstanding Receivables:</strong> ₹${Number(r.total_outstanding || 0).toLocaleString('en-IN')} (${r.open_claim_count || 0} open claims)</div>
+            <div style="font-size:12px; margin-top:4px;">Ageing: 0-30d: ₹${b['0-30d'] || 0} | 31-60d: ₹${b['31-60d'] || 0} | 61-90d: ₹${b['61-90d'] || 0} | &gt;90d: ₹${b['>90d'] || 0}</div>
+            <ul style="font-size:12px; margin:6px 0 0;">${insHtml}</ul>
+        `;
+        panel.style.display = 'block';
+    } catch (_) {}
+};

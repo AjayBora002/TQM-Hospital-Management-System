@@ -494,6 +494,35 @@ def get_equipment_in_use_kpi():
         conn.close()
 
 
+def get_claims_kpi():
+    """Computes Insurance Claims KPIs: average days from submission to settlement & claim rejection %."""
+    conn = get_connection()
+    try:
+        tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "insurance_claims" not in tbls:
+            return {"name": "Insurance Claims KPI", "avg_settlement_days": 0.0, "rejection_rate_pct": 0.0, "total_claims": 0}
+        rows = conn.execute("SELECT claim_status, submission_date, settled_date FROM insurance_claims").fetchall()
+        tot = len(rows)
+        rej = sum(1 for r in rows if r["claim_status"] == "Rejected")
+        days = []
+        for r in rows:
+            if r["claim_status"] in ("Settled", "Partially settled") and r["submission_date"] and r["settled_date"]:
+                d1 = _parse_iso(str(r["submission_date"])[:10])
+                d2 = _parse_iso(str(r["settled_date"])[:10])
+                if d1 and d2:
+                    dd = (d2 - d1).days
+                    if 0 <= dd <= 3650:
+                        days.append(dd)
+        return {
+            "name": "Insurance Claims KPI",
+            "avg_settlement_days": round(statistics.mean(days), 2) if days else 0.0,
+            "rejection_rate_pct": round((rej / tot * 100.0), 2) if tot > 0 else 0.0,
+            "total_claims": tot,
+        }
+    finally:
+        conn.close()
+
+
 def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
                  lab_tat_threshold: float = 240.0, noshow_threshold: float = 10.0,
                  occupancy_threshold: float = 85.0):
@@ -511,6 +540,7 @@ def get_all_kpis(wait_threshold: float = 30.0, cycle_threshold: float = 15.0,
         "supplier_on_time_delivery": get_supplier_on_time_delivery_kpi(),
         "equipment_overdue_returns": get_equipment_overdue_returns_kpi(),
         "equipment_in_use": get_equipment_in_use_kpi(),
+        "insurance_claims_kpi": get_claims_kpi(),
     }
 
 

@@ -1499,6 +1499,131 @@ def _mig_020_billing_policy_and_licences(conn):
     """)
 
 
+def _mig_021_insurance_billing_flow(conn):
+    """
+    Migration 21 (additive):
+    - patient_coverages gains room_rent_limit_per_day, non_payable_note
+    - bill_items gains is_payable, insurer_amount, patient_amount
+    - bills gains co_pay_amount, non_payable_amount, room_rent_excess
+    - insurance_claims rebuilt idempotently to widen claim_status CHECK + add preauth/UTR/settlement/deduction/checklist cols
+    - claim_status_history + billing_policy_settings (non_payable_categories, claim_document_checklist)
+    """
+    import json
+    now_ts = _now()
+
+    pc_cols = {r["name"] for r in conn.execute("PRAGMA table_info(patient_coverages)").fetchall()}
+    if "room_rent_limit_per_day" not in pc_cols:
+        conn.execute("ALTER TABLE patient_coverages ADD COLUMN room_rent_limit_per_day REAL")
+    if "non_payable_note" not in pc_cols:
+        conn.execute("ALTER TABLE patient_coverages ADD COLUMN non_payable_note TEXT")
+
+    bi_cols = {r["name"] for r in conn.execute("PRAGMA table_info(bill_items)").fetchall()}
+    for cname, cdef in (
+        ("is_payable", "INTEGER NOT NULL DEFAULT 1"),
+        ("insurer_amount", "REAL NOT NULL DEFAULT 0"),
+        ("patient_amount", "REAL NOT NULL DEFAULT 0"),
+    ):
+        if cname not in bi_cols:
+            conn.execute(f"ALTER TABLE bill_items ADD COLUMN {cname} {cdef}")
+
+    b_cols = {r["name"] for r in conn.execute("PRAGMA table_info(bills)").fetchall()}
+    for cname, cdef in (
+        ("co_pay_amount", "REAL NOT NULL DEFAULT 0"),
+        ("non_payable_amount", "REAL NOT NULL DEFAULT 0"),
+        ("room_rent_excess", "REAL NOT NULL DEFAULT 0"),
+    ):
+        if cname not in b_cols:
+            conn.execute(f"ALTER TABLE bills ADD COLUMN {cname} {cdef}")
+
+    ic_cols = {r["name"] for r in conn.execute("PRAGMA table_info(insurance_claims)").fetchall()}
+    if "utr_reference" not in ic_cols:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS insurance_claims_v21 (
+                claim_id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id                 INTEGER NOT NULL,
+                bill_id                    INTEGER,
+                tpa_name                   TEXT NOT NULL,
+                policy_number              TEXT NOT NULL,
+                claim_amount               REAL NOT NULL,
+                approved_amount            REAL DEFAULT 0,
+                pre_auth_status            TEXT NOT NULL DEFAULT 'Pending' CHECK(pre_auth_status IN ('Pending','Approved','Rejected','Queried')),
+                pre_auth_number            TEXT,
+                claim_status               TEXT NOT NULL DEFAULT 'Draft' CHECK(claim_status IN (
+                    'Draft','Submitted','In Review','Settled','Rejected',
+                    'Pre-auth requested','Pre-auth approved','Query','Claim submitted','Partially settled'
+                )),
+                submission_date            TEXT,
+                settled_date               TEXT,
+                notes                      TEXT,
+                preauth_requested_amount   REAL DEFAULT 0,
+                preauth_approved_amount    REAL DEFAULT 0,
+                preauth_enhancement_amount REAL DEFAULT 0,
+                utr_reference              TEXT,
+                settled_amount             REAL DEFAULT 0,
+                deduction_amount           REAL DEFAULT 0,
+                deduction_reason           TEXT,
+                checklist_json             TEXT DEFAULT '{}',
+                FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
+                FOREIGN KEY (bill_id) REFERENCES bills(bill_id) ON DELETE SET NULL
+            )
+        """)
+        conn.execute("""
+            INSERT INTO insurance_claims_v21
+                (claim_id, patient_id, bill_id, tpa_name, policy_number, claim_amount, approved_amount,
+                 pre_auth_status, pre_auth_number, claim_status, submission_date, settled_date, notes,
+                 preauth_requested_amount, preauth_approved_amount, settled_amount)
+            SELECT claim_id, patient_id, bill_id, tpa_name, policy_number, claim_amount, approved_amount,
+                   pre_auth_status, pre_auth_number, claim_status, submission_date, settled_date, notes,
+                   claim_amount, COALESCE(approved_amount, 0),
+                   CASE WHEN claim_status = 'Settled' THEN COALESCE(NULLIF(approved_amount, 0), claim_amount) ELSE 0 END
+            FROM insurance_claims
+        """)
+        conn.execute("DROP TABLE insurance_claims")
+        conn.execute("ALTER TABLE insurance_claims_v21 RENAME TO insurance_claims")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS claim_status_history (
+            history_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+            claim_id    INTEGER NOT NULL REFERENCES insurance_claims(claim_id),
+            from_status TEXT,
+            to_status   TEXT NOT NULL,
+            changed_by  TEXT,
+            changed_at  TEXT NOT NULL,
+            note        TEXT
+        )
+    """)
+    conn.execute("""
+        INSERT INTO claim_status_history (claim_id, from_status, to_status, changed_by, changed_at, note)
+        SELECT c.claim_id, NULL, c.claim_status, 'system_migration', COALESCE(c.submission_date, ?), 'Baseline migration backfill'
+        FROM insurance_claims c
+        WHERE NOT EXISTS (SELECT 1 FROM claim_status_history h WHERE h.claim_id = c.claim_id)
+    """, (now_ts,))
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS billing_policy_settings (
+            setting_key        TEXT PRIMARY KEY,
+            setting_value_json TEXT NOT NULL,
+            updated_by         TEXT,
+            updated_at         TEXT
+        )
+    """)
+    defaults = {
+        "non_payable_categories": ["Consumables", "Admin Charges", "Registration Fee", "Dietary Extras"],
+        "claim_document_checklist": [
+            {"key": "discharge_summary", "label": "Discharge Summary", "mandatory": True},
+            {"key": "final_bill", "label": "Final Itemized Bill", "mandatory": True},
+            {"key": "investigation_reports", "label": "Investigation Reports", "mandatory": True},
+            {"key": "id_proof", "label": "Patient ID Proof", "mandatory": True},
+            {"key": "card_copy", "label": "Insurance / Ayushman Card Copy", "mandatory": True},
+        ],
+    }
+    for k, v in defaults.items():
+        conn.execute(
+            "INSERT OR IGNORE INTO billing_policy_settings (setting_key, setting_value_json, updated_by, updated_at) VALUES (?, ?, 'system_seed', ?)",
+            (k, json.dumps(v), now_ts),
+        )
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -1520,6 +1645,7 @@ MIGRATIONS = [
     (18, "018_admin_integrity_extensions", _mig_018_admin_integrity_extensions),
     (19, "019_equipment_lifecycle", _mig_019_equipment_lifecycle),
     (20, "020_billing_policy_and_licences", _mig_020_billing_policy_and_licences),
+    (21, "021_insurance_billing_flow", _mig_021_insurance_billing_flow),
 ]
 
 

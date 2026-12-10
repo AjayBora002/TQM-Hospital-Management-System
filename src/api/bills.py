@@ -46,6 +46,7 @@ def create_bill():
         override_reason=data.get("override_reason", ""),
         is_ipd=bool(data.get("is_ipd", False)),
         is_interstate=bool(data.get("is_interstate", False)),
+        line_items=data.get("line_items"),
         performed_by=session.get("username", "cashier"),
         actor_role=session.get("role", "Cashier"),
     )
@@ -709,3 +710,33 @@ def update_scheme_rule_route(rule_id):
     data = request.get_json(silent=True) or {}
     actor = session.get("username", "fin_admin")
     return jsonify(update_scheme_rule(rule_id, data, actor)), 200
+
+
+@bills_bp.route("/bills/preview-coverage", methods=["POST"])
+@require_any_permission("billing.invoice.create", "billing.view")
+def preview_bill_coverage_route():
+    from models.billing_ext import preview_bill_coverage
+    data = request.get_json(silent=True) or {}
+    return jsonify(preview_bill_coverage(data)), 200
+
+
+@bills_bp.route("/settings/billing-policy", methods=["GET"])
+@require_any_permission("billing.tax.manage", "billing.view", "insurance.view", "billing.invoice.create")
+def get_billing_policy_route():
+    from models.billing_ext import get_billing_policy_settings
+    return jsonify(get_billing_policy_settings()), 200
+
+
+@bills_bp.route("/settings/billing-policy", methods=["PUT"])
+@require_permission("billing.tax.manage")
+def update_billing_policy_route():
+    from models.billing_ext import update_billing_policy_setting
+    data = request.get_json(silent=True) or {}
+    actor = session.get("username", "fin_admin")
+    res = None
+    for k in ("non_payable_categories", "claim_document_checklist"):
+        if k in data:
+            res = update_billing_policy_setting(k, data[k], actor)
+    if res is None:
+        return jsonify({"error": "Provide non_payable_categories or claim_document_checklist"}), 400
+    return jsonify(res), 200

@@ -61,7 +61,7 @@ def _next_invoice_no(conn) -> str:
 def add(patient_id, room_charges, consultation_charges, medicine_charges,
         payment_method, payment_status, tariff_items=None, package_id=None,
         coverage_id=None, pre_auth_number="", approved_preauth=None, override_reason="",
-        is_ipd=False, is_interstate=False, performed_by="cashier", actor_role="Cashier"):
+        is_ipd=False, is_interstate=False, line_items=None, performed_by="cashier", actor_role="Cashier"):
     import json
     from models import billing_ext
     validate_billing_payload({
@@ -120,6 +120,28 @@ def add(patient_id, room_charges, consultation_charges, medicine_charges,
         tbls = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         bicols = {r["name"] for r in conn.execute("PRAGMA table_info(bill_items)").fetchall()} if "bill_items" in tbls else set()
         if "bill_items" in tbls:
+            if line_items:
+                for li in line_items:
+                    amt = float(li.get("amount") or 0)
+                    if amt <= 0:
+                        continue
+                    itype = (li.get("item_type") or "Other").strip()
+                    if itype not in ("Consultation", "Room", "Medicine", "Lab", "Radiology", "Procedure", "Other"):
+                        itype = "Other"
+                    desc = (li.get("description") or itype).strip()
+                    is_pay = 1 if li.get("is_payable", True) else 0
+                    if "is_payable" in bicols:
+                        conn.execute(
+                            "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount, is_payable) VALUES (?, NULL, ?, ?, ?, ?, ?, ?)",
+                            (new_id, itype, desc, float(li.get("quantity") or 1), float(li.get("unit_price") or amt), amt, is_pay),
+                        )
+                    else:
+                        conn.execute(
+                            "INSERT INTO bill_items (bill_id, service_id, item_type, description, quantity, unit_price, amount) VALUES (?, NULL, ?, ?, ?, ?, ?)",
+                            (new_id, itype, desc, float(li.get("quantity") or 1), float(li.get("unit_price") or amt), amt),
+                        )
+                    extra_amt += amt
+                    conn.execute("UPDATE bills SET total_amount = total_amount + ?, subtotal = COALESCE(subtotal, total_amount) + ? WHERE bill_id = ?", (amt, amt, new_id))
             for itype, desc, val in (
                 ("Room", "Room & Bed Charges", float(room_charges or 0)),
                 ("Consultation", "Consultation Charges", float(consultation_charges or 0)),
@@ -162,18 +184,33 @@ def add(patient_id, room_charges, consultation_charges, medicine_charges,
                         conn.rollback()
                         raise ConflictError(pkg_elig.get("reason") or "Annual scheme entitlement exhausted", field="package_id")
 
-            split = billing_ext.compute_payer_split(
-                conn, coverage_id, total, package_amount=pkg_amt, is_ipd=bool(is_ipd),
-                pre_auth_number=pre_auth_number, approved_preauth=approved_preauth,
-                override_reason=override_reason, actor=performed_by, actor_role=actor_role,
+            bi_rows = conn.execute("SELECT * FROM bill_items WHERE bill_id = ? ORDER BY item_id ASC", (new_id,)).fetchall()
+            calc_lines = [
+                {
+                    "item_id": r["item_id"],
+                    "item_type": r["item_type"],
+                    "description": r["description"],
+                    "quantity": r["quantity"],
+                    "unit_price": r["unit_price"],
+                    "amount": r["amount"],
+                    "is_payable": r["is_payable"] if "is_payable" in bicols else 1,
+                    "is_package_item": bool(r["covered_by_scheme"]) if "covered_by_scheme" in bicols else False,
+                }
+                for r in bi_rows
+            ]
+            split = billing_ext.calculate_coverage_breakdown(
+                conn, lines=calc_lines, coverage_id=coverage_id, package_id=package_id, patient_id=patient_id,
+                is_ipd=bool(is_ipd), pre_auth_number=pre_auth_number, approved_preauth=approved_preauth,
+                override_reason=override_reason, actor=performed_by, actor_role=actor_role, enforce_gates=True,
             )
             if pkg_elig and pkg_elig.get("rule_id"):
                 non_pkg = max(0.0, total - pkg_amt)
                 if non_pkg > 0 and pkg_amt > 0:
-                    non_pkg_split = billing_ext.compute_payer_split(
-                        conn, coverage_id, non_pkg, package_amount=0.0, is_ipd=bool(is_ipd),
-                        pre_auth_number=pre_auth_number, approved_preauth=approved_preauth,
-                        override_reason=override_reason, actor=performed_by, actor_role=actor_role,
+                    non_pkg_split = billing_ext.calculate_coverage_breakdown(
+                        conn, lines=[l for l in calc_lines if not l.get("is_package_item")],
+                        coverage_id=coverage_id, package_id=None, patient_id=patient_id,
+                        is_ipd=bool(is_ipd), pre_auth_number=pre_auth_number, approved_preauth=approved_preauth,
+                        override_reason=override_reason, actor=performed_by, actor_role=actor_role, enforce_gates=False,
                     )
                     split["insurer_share"] = round(float(pkg_elig["scheme_share"]) + float(non_pkg_split["insurer_share"]), 2)
                 else:
@@ -184,11 +221,25 @@ def add(patient_id, room_charges, consultation_charges, medicine_charges,
                     override_reason=override_reason if not pkg_elig.get("eligible") else None,
                 )
 
+            if "is_payable" in bicols and len(split.get("lines") or []) == len(bi_rows):
+                for br, sl in zip(bi_rows, split["lines"]):
+                    conn.execute(
+                        "UPDATE bill_items SET is_payable = ?, insurer_amount = ?, patient_amount = ? WHERE item_id = ?",
+                        (sl["is_payable"], sl["insurer_amount"], sl["patient_amount"], br["item_id"]),
+                    )
+
             eff_status = "Insurance Pending" if split["insurer_share"] > 0 else payment_status
-            conn.execute(
-                "UPDATE bills SET payer_type=?, coverage_id=?, insurer_share=?, patient_share=?, payment_status=? WHERE bill_id=?",
-                (split["payer_type"], int(coverage_id) if coverage_id else None, split["insurer_share"], split["patient_share"], eff_status, new_id),
-            )
+            if "co_pay_amount" in cols:
+                conn.execute(
+                    "UPDATE bills SET payer_type=?, coverage_id=?, insurer_share=?, patient_share=?, co_pay_amount=?, non_payable_amount=?, room_rent_excess=?, payment_status=? WHERE bill_id=?",
+                    (split["payer_type"], int(coverage_id) if coverage_id else None, split["insurer_share"], split["patient_share"],
+                     split["co_pay_amount"], split["non_payable_amount"], split["room_rent_excess"], eff_status, new_id),
+                )
+            else:
+                conn.execute(
+                    "UPDATE bills SET payer_type=?, coverage_id=?, insurer_share=?, patient_share=?, payment_status=? WHERE bill_id=?",
+                    (split["payer_type"], int(coverage_id) if coverage_id else None, split["insurer_share"], split["patient_share"], eff_status, new_id),
+                )
             if split["insurer_share"] > 0 and "insurance_claims" in tbls and split.get("coverage"):
                 cov = split["coverage"]
                 masked_pol = billing_ext.mask_card_no(cov.get("card_or_policy_no", ""))

@@ -65,17 +65,32 @@
                             </div>
                         </details>
                         <div class="form-step-section" data-step="2">
+                            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; margin:0;">
+                                    <input type="checkbox" id="bill-has-insurance" onchange="window.hmsToggleInsuranceSwitch && window.hmsToggleInsuranceSwitch()">
+                                    <span>Patient has insurance / Ayushman card</span>
+                                </label>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="window.hmsAddCardFromBillForm && window.hmsAddCardFromBillForm()">+ Add card</button>
+                            </div>
+                            <div id="bill-inline-cards-panel" style="display:none; padding:10px; border:1px solid var(--border-color, #d9d5cb); border-radius:4px; margin-bottom:10px;">
+                                <div id="bill-inline-cards-list" style="font-size:12px; color:var(--text-muted);">Select a patient to view cards.</div>
+                                <div id="bill-card-warning" style="display:none; margin-top:6px; padding:6px 8px; border-left:3px solid var(--danger, #b3261e); font-size:12px;"></div>
+                            </div>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
                                 <div class="form-group">
                                     <label for="bill-coverage-id">Payer / Coverage</label>
-                                    <select id="bill-coverage-id" class="form-control">
+                                    <select id="bill-coverage-id" class="form-control" onchange="window.hmsRefreshCoveragePreview && window.hmsRefreshCoveragePreview()">
                                         <option value="">Self-pay</option>
                                     </select>
                                 </div>
                                 <div class="form-group">
                                     <label for="bill-pre-auth">Pre-Auth # (IPD Cashless)</label>
-                                    <input type="text" id="bill-pre-auth" class="form-control" placeholder="Optional pre-auth ref">
+                                    <input type="text" id="bill-pre-auth" class="form-control" placeholder="Optional pre-auth ref" oninput="window.hmsRefreshCoveragePreview && window.hmsRefreshCoveragePreview()">
                                 </div>
+                            </div>
+                            <div id="bill-live-coverage-preview" class="modal-info-panel" style="margin-bottom:10px; font-size:12px;">
+                                <div><strong>Live Coverage Preview</strong></div>
+                                <div id="bill-preview-rows" style="margin-top:4px;">Total bill: ₹500.00 | Patient pays now: ₹500.00</div>
                             </div>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                                 <div class="form-group">
@@ -161,8 +176,13 @@
             <div class="table-card">
                 <div class="table-header">
                     <h3>Insurance &amp; Third-Party Administrator (TPA) Claims</h3>
-                    <button class="btn btn-primary btn-sm" onclick="window.hmsOpenClaimModal()">+ Initiate TPA Claim</button>
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn btn-secondary btn-sm" onclick="window.hmsLoadInsurerReceivables && window.hmsLoadInsurerReceivables()">Receivables Report</button>
+                        <a class="btn btn-secondary btn-sm" href="/api/finance/insurance-receivables/export" download>Export Receivables CSV</a>
+                        <button class="btn btn-primary btn-sm" onclick="window.hmsOpenClaimModal()">+ Initiate TPA Claim</button>
+                    </div>
                 </div>
+                <div id="insurance-receivables-panel" style="display:none; padding:12px; border-bottom:1px solid var(--border-color, #d9d5cb);"></div>
                 <div class="table-responsive">
                     <table>
                         <thead>

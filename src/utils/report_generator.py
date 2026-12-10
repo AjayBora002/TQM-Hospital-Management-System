@@ -272,7 +272,7 @@ def generate_bill_receipt_html(bill_id: int) -> str:
                 <td>Net Total Amount</td>
                 <td class="text-right">&#8377; {float(bill_dict['total_amount']):,.2f}</td>
             </tr>
-            {f'<tr><td>Payer / Coverage</td><td class="text-right">{cov_masked or bill_dict.get("payer_type", "Self")}</td></tr><tr><td>Insurer / Scheme Share</td><td class="text-right">&#8377; {float(bill_dict.get("insurer_share") or 0):,.2f}</td></tr><tr><td>Patient Payable Share</td><td class="text-right"><strong>&#8377; {float(bill_dict.get("patient_share") or 0):,.2f}</strong></td></tr>' if float(bill_dict.get('insurer_share') or 0) > 0 else ''}
+            {f'<tr><td>Payer / Coverage</td><td class="text-right">{cov_masked or bill_dict.get("payer_type", "Self")}</td></tr><tr><td>Covered by Insurer / Scheme</td><td class="text-right">&#8377; {float(bill_dict.get("insurer_share") or 0):,.2f}</td></tr><tr><td>Co-pay</td><td class="text-right">&#8377; {float(bill_dict.get("co_pay_amount") or 0):,.2f}</td></tr><tr><td>Non-payable Items</td><td class="text-right">&#8377; {float(bill_dict.get("non_payable_amount") or 0):,.2f}</td></tr><tr><td>Room-rent Excess</td><td class="text-right">&#8377; {float(bill_dict.get("room_rent_excess") or 0):,.2f}</td></tr><tr><td>Patient Payable Amount</td><td class="text-right"><strong>&#8377; {float(bill_dict.get("patient_share") or 0):,.2f}</strong></td></tr>' if (float(bill_dict.get('insurer_share') or 0) > 0 or bill_dict.get('coverage_id')) else ''}
             <tr>
                 <td>Payment Mode</td>
                 <td class="text-right"><strong>{bill_dict['payment_method']}</strong></td>
