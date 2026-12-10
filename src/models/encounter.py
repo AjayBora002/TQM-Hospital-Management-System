@@ -5,7 +5,7 @@ Supports validated JSON specialty templates:
 """
 import json
 from datetime import datetime
-from database.db_manager import get_connection, log_audit
+from database.db_manager import get_connection, log_audit, stamp_audit_columns
 from utils.exception_handler import ValidationError
 
 SPECIALTY_TEMPLATES = {
@@ -214,6 +214,7 @@ def create_encounter(patient_id: int, doctor_id: int, chief_complaint: str, diag
             )
             sync_due_followup_notifications(conn)
         log_audit(conn, "encounters", new_id, "INSERT", f"Clinical consultation ({clean_spec}) recorded for patient #{patient_id}: {joined_diag}", performed_by)
+        stamp_audit_columns(conn, "encounters", "encounter_id", new_id, performed_by, is_insert=True)
         conn.commit()
         return new_id
     except Exception:

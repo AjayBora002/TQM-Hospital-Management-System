@@ -158,8 +158,11 @@ def create_bed_transfer():
             (adm_id, int(patient_id), int(from_room_id), int(to_room_id), reason, actor, now_iso),
         )
         tid = cur.lastrowid
+        from database.db_manager import record_room_status_history
         conn.execute("UPDATE rooms SET status = 'Available' WHERE room_id = ?", (int(from_room_id),))
         conn.execute("UPDATE rooms SET status = 'Occupied' WHERE room_id = ?", (int(to_room_id),))
+        record_room_status_history(conn, int(from_room_id), "Occupied", "Available", f"Bed transfer #{tid}: {reason}", actor)
+        record_room_status_history(conn, int(to_room_id), "Available", "Occupied", f"Bed transfer #{tid}: {reason}", actor)
         conn.execute("UPDATE patients SET room_id = ? WHERE patient_id = ?", (int(to_room_id), int(patient_id)))
         log_audit(conn, "bed_transfers", tid, "INSERT", f"Transferred patient #{patient_id} from room #{from_room_id} to #{to_room_id}: {reason}", actor)
         conn.commit()

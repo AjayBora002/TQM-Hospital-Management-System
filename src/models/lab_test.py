@@ -3,7 +3,7 @@ lab_test.py -- Model for Diagnostic Pathology, Hematology, and Radiology Laborat
 Enforces Poka-Yoke automated flagging when clinical test results violate biological reference ranges.
 """
 from datetime import datetime
-from database.db_manager import get_connection, log_audit
+from database.db_manager import get_connection, log_audit, stamp_audit_columns
 from utils.exception_handler import ValidationError
 import config
 
@@ -90,6 +90,7 @@ def order_test(
             (test_id, status or "Pending", performed_by, created_ts, notes or f"Lab test ordered ({status or 'Pending'})")
         )
         log_audit(conn, "lab_tests", test_id, "INSERT", f"Ordered '{test_name}' for patient '{p['full_name']}'", performed_by)
+        stamp_audit_columns(conn, "lab_tests", "test_id", test_id, performed_by, is_insert=True)
         conn.commit()
         return test_id
     finally:
@@ -160,6 +161,7 @@ def record_result(test_id: int, result_value: float, notes: str = "", performed_
             f"Recorded result {val} {t['unit']} ({flag_desc}) for {t['test_name']}",
             performed_by
         )
+        stamp_audit_columns(conn, "lab_tests", "test_id", test_id, performed_by, is_insert=False)
         conn.commit()
         return get_by_id(test_id)
     finally:
@@ -228,6 +230,7 @@ def update_status(test_id: int, new_status: str, changed_by: str = "system", rea
             (test_id, from_status, new_status, changed_by or "system", now_ts, reason or f"Status transitioned to {new_status}")
         )
         log_audit(conn, "lab_tests", test_id, "UPDATE", f"Lab test #{test_id} transitioned from {from_status} to {new_status}", changed_by)
+        stamp_audit_columns(conn, "lab_tests", "test_id", test_id, changed_by, is_insert=False)
         conn.commit()
         return get_by_id(test_id)
     finally:

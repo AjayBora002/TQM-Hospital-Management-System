@@ -2,7 +2,7 @@
 from datetime import datetime
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from database.db_manager import get_connection, log_audit  # noqa: E402
+from database.db_manager import get_connection, log_audit, stamp_audit_columns  # noqa: E402
 from utils.validators import validate_billing_payload  # noqa: E402
 from utils.exception_handler import ValidationError  # noqa: E402
 from config import PAYMENT_STATUS  # noqa: E402
@@ -187,6 +187,7 @@ def add(patient_id, room_charges, consultation_charges, medicine_charges,
                 (new_id, total, payment_method, invoice_no, p_st, ts, performed_by, ts),
             )
         log_audit(conn, "bills", new_id, "INSERT", f"Generated invoice {invoice_no} (total {total})", performed_by)
+        stamp_audit_columns(conn, "bills", "bill_id", new_id, performed_by, is_insert=True)
         conn.commit()
         return new_id, total
     except Exception:
@@ -232,6 +233,7 @@ def update_status(bill_id, payment_status, payment_method=None, performed_by="ca
                         (bill_id, rem if rem > 0 else total_amt, method, reference or f"PAY-{bill_id}", p_st, ts, performed_by, ts),
                     )
         log_audit(conn, "bills", bill_id, "UPDATE", f"Payment status set to {payment_status}", performed_by)
+        stamp_audit_columns(conn, "bills", "bill_id", bill_id, performed_by, is_insert=False)
         conn.commit()
     except Exception:
         conn.rollback()

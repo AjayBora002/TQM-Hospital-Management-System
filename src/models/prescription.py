@@ -5,7 +5,7 @@ Links medicines directly to patients with automated Clinical Poka-Yoke allergy c
 from datetime import datetime
 import json
 import re
-from database.db_manager import get_connection, log_audit
+from database.db_manager import get_connection, log_audit, stamp_audit_columns
 from utils.exception_handler import ValidationError
 from utils.validators import check_drug_allergy_contraindication
 
@@ -215,6 +215,7 @@ def create_prescription(
             f"Prescribed '{m['name']}' ({dosage}, {frequency}, {duration_days}d) for patient '{p['full_name']}' by Dr. '{d['full_name']}'",
             performed_by
         )
+        stamp_audit_columns(conn, "prescriptions", "prescription_id", rx_id, performed_by, is_insert=True)
         conn.commit()
         return rx_id
     finally:
@@ -253,6 +254,7 @@ def dispense_prescription(prescription_id: int, qty_dispensed: int = None, perfo
             f"Prescription #{prescription_id} ('{rx['medicine_name']}') marked Completed for patient '{rx['patient_name']}'",
             performed_by
         )
+        stamp_audit_columns(conn, "prescriptions", "prescription_id", prescription_id, performed_by, is_insert=False)
         conn.commit()
         return True
     finally:

@@ -3,7 +3,7 @@ import sqlite3
 from datetime import datetime, timedelta
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from database.db_manager import get_connection, log_audit  # noqa: E402
+from database.db_manager import get_connection, log_audit, stamp_audit_columns  # noqa: E402
 
 
 def now():
@@ -60,6 +60,7 @@ def add(patient_id, doctor_id, appt_date, appt_time, status="Scheduled", changed
             (new_id, status, changed_by or "system", now(), reason or "Initial booking")
         )
         log_audit(conn, "appointments", new_id, "INSERT", f"Appointment booked (Doctor: {doctor_id}, Slot: {appt_time} on {appt_date})")
+        stamp_audit_columns(conn, "appointments", "appointment_id", new_id, changed_by or "system", is_insert=True)
         conn.commit()
         return new_id
     except sqlite3.IntegrityError:
@@ -99,6 +100,7 @@ def update(appointment_id, patient_id, doctor_id, appt_date, appt_time, status, 
                 (appointment_id, from_status, status, changed_by or "system", now(), reason or f"Status changed to {status}")
             )
         log_audit(conn, "appointments", appointment_id, "UPDATE", f"Appointment updated (Status: {status})")
+        stamp_audit_columns(conn, "appointments", "appointment_id", appointment_id, changed_by or "system", is_insert=False)
         conn.commit()
     except sqlite3.IntegrityError:
         conn.rollback()
@@ -128,6 +130,7 @@ def update_status(appointment_id, new_status, changed_by="system", reason=None, 
             (appointment_id, from_status, new_status, changed_by or "system", now(), reason or f"Status transitioned to {new_status}")
         )
         log_audit(conn, "appointments", appointment_id, "UPDATE", f"Appointment status transitioned from {from_status} to {new_status}")
+        stamp_audit_columns(conn, "appointments", "appointment_id", appointment_id, changed_by or "system", is_insert=False)
         conn.commit()
     except sqlite3.IntegrityError:
         conn.rollback()

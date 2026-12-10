@@ -3,7 +3,7 @@ ward_bed.py -- Data-access and domain operations for Inpatient Wards and Bed Boa
 Provides real-time interactive bed matrix, occupancy rates, and bed turnaround.
 """
 from datetime import datetime
-from database.db_manager import get_connection, log_audit
+from database.db_manager import get_connection, log_audit, record_room_status_history
 from utils.exception_handler import ValidationError
 
 
@@ -101,6 +101,7 @@ def update_bed_status(room_id: int, new_status: str, performed_by: str = "ward_m
         else:
             conn.execute("UPDATE rooms SET status = ? WHERE room_id = ?", (new_status, room_id))
         log_audit(conn, "rooms", room_id, "UPDATE", f"Bed #{room['room_number']} status changed: '{old_status}' -> '{new_status}'", performed_by)
+        record_room_status_history(conn, room_id, old_status, new_status, "Ward bed status update", performed_by)
         conn.commit()
         return True
     finally:

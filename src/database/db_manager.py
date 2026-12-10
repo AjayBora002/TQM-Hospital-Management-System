@@ -2352,6 +2352,54 @@ def log_audit(conn, table_name, record_id, action, details, user="front_desk_use
         print(f"[AuditSync] CSV write notice: {e}")
 
 
+def record_room_status_history(conn, room_id: int, from_status, to_status: str, reason: str = "", changed_by: str = "system"):
+    """Records a room/bed status transition in room_status_history if the table exists."""
+    ts = datetime.now().isoformat(timespec="seconds")
+    try:
+        conn.execute(
+            "INSERT INTO room_status_history (room_id, from_status, to_status, reason, changed_by, changed_at) VALUES (?,?,?,?,?,?)",
+            (int(room_id), from_status, to_status, reason or "", changed_by or "system", ts),
+        )
+    except sqlite3.OperationalError:
+        pass
+
+
+def record_admission_status_history(conn, admission_id: int, from_status, to_status: str, reason: str = "", changed_by: str = "system"):
+    """Records an admission status transition in admission_status_history if the table exists."""
+    ts = datetime.now().isoformat(timespec="seconds")
+    try:
+        conn.execute(
+            "INSERT INTO admission_status_history (admission_id, from_status, to_status, reason, changed_by, changed_at) VALUES (?,?,?,?,?,?)",
+            (int(admission_id), from_status, to_status, reason or "", changed_by or "system", ts),
+        )
+    except sqlite3.OperationalError:
+        pass
+
+
+def stamp_audit_columns(conn, table_name: str, pk_col: str, pk_val: int, actor: str, is_insert: bool = False):
+    """Sets created_by (on insert), updated_by, and updated_at if those columns exist on table_name."""
+    ts = datetime.now().isoformat(timespec="seconds")
+    who = actor or "system"
+    try:
+        cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table_name})").fetchall()}
+        sets = []
+        params = []
+        if is_insert and "created_by" in cols:
+            sets.append("created_by = COALESCE(created_by, ?)")
+            params.append(who)
+        if "updated_by" in cols:
+            sets.append("updated_by = ?")
+            params.append(who)
+        if "updated_at" in cols:
+            sets.append("updated_at = ?")
+            params.append(ts)
+        if sets:
+            params.append(pk_val)
+            conn.execute(f"UPDATE {table_name} SET {', '.join(sets)} WHERE {pk_col} = ?", tuple(params))
+    except sqlite3.OperationalError:
+        pass
+
+
 if __name__ == "__main__":
     init_db()
     print(f"Database initialized at {config.DB_PATH}")

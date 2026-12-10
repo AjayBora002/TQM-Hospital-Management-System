@@ -4,7 +4,7 @@ admissions.py -- REST API Blueprint for Inpatient Admission, Bed Allocation, and
 from flask import Blueprint, request, jsonify, session, Response
 from models import admission as admission_model
 from auth.permissions import require_permission, require_any_permission
-from utils.exception_handler import ValidationError
+from utils.exception_handler import ValidationError, ConflictError
 
 admissions_bp = Blueprint("admissions", __name__)
 
@@ -33,6 +33,8 @@ def admit_patient():
         return jsonify({"message": "Patient admitted successfully", "admission_id": adm_id}), 201
     except (TypeError, ValueError):
         return jsonify({"error": "Invalid patient or room identifier"}), 400
+    except ConflictError as e:
+        return jsonify({"error": e.message, "field": e.field}), 409
     except ValidationError as e:
         return jsonify({"error": e.message, "field": e.field}), 400
 

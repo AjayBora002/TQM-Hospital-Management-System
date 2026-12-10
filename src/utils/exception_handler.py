@@ -30,6 +30,12 @@ class DatabaseError(TQMException):
         super().__init__(message, code="DATABASE_ERROR")
 
 
+class ConflictError(TQMException):
+    """Raised on concurrency/unique-constraint conflicts (HTTP 409)."""
+    def __init__(self, message: str, field: str = None):
+        super().__init__(message, code="CONFLICT_ERROR", field=field)
+
+
 def safe_operation(module_name: str = "HMS"):
     """
     Decorator for operations that should gracefully handle exceptions.
