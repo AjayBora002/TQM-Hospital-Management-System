@@ -339,6 +339,85 @@ def main() -> int:
     finally:
         conn.close()
 
+    # ---- ADMIN & INTEGRITY EXTENSIONS SMOKE CHECKS ----
+    # 1. Goals API returns target vs actual
+    hdr_qm = login("quality_mgr", "quality123")
+    r_goals = client.get("/api/quality-goals", headers=hdr_qm)
+    goals_list = (r_goals.get_json() or {}).get("goals", []) if r_goals.status_code == 200 else []
+    q07 = next((g for g in goals_list if g.get("code") == "Q07"), None)
+    check("AdminExt 1: Quality goals returns target vs actual", r_goals.status_code == 200 and q07 is not None and "actual_value" in q07 and len(q07.get("linked_features") or []) == 5, f"status={r_goals.status_code} goals={len(goals_list)}")
+
+    # 2. Licence 20 days from expiry raises an alert
+    hdr_ha = login("hospital_admin", "hospadm123")
+    exp_20 = (datetime.now().date() + timedelta(days=20)).isoformat()
+    r_lic = client.post("/api/licences", json={
+        "licence_type": "Smoke Test Fire Clearance",
+        "licence_no": "SMK-LIC-20D",
+        "issuing_authority": "Municipal Fire Authority",
+        "valid_until": exp_20,
+        "reminder_days": 60,
+    }, headers=hdr_ha)
+    r_lalerts = client.get("/api/licences/alerts?notify=1", headers=hdr_ha)
+    lalerts = (r_lalerts.get_json() or {}).get("alerts", []) if r_lalerts.status_code == 200 else []
+    has_20d_alert = any(a.get("licence_no") == "SMK-LIC-20D" and a.get("alert_tier") == "30-day" for a in lalerts)
+    check("AdminExt 2: Licence 20d from expiry raises alert", r_lic.status_code == 201 and has_20d_alert, f"lic={r_lic.status_code} alerts={len(lalerts)}")
+
+    # 3. Calibration-due alert appears
+    hdr_bio = login("biomed_eng", "biomed123")
+    cal_10 = (datetime.now().date() + timedelta(days=10)).isoformat()
+    r_eq = client.post("/api/equipment", json={
+        "equipment_name": "Smoke Multipara Monitor",
+        "serial_no": "SMK-EQ-9001",
+        "location": "ICU-1",
+        "category": "Monitoring",
+        "criticality": "Critical",
+        "next_calibration_due": cal_10,
+    }, headers=hdr_bio)
+    r_eq_alerts = client.get("/api/equipment/alerts?days=30", headers=hdr_bio)
+    eq_alerts = (r_eq_alerts.get_json() or {}).get("alerts", []) if r_eq_alerts.status_code == 200 else []
+    has_cal_alert = any(a.get("equipment_name") == "Smoke Multipara Monitor" and a.get("alert_type") == "Calibration Due" for a in eq_alerts)
+    check("AdminExt 3: Calibration-due alert appears", r_eq.status_code == 201 and has_cal_alert, f"eq={r_eq.status_code} alerts={len(eq_alerts)}")
+
+    # 4 & 5. Simultaneous bed allocations -> exactly one success (201 & 409) + room status history
+    import concurrent.futures
+    hdr_wm = login("ward_manager", "ward123")
+    conn = db_manager.get_connection()
+    try:
+        avail_room = conn.execute("SELECT room_id FROM rooms WHERE status = 'Available' ORDER BY room_id LIMIT 1").fetchone()
+        room_id = avail_room["room_id"] if avail_room else None
+        hist_before = conn.execute("SELECT COUNT(*) AS c FROM room_status_history WHERE room_id = ?", (room_id,)).fetchone()["c"] if room_id else 0
+    finally:
+        conn.close()
+
+    # Register two fresh patients for simultaneous admission race test
+    hdr_rec2 = login("receptionist", "recep123")
+    p_a = client.post("/api/patients", json={"full_name": "Smoke Race Alpha", "gender": "Male", "dob": "1988-01-10", "blood_group": "O+", "phone": "9811100021"}, headers=hdr_rec2).get_json()["patient_id"]
+    p_b = client.post("/api/patients", json={"full_name": "Smoke Race Beta", "gender": "Female", "dob": "1989-02-11", "blood_group": "A+", "phone": "9811100022"}, headers=hdr_rec2).get_json()["patient_id"]
+
+    def _try_admit(pid):
+        c2 = client.application.test_client()
+        ct2 = (c2.get("/api/auth/csrf-token").get_json() or {}).get("csrf_token", "")
+        r_dl = c2.post("/api/auth/demo-login", json={"username": "ward_manager"}, headers={"X-CSRF-Token": ct2})
+        csrf2 = (r_dl.get_json() or {}).get("csrf_token", ct2)
+        return c2.post("/api/admissions", json={"patient_id": pid, "room_id": room_id, "diagnosis": "Observation"}, headers={"X-CSRF-Token": csrf2}).status_code
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(_try_admit, p_a)
+        f2 = pool.submit(_try_admit, p_b)
+        race_codes = sorted([f1.result(), f2.result()])
+
+    check("AdminExt 4: Simultaneous bed allocation -> 1 success, 1 conflict", race_codes == [201, 409], f"codes={race_codes}")
+
+    # Change room status & verify room_status_history increases
+    hdr_wm = login("ward_manager", "ward123")
+    r_bed_st = client.put(f"/api/wards/beds/{room_id}/status", json={"status": "Cleaning / Sanitizing"}, headers=hdr_wm)
+    conn = db_manager.get_connection()
+    try:
+        hist_after = conn.execute("SELECT COUNT(*) AS c FROM room_status_history WHERE room_id = ?", (room_id,)).fetchone()["c"] if room_id else 0
+    finally:
+        conn.close()
+    check("AdminExt 5: Room status changes write history", r_bed_st.status_code == 200 and hist_after >= hist_before + 2, f"before={hist_before} after={hist_after}")
+
     print(f"SMOKE_SUMMARY: failures={len(failures)}")
     return 1 if failures else 0
 
