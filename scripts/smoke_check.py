@@ -536,6 +536,58 @@ def main() -> int:
     r_elig_deny = client.get(f"/api/health-packages/1/eligibility?patient_id={p_sch}&coverage_id={c_pm}", headers=hdr_n3)
     check("PolicyExt 6: Eligibility endpoint denied for Nurse (403)", r_elig_deny.status_code == 403, f"status={r_elig_deny.status_code}")
 
+    # ---- INSURANCE AT BILLING & CLAIM TRACKING SMOKE CHECKS ----
+    hdr_cash3 = login("cashier", "cash123")
+    hdr_rec4 = login("receptionist", "recep123")
+    p_ins = client.post("/api/patients", json={"full_name": "Smoke InsFlow Pat", "gender": "Male", "dob": "1985-05-05", "blood_group": "O+", "phone": "9811100099"}, headers=hdr_rec4).get_json()["patient_id"]
+    c_20 = client.post(f"/api/patients/{p_ins}/coverages", json={"coverage_type": "Private Insurance", "provider_name": "HDFC Ergo", "card_or_policy_no": "HDFC-990011", "valid_to": "2028-12-31", "co_pay_percent": 20}, headers=hdr_rec4).get_json()["coverage_id"]
+    hdr_tpa3 = login("tpa_desk", "tpa123")
+    client.post(f"/api/coverages/{c_20}/verify", json={}, headers=hdr_tpa3)
+
+    hdr_cash3 = login("cashier", "cash123")
+    prev_lines = [
+        {"item_type": "Consultation", "description": "Specialist Consult", "amount": 1000, "is_payable": True},
+        {"item_type": "Other", "description": "Consumables", "amount": 200, "is_payable": False},
+    ]
+    r_prev = client.post("/api/bills/preview-coverage", json={"patient_id": p_ins, "coverage_id": c_20, "lines": prev_lines}, headers=hdr_cash3)
+    prev_d = r_prev.get_json() or {}
+    r_b_ins = client.post("/api/bills", json={
+        "patient_id": p_ins, "room_charges": 0, "consultation_charges": 0, "medicine_charges": 0,
+        "line_items": prev_lines, "coverage_id": c_20, "payment_method": "Insurance",
+    }, headers=hdr_cash3)
+    b_ins_id = (r_b_ins.get_json() or {}).get("bill_id")
+    conn = db_manager.get_connection()
+    try:
+        b_ins_row = dict(conn.execute("SELECT total_amount, insurer_share, patient_share, non_payable_amount, co_pay_amount FROM bills WHERE bill_id = ?", (b_ins_id,)).fetchone() or {}) if b_ins_id else {}
+        cl_row = dict(conn.execute("SELECT claim_id FROM insurance_claims WHERE bill_id = ?", (b_ins_id,)).fetchone() or {}) if b_ins_id else {}
+    finally:
+        conn.close()
+    check(
+        "InsFlow 1: Preview equals saved bill (20% co-pay + non-payable)",
+        r_prev.status_code == 200 and r_b_ins.status_code == 201
+        and abs(prev_d.get("insurer_share", -1) - b_ins_row.get("insurer_share", -2)) < 0.01
+        and abs(b_ins_row.get("insurer_share", 0) - 800.0) < 0.01
+        and abs(b_ins_row.get("patient_share", 0) - 400.0) < 0.01
+        and abs(b_ins_row.get("non_payable_amount", 0) - 200.0) < 0.01,
+        f"prev={prev_d.get('insurer_share')} saved={b_ins_row}",
+    )
+
+    # Claim lifecycle: Pre-auth requested -> Pre-auth approved -> Claim submitted (blocked until docs ticked) -> Settled with UTR & deduction
+    cid_flow = cl_row.get("claim_id")
+    hdr_tpa4 = login("tpa_desk", "tpa123")
+    r_t1 = client.put(f"/api/finance/insurance-claims/{cid_flow}/transition", json={"claim_status": "Pre-auth requested", "preauth_requested_amount": 800}, headers=hdr_tpa4)
+    r_t2 = client.put(f"/api/finance/insurance-claims/{cid_flow}/transition", json={"claim_status": "Pre-auth approved", "preauth_approved_amount": 800, "pre_auth_number": "PA-SMK-1"}, headers=hdr_tpa4)
+    r_sub_blk = client.put(f"/api/finance/insurance-claims/{cid_flow}/transition", json={"claim_status": "Claim submitted"}, headers=hdr_tpa4)
+    client.put(f"/api/finance/insurance-claims/{cid_flow}/checklist", json={"checklist": {"discharge_summary": True, "final_bill": True, "investigation_reports": True, "id_proof": True, "card_copy": True}}, headers=hdr_tpa4)
+    r_sub_ok = client.put(f"/api/finance/insurance-claims/{cid_flow}/transition", json={"claim_status": "Claim submitted"}, headers=hdr_tpa4)
+    r_settle = client.put(f"/api/finance/insurance-claims/{cid_flow}/record-settlement", json={"settled_amount": 750, "utr_reference": "UTR-SMK-2026", "deduction_amount": 50, "deduction_reason": "Non-medical consumables"}, headers=hdr_tpa4)
+    r_rec_rep = client.get("/api/finance/insurance-receivables", headers=hdr_tpa4)
+    check(
+        "InsFlow 2: Claim lifecycle (preauth -> blocked w/o docs -> submitted -> settled UTR)",
+        r_t1.status_code == 200 and r_t2.status_code == 200 and r_sub_blk.status_code == 400 and r_sub_ok.status_code == 200 and r_settle.status_code == 200 and r_rec_rep.status_code == 200,
+        f"t1={r_t1.status_code} t2={r_t2.status_code} blk={r_sub_blk.status_code} sub={r_sub_ok.status_code} set={r_settle.status_code}",
+    )
+
     print(f"SMOKE_SUMMARY: failures={len(failures)}")
     return 1 if failures else 0
 
