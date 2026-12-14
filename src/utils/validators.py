@@ -188,7 +188,7 @@ def validate_appointment_transition(from_status: str, to_status: str) -> bool:
 LAB_ORDER_TRANSITION_MAP = {
     "Ordered": ["Billing Pending", "Cancelled"],
     "Billing Pending": ["Paid", "Cancelled"],
-    "Paid": ["Sample Pending", "Cancelled"],
+    "Paid": ["Sample Pending", "Collected", "Cancelled"],
     "Sample Pending": ["Collected", "Cancelled"],
     "Collected": ["Accepted", "Processing", "Cancelled"],
     "Accepted": ["Processing", "Cancelled"],

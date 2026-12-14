@@ -115,7 +115,7 @@ def run_audit_crawl(out_path=None):
                     continue  # Alias of hr_admin (HR Admin) without separate login card
                 current_ctx.update({"role": role_name, "username": username, "tab": "login"})
                 page.goto(f"{BASE_URL}/login", wait_until="networkidle")
-                card = page.locator(f'button.demo-role-card[data-username="{username}"]')
+                card = page.locator(f'button.demo-role-card[data-username="{username}"]').first
                 if card.count() == 0:
                     findings["modal_issues"].append({"role": role_name, "username": username, "issue": "Missing demo login card"})
                     continue

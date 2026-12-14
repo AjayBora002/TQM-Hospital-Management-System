@@ -491,6 +491,10 @@ async function loadDashboardData() {
         if (adminStatsGrid) adminStatsGrid.hidden = false;
         if (adminChartsGrid) adminChartsGrid.hidden = false;
         if (adminBottomGrid) adminBottomGrid.hidden = false;
+        if (backupCard && window.hasFinePerm && window.hasFinePerm('admin.backups.manage')) {
+            backupCard.hidden = false;
+            backupCard.style.display = 'block';
+        }
         if (roleDashEl) roleDashEl.hidden = true;
 
         document.getElementById('stat-patients').innerText = stats.total_patients ?? 0;
@@ -4769,7 +4773,8 @@ window.hmsLoadHospitalProfile = async function() {
         const brand = document.querySelector('.sidebar-brand-text');
         if (brand && prof.hospital_name) brand.textContent = prof.hospital_name;
         const profLicTb = document.getElementById('profile-licences-tbody');
-        if (profLicTb) {
+        const finePerms = Array.isArray(window.currentFinePermissions) ? window.currentFinePermissions : [];
+        if (profLicTb && (finePerms.includes('admin.licence.manage') || finePerms.includes('admin.licence.view'))) {
             const lres = await fetch('/api/licences');
             if (lres.ok) {
                 const ldata = await lres.json();

@@ -42,7 +42,7 @@ python run.py
 python run.py --web --demo
 # Opens http://127.0.0.1:5000 with HMS_DEMO_MODE=1
 
-# 4. Run automated test suite (275 automated unit tests across 53 test suites + multi-role Playwright browser verification)
+# 4. Run automated test suite (246 non-Playwright unit tests + Playwright UI suites across 53 test files)
 python -m unittest discover tests -p "test_[!p]*.py"
 
 # 5. Regenerate SQC Pareto & Fishbone charts
@@ -345,7 +345,7 @@ HMS_Project/
 │   ├── fishbone_diagram.py        # Ishikawa root-cause diagram generator
 │   └── fishbone_diagram.png       # Generated Fishbone diagram
 │
-└── tests/                         # 275 automated unit & integration tests across 53 test suites
+└── tests/                         # 246 non-Playwright unit & integration tests + Playwright suites across 53 test files (34 roles, 381 API routes, 117 tables, 52 FMEA rows, 32 coverage areas)
     ├── test_demo_login_task1.py   # One-click demo login cards, HMS_DEMO_MODE=0 404 gating, RBAC & audit log
     ├── test_ui_polish_task2.py    # Bed occupancy KPI, UHID/phone search, SVG charts & dark mode assets
     ├── test_demo_readiness_task3.py # Synthetic `--demo` seeding idempotency & timestamp KPI checks

@@ -194,6 +194,7 @@ This matrix establishes 100% bi-directional traceability from stakeholder voice 
 
 - **Total Stakeholder Roles Analyzed:** 34 (10 core personas + 24 specialized roles)
 - **Total Functional Requirements Specified:** 45 (`FR-01`..`FR-45`) + `SR-RBAC-01`..`04`, `SR-NORM-01`..`04`, `SR-WF-01`..`03`, `SR-KPI-02`
-- **Total Automated Test Files:** 53 pytest suites (`tests/test_*.py`)
+- **Total Automated Test Files:** 53 test suites (`tests/test_*.py`; 246 non-Playwright unit tests + Playwright UI/role suites)
+- **Database, FMEA & Coverage:** 117 tables (`docs/DATA_DICTIONARY.md`), 52 FMEA failure modes (`docs/FMEA_RiskAudit.xlsx`), 32 HIS coverage areas (`docs/HIS_COVERAGE_MAP.md`).
 - **Traceability Density:** 100% (Zero orphaned code, zero unsubstantiated requirements).
-- **RBAC Hardening Traceability (`scripts/rbac_audit.py`):** 34 roles, 316 permission-gated API routes, 0 failures (`SR-RBAC-01`..`SR-RBAC-04`).
+- **RBAC Hardening Traceability (`scripts/rbac_audit.py`):** 34 roles, 381 permission-gated API routes, 0 failures (`SR-RBAC-01`..`SR-RBAC-04`).
