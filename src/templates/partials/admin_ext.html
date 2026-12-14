@@ -278,7 +278,7 @@
                 </div>
                 <div class="page-header-actions">
                     <button class="btn btn-secondary btn-sm" onclick="window.hmsLoadSchemeRules && window.hmsLoadSchemeRules()">Refresh</button>
-                    <button class="btn btn-primary btn-sm" onclick="window.hmsOpenSchemeRuleModal && window.hmsOpenSchemeRuleModal()">+ Add Scheme Rule</button>
+                    <button class="btn btn-primary btn-sm" data-fine-perm="billing.scheme_rules.manage" onclick="window.hmsOpenSchemeRuleModal && window.hmsOpenSchemeRuleModal()">+ Add Scheme Rule</button>
                 </div>
             </div>
             <div class="table-card">
@@ -300,7 +300,7 @@
                     <p class="module-subtitle">Categories, HSN/SAC codes, tax rates, package tax status, and hospital discount switch (rates must be confirmed by a Chartered Accountant)</p>
                 </div>
                 <div class="page-header-actions">
-                    <button class="btn btn-secondary btn-sm" id="btn-toggle-discounts" onclick="window.hmsToggleDiscountsEnabled && window.hmsToggleDiscountsEnabled()">Toggle Discounts</button>
+                    <button class="btn btn-secondary btn-sm" id="btn-toggle-discounts" data-fine-perm="billing.discount.toggle" onclick="window.hmsToggleDiscountsEnabled && window.hmsToggleDiscountsEnabled()">Toggle Discounts</button>
                 </div>
             </div>
             <div class="card" id="gst-policy-banner" style="padding:12px 16px; margin-bottom:16px;">Loading policy...</div>
