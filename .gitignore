@@ -13,3 +13,7 @@ tests/*.db
 *.pdf
 page-*.jpg
 scratch/
+
+~$*.xlsx
+~$*.docx
+~$*.pptx
