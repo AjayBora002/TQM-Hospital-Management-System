@@ -277,6 +277,12 @@ def display_board(dept_code):
     return render_template("display.html", dept_code=dept_code.upper())
 
 
+@app.route("/logout", methods=["GET"])
+def logout_page():
+    session.clear()
+    return redirect(url_for("login_page"))
+
+
 @app.route("/login")
 def login_page():
     # If already logged in, go straight to the app
