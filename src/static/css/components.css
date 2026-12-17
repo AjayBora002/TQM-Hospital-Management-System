@@ -1530,6 +1530,64 @@ th.sortable-th[aria-sort="descending"]::after {
   }
 }
 
+/* ---------------- REFINED INTERACTION, TABLE & FOCUS POLISH ---------------- */
+.btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.stat-card {
+  transition: border-color var(--transition-speed) var(--transition-ease),
+              box-shadow var(--transition-speed) var(--transition-ease),
+              transform var(--transition-speed) var(--transition-ease);
+}
+
+.stat-card:hover {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.table-card tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.table-card tbody tr:nth-child(even) {
+  background-color: var(--color-primary-subtle);
+}
+
+.table-card tbody tr:hover {
+  background-color: var(--color-primary-light);
+}
+
+.table-card td .btn-sm + .btn-sm,
+.table-actions .btn + .btn {
+  margin-left: 4px;
+}
+
+.table-responsive::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+  background: var(--color-bg-muted);
+  border-radius: 4px;
+}
+
+.form-control:focus,
+.search-input:focus,
+.table-filter-select:focus,
+.table-filter-date:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-light);
+  outline: none;
+}
+
+.badge-simulated {
+  cursor: help;
+  letter-spacing: 0.02em;
+}
+
 @media (max-width: 600px) {
   .role-dash-panels-grid,
   .form-row,
