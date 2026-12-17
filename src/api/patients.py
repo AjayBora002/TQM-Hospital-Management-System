@@ -77,6 +77,16 @@ def get_patients():
             patients_list = scoped
         finally:
             conn.close()
+    elif user_role in ("Doctor", "Telemedicine Doctor", "Nurse"):
+        from auth.permissions import enforce_patient_scope
+        conn = get_connection()
+        try:
+            patients_list = [
+                p for p in patients_list
+                if enforce_patient_scope(conn, p.get("patient_id"), user_role, username)
+            ]
+        finally:
+            conn.close()
     elif user_role in ("System Administrator", "Admin"):
         conn = get_connection()
         try:
@@ -95,14 +105,24 @@ def get_patients():
 @patients_bp.route("/patients/autocomplete", methods=["GET"])
 @require_any_permission("front_office.patient.view", "front_office.appointment.view")
 def autocomplete_patients():
+    from auth.permissions import enforce_patient_scope
     prefix = request.args.get("prefix", "").strip()
+    user_role = session.get("role", "")
+    username = session.get("username", "")
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT patient_id, full_name, phone FROM patients WHERE COALESCE(is_active, 1) = 1 AND full_name LIKE ? LIMIT 8",
+            "SELECT patient_id, full_name, phone FROM patients WHERE COALESCE(is_active, 1) = 1 AND full_name LIKE ? LIMIT 40",
             (f"{prefix}%",)
         ).fetchall()
-        return jsonify([{"id": r["patient_id"], "label": f"{r['full_name']} ({r['phone']})"} for r in rows])
+        results = []
+        for r in rows:
+            if not enforce_patient_scope(conn, r["patient_id"], user_role, username):
+                continue
+            results.append({"id": r["patient_id"], "label": f"{r['full_name']} ({r['phone']})"})
+            if len(results) >= 8:
+                break
+        return jsonify(results)
     finally:
         conn.close()
 
