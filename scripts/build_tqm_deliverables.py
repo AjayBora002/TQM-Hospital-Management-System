@@ -1727,9 +1727,9 @@ def build_pptx_presentation():
         "Quality/CAPA, Live KPIs & 34-Role Security/Audit/Backup",
     ])
     _add_card(s10, 6.8, 1.4, 6.0, 2.55, "Working Operational Modules (14 Areas)", [
-        "Emergency/Triage (NEWS2), IPD/Beds (Isolation), Nursing/MAR",
-        "Radiology, Blood Bank, OT (WHO Checklist), Insurance/TPA, GST",
-        "HR/Roster/Leave, MRD/Certificates, Patient Portal, Equipment Lifecycle, Hospital Licences, TQM Quality Goals",
+        "Emergency/Triage (NEWS2), IPD Admission/Discharge Sign-Off, Isolation",
+        "Nursing MAR (Missing-Dose Alerts, PRN Guard, ISBAR Handover), Referrals",
+        "Radiology, Blood Bank, OT (WHO), TPA/GST, Consent, Equipment, Licences & IT Downtime",
     ])
     _add_card(s10, 0.5, 4.2, 5.9, 2.55, "Breadth Prototypes (6 Areas)", [
         "ICU Monitoring Logs, Diet & Nutrition Orders",
@@ -1760,8 +1760,9 @@ def build_pptx_presentation():
         "Doctor Schedule & Approved Leave Register",
         "Appointment & Status Transition History",
         "Department OPD Queue & <DEPT>-NNN Tokens",
-        "Encounter, Multi-Diagnosis & Follow-up Due",
-        "Prescription & Drug Formulary Register",
+        "Encounter, Multi-Diagnosis, Referrals & Decision History",
+        "Prescription, Drug Formulary & Versioned Patient Consent",
+        "MAR Missing-Dose Alerts, PRN Guards & IT Downtime Log",
     ])
     _add_card(s12, 4.7, 1.35, 3.9, 4.1, "Diagnostics & Inpatient Registers", [
         "Lab Order, Specimen Custody (Accepted) & Result",
@@ -1899,20 +1900,20 @@ def build_pptx_presentation():
         "Maximum Daily Dose bound verification",
         "Requires documented override reason before proceeding",
     ])
-    _add_card(s19, 6.8, 1.4, 6.0, 2.55, "NEWS2 Early Warning & Triage", [
-        "Physiological range validation on BP, SpO2, HR, Temp",
-        "Automated NEWS2 score computed on every vitals entry",
-        "Code Red / Yellow / Green prioritization + 15m/30m escalation",
+    _add_card(s19, 6.8, 1.4, 6.0, 2.55, "NEWS2, Nursing MAR & PRN Safety", [
+        "Physiological range bounds + auto NEWS2 score on vitals",
+        "Overdue Missing-Dose Alerts + PRN indication & min-interval/24h guard",
+        "ISBAR Shift Handover + Code Red 15m/30m emergency escalation",
     ])
-    _add_card(s19, 0.5, 4.2, 6.0, 2.55, "Critical Diagnostic SLA (15m)", [
-        "Panic lab & critical radiology findings raise instant alerts",
-        "15-minute clinician acknowledgement SLA tracked live",
-        "Visible on Doctor & Safety Command Centre",
+    _add_card(s19, 0.5, 4.2, 6.0, 2.55, "Critical SLA & Discharge Sign-Off", [
+        "Panic lab & critical radiology alerts (15m clinician SLA)",
+        "Doctor-approved Discharge Summary sign-off & in-house/external referrals",
+        "Versioned patient consent & 24h Patient Merge Undo safety",
     ])
-    _add_card(s19, 6.8, 4.2, 6.0, 2.55, "Follow-up & Merge Safety", [
-        "Structured Follow-up Due queue for Doctor & Receptionist",
-        "24–48h automated in-app due reminders",
-        "24-hour Patient Merge Undo prevents irreversible chart errors",
+    _add_card(s19, 6.8, 4.2, 6.0, 2.55, "Follow-up & IT Downtime Continuity", [
+        "Structured Follow-up Due queue (24–48h in-app reminders)",
+        "Integrity-checked SQLite backups + IT Downtime & back-entry sync log",
+        "Chronological clinical decision & override audit history",
     ])
 
     # SLIDE 20: Revenue Cycle, Insurance & GST
