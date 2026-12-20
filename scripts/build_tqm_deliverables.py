@@ -1127,9 +1127,18 @@ def build_docx_report():
     add_heading_styled(doc, "Chapter 4: House of Quality (QFD), SQC, PDCA & Operational KPIs", level=1)
     add_heading_styled(doc, "4.1 House of Quality (QFD) Prioritization", level=2)
     doc.add_paragraph(
-        "The House of Quality matrix translates 10 Hospital Voice of Customer needs into 10 measurable TQM Process Controls. "
-        "Weighted SUMPRODUCT scoring identifies Live Timestamp KPIs & Audit Trail (HOW-10), Allergy/DDI/NEWS2 Clinical Safety Gates (HOW-5), "
-        "and Coverage/Discount/GST Governance (HOW-8) as the top institutional priorities, showing strong positive roof synergies (++)."
+        "The House of Quality matrix translates 12 clubbed Hospital Voice of Customer groups (rolled up from 74 detailed stakeholder VOCs) into 10 HMS Process Modules (HOWs). "
+        "Weighted SUMPRODUCT scoring intentionally prioritizes core hospital care workflows ahead of Phase-2 software administration: "
+        "MOD-3 Clinical EMR, ER, Safe Rx & Nursing (Rank 1, Score 163), MOD-2 OPD Scheduling, Cancellation & Queue (Rank 2, Score 136), and "
+        "MOD-6 Billing, PM-JAY, Discounts & GST (Rank 3, Score 129) lead Ranks 1–7, while Phase-2 governance modules (MOD-9 HR/Licences, MOD-10 Quality/KPI/RBAC/IT Downtime) sit at Ranks 9–10."
+    )
+    add_heading_styled(doc, "4.1A Verified Clinical, Inpatient & Downtime Process Coverage", level=2)
+    doc.add_paragraph(
+        "Every stakeholder requirement identified in the 74-row FMEA workbook is verified in the live HMS application: "
+        "(1) Patient: Appointment Cancellation & Rescheduling, Versioned Informed Consent, and signed Discharge Summary access; "
+        "(2) Doctor: In-house & External Referral Management, Clinical Decision & Override History, and Discharge Summary Approval sign-off; "
+        "(3) Nurse: ISBAR Shift Handover, chronological Medication History (MAR), automated Missing Dose Alerts, and PRN Dose Management (clinical indication + min-interval/24h cap); "
+        "(4) Hospital Support & Continuity: Emergency Triage (Red/Yellow/Green + NEWS2), IPD Admission & Discharge clearance, Drug Formulary safety checks (retail pharmacy dispensing scoped external), Patient Communication alerts, and IT Downtime & Contingency Recovery logs."
     )
 
     add_heading_styled(doc, "4.2 Pareto (80/20), Operational SPC & PDCA Cycles 1–3", level=2)
@@ -1902,7 +1911,7 @@ def build_pptx_presentation():
     ])
     _add_card(s19, 6.8, 1.4, 6.0, 2.55, "NEWS2, Nursing MAR & PRN Safety", [
         "Physiological range bounds + auto NEWS2 score on vitals",
-        "Overdue Missing-Dose Alerts + PRN indication & min-interval/24h guard",
+        "Medication History (MAR), Missing Dose Alerts & PRN interval/24h guard",
         "ISBAR Shift Handover + Code Red 15m/30m emergency escalation",
     ])
     _add_card(s19, 0.5, 4.2, 6.0, 2.55, "Critical SLA & Discharge Sign-Off", [
