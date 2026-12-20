@@ -1662,8 +1662,8 @@ def build_pptx_presentation():
                [
                    ["Receptionist", "Search patient -> Verify no duplicate UHID -> Register/Select -> Book available doctor slot", "Approved leave & slot lock"],
                    ["OPD Desk Attendant", "View dept-scoped arrivals -> Assign triage priority -> Print <DEPT>-NNN token -> Call next", "Dept scope + zero-PII board"],
-                   ["Triage / Ward Nurse", "Record vitals -> Auto NEWS2 check -> Administer MAR -> Checkout ward equipment", "Range bounds + single issue lock"],
-                   ["Doctor", "Review 360 timeline -> Record multi-diagnosis & follow-up -> Prescribe -> Order lab", "Allergy/DDI/max-dose guard"],
+                   ["Triage / Ward Nurse", "Record vitals -> Auto NEWS2 -> MAR & Missing-Dose alerts -> PRN guard -> ISBAR handover", "Bounds + PRN interval + issue lock"],
+                   ["Doctor", "Review 360 timeline & decisions -> In-house/ext referrals -> Prescribe -> Sign Discharge Summary", "Allergy/DDI/max-dose + sign-off"],
                    ["Cashier / TPA Desk", "Verify coverage card -> Preview payer/GST split -> Apply capped discount -> Collect patient share", "Expired card & SoD block"],
                    ["Lab Technician", "Check billing gate -> Collect sample -> Mark Accepted at bench -> Process -> Pathologist Verify -> Release", "SR-LAB-05 & verify gate"],
                    ["Quality Manager", "Monitor timestamp KPIs -> Tag operational vs audit checksheets -> Run SPC/Pareto -> Close CAPA", "48h auto-CAPA on rating <= 2"],
@@ -2056,18 +2056,18 @@ def build_pptx_presentation():
     if fmea_img.exists():
         s26.shapes.add_picture(str(fmea_img), PInches(0.5), PInches(4.0), width=PInches(6.2))
     _add_card(s26, 6.9, 4.0, 5.9, 2.38, "Overall FMEA Risk Reduction (>96%)", [
-        "All 55 VOC processes mapped to FMEA right before Poka-Yoke",
-        "Initial Mean RPN -> Revised Mean RPN (>96% risk drop)",
+        "All 74 VOC processes mapped to FMEA right before Poka-Yoke",
+        "Covers ER, Admission/Discharge, MAR/PRN, Referrals, Consent & IT Downtime",
         "Live S x O x D formulas in single-sheet Excel workbook",
     ], bg_color=C_MINT)
     _add_link_pill(s26, 6.9, 6.50, 5.9, "Open FMEA Sheet (TQM_HMS_Stakeholder_Process_FMEA.xlsx) ->", "TQM_HMS_Stakeholder_Process_FMEA.xlsx")
 
     # SLIDE 27: Deliverable Stakeholder + Process + FMEA Single Worksheet
-    s27 = _new_slide(prs, "Deliverable: Single-Sheet Stakeholder, Process & FMEA", "55 Detailed Stakeholder VOC Processes with FMEA (RPN) & Clubbed HOQ Links", 27, "STAKEHOLDER XLS")
-    _add_card(s27, 0.5, 1.35, 5.9, 3.4, "Unified 1-Sheet Structure (55 Rows)", [
-        "Every stakeholder has multiple atomic requirements (e.g., Patient: Registration, Booking, Queue, Emergency, Lab/Rad Reports, Billing, Portal)",
-        "FMEA (Failure Mode, Effect, Cause, S, O, D, RPN) sits directly before Poka-Yoke for every process",
-        "Clubbed HOQ Voice column maps all 55 rows into VOC-01..VOC-12",
+    s27 = _new_slide(prs, "Deliverable: Single-Sheet Stakeholder, Process & FMEA", "74 Detailed Stakeholder VOC Processes with FMEA (RPN) & Clubbed HOQ Links", 27, "STAKEHOLDER XLS")
+    _add_card(s27, 0.5, 1.35, 5.9, 3.4, "Unified 1-Sheet Structure (74 Rows)", [
+        "Covers all areas: OPD, ER, Admission/Discharge, Formulary, Consent/Comms & IT Downtime",
+        "Deep role needs: Cancel/Reschedule, Referrals, Decision History, MAR/PRN & Missing-Dose Alerts",
+        "FMEA sits directly before Poka-Yoke; Clubbed HOQ Voice maps all 74 rows into VOC-01..12",
     ])
     _add_card(s27, 6.7, 1.35, 6.1, 3.4, "Live Formulas & Quality Traceability", [
         "Initial RPN (=S*O*D), Revised RPN (=S'*O'*D') & % Risk Reduction calculated live",
@@ -2075,27 +2075,27 @@ def build_pptx_presentation():
         "Auto-filter on row 4 lets reviewers filter by Stakeholder or HOQ Voice",
     ], bg_color=C_MINT)
     _add_link_pill(s27, 0.5, 4.9, 12.3, "Click to Open: TQM_HMS_Stakeholder_Process_FMEA.xlsx (Single Worksheet) ->", "TQM_HMS_Stakeholder_Process_FMEA.xlsx")
-    _add_kpi_stat(s27, 0.5, 5.4, 2.9, 1.4, "55", "Atomic VOC + Process Rows", C_NAVY)
+    _add_kpi_stat(s27, 0.5, 5.4, 2.9, 1.4, "74", "Atomic VOC + Process Rows", C_NAVY)
     _add_kpi_stat(s27, 3.63, 5.4, 2.9, 1.4, "1 Sheet", "Zero Complicated Tabs", C_TEAL)
     _add_kpi_stat(s27, 6.76, 5.4, 2.9, 1.4, "12", "Clubbed HOQ Voice Groups", C_NAVY)
     _add_kpi_stat(s27, 9.9, 5.4, 2.9, 1.4, ">96%", "Live FMEA RPN Reduction", C_TEAL)
 
     # SLIDE 28: Deliverable House of Quality + Module Prioritization
-    s28 = _new_slide(prs, "House of Quality (HOQ): Module Prioritization from VOC", "12 Clubbed Customer Voices (WHATs) prioritize 10 HMS Modules (HOWs)", 28, "HOQ / QFD")
+    s28 = _new_slide(prs, "House of Quality (HOQ): Module Prioritization from VOC", "Core hospital process modules (Ranks 1–7) prioritized above Phase-2 Admin (Ranks 9–10)", 28, "HOQ / QFD")
     hoq_img = Path("docs/hoq_priority_chart.png")
     if hoq_img.exists():
         s28.shapes.add_picture(str(hoq_img), PInches(0.5), PInches(1.35), width=PInches(6.2))
     _add_table(s28, 6.9, 1.35, 5.9, 4.9,
-               ["Rank", "Prioritized HMS Module (HOW)", "Score", "Demo Priority"],
+               ["Rank", "Prioritized HMS Module (HOW)", "Score", "Phase / Priority"],
                [
-                   ["1", "MOD-10: Quality, KPIs & 34-Role RBAC", "213", "Top 3 Demo"],
-                   ["2", "MOD-6: Billing, PM-JAY, Discounts & GST", "138", "Top 3 Demo"],
-                   ["3", "MOD-2: OPD Scheduling & Token Queue", "136", "Top 3 Demo"],
-                   ["4", "MOD-7: Patient Portal & Follow-up", "125", "Working"],
-                   ["5", "MOD-1: Patient Intake & UHID", "123", "Working"],
-                   ["6", "MOD-9: HR Roster, Leave & Licences", "120", "Working"],
-                   ["7", "MOD-3: Clinical EMR, Rx & NEWS2", "119", "Working"],
-                   ["8", "MOD-4: Lab & Radiology LIS", "113", "Working"],
+                   ["1", "MOD-3: Clinical EMR, ER, Safe Rx & Nursing", "163", "Top 3 Core"],
+                   ["2", "MOD-2: OPD Scheduling, Cancel & Queue", "136", "Top 3 Core"],
+                   ["3", "MOD-6: Billing, PM-JAY, Discounts & GST", "129", "Top 3 Core"],
+                   ["4", "MOD-1: Patient Intake, UHID & Consent", "128", "Core Flow"],
+                   ["5", "MOD-5: IPD Admission, Beds, OT & Discharge", "119", "Core Flow"],
+                   ["6", "MOD-7: Patient Portal, Follow-up & Comms", "105", "Core Flow"],
+                   ["7", "MOD-4: Diagnostic Lab, Rad & Blood Bank", "95", "Core Flow"],
+                   ["9-10", "MOD-9/10: HR, Quality, RBAC & Downtime", "59 / 55", "Phase-2 Admin"],
                ], font_sz=8.8)
     _add_link_pill(s28, 6.9, 6.4, 5.9, "Click to Open: TQM_HMS_House_of_Quality_HOQ.xlsx ->", "TQM_HMS_House_of_Quality_HOQ.xlsx")
 
