@@ -74,3 +74,39 @@ def get_discharge_summary(admission_id):
         return Response(html, mimetype="text/html")
     except Exception as e:
         return jsonify({"error": str(e)}), 404
+
+
+@admissions_bp.route("/admissions/<int:admission_id>/approve-discharge-summary", methods=["POST"])
+@require_any_permission("clinical.soap_note.edit", "clinical.soap_note.create")
+def approve_discharge_summary(admission_id):
+    """Doctor sign-off on an IPD discharge summary."""
+    from datetime import datetime
+    from database.db_manager import get_connection, log_audit
+    data = request.get_json() or {}
+    notes = (data.get("notes") or "").strip()
+    doctor_name = session.get("full_name") or session.get("username") or "Doctor"
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT admission_id FROM admissions WHERE admission_id = ?", (admission_id,)).fetchone()
+        if not row:
+            return jsonify({"error": f"Admission #{admission_id} not found"}), 404
+        conn.execute(
+            """UPDATE admissions
+               SET discharge_summary_approved = 1,
+                   discharge_summary_approved_by = ?,
+                   discharge_summary_approved_at = ?,
+                   discharge_summary_notes = COALESCE(NULLIF(?, ''), discharge_summary_notes)
+               WHERE admission_id = ?""",
+            (doctor_name, now_str, notes, admission_id),
+        )
+        log_audit(conn, "admissions", admission_id, "UPDATE", f"Discharge summary approved by {doctor_name}", doctor_name)
+        conn.commit()
+        return jsonify({
+            "message": "Discharge summary approved",
+            "admission_id": admission_id,
+            "approved_by": doctor_name,
+            "approved_at": now_str,
+        }), 200
+    finally:
+        conn.close()

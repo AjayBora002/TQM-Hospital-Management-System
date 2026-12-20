@@ -1624,6 +1624,41 @@ def _mig_021_insurance_billing_flow(conn):
         )
 
 
+def _mig_022_missing_dose_prn_discharge_downtime(conn):
+    """Add PRN/missing-dose fields to nursing_mar, discharge summary sign-off to admissions, and it_downtime_logs."""
+    def _add_col(table, col, col_def):
+        cols = _table_columns(conn, table)
+        if cols and col not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_def}")
+
+    _add_col("nursing_mar", "is_prn", "INTEGER NOT NULL DEFAULT 0")
+    _add_col("nursing_mar", "prn_indication", "TEXT")
+    _add_col("nursing_mar", "prn_min_interval_hours", "REAL DEFAULT 4.0")
+    _add_col("nursing_mar", "prn_max_daily_doses", "INTEGER DEFAULT 4")
+
+    _add_col("admissions", "discharge_summary_approved", "INTEGER NOT NULL DEFAULT 0")
+    _add_col("admissions", "discharge_summary_approved_by", "TEXT")
+    _add_col("admissions", "discharge_summary_approved_at", "TEXT")
+    _add_col("admissions", "discharge_summary_notes", "TEXT")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS it_downtime_logs (
+            downtime_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+            title            TEXT NOT NULL,
+            downtime_type    TEXT NOT NULL DEFAULT 'Planned Maintenance',
+            started_at       TEXT NOT NULL,
+            ended_at         TEXT,
+            status           TEXT NOT NULL DEFAULT 'Active' CHECK(status IN ('Active','Resolved')),
+            paper_backup_ref TEXT,
+            back_entry_count INTEGER NOT NULL DEFAULT 0,
+            logged_by        TEXT NOT NULL,
+            resolved_by      TEXT,
+            notes            TEXT,
+            created_at       TEXT NOT NULL
+        )
+    """)
+
+
 MIGRATIONS = [
     (1, "001_hospital_profile", _mig_001_hospital_profile),
     (2, "002_service_tariffs", _mig_002_service_tariffs),
@@ -1646,6 +1681,7 @@ MIGRATIONS = [
     (19, "019_equipment_lifecycle", _mig_019_equipment_lifecycle),
     (20, "020_billing_policy_and_licences", _mig_020_billing_policy_and_licences),
     (21, "021_insurance_billing_flow", _mig_021_insurance_billing_flow),
+    (22, "022_missing_dose_prn_discharge_downtime", _mig_022_missing_dose_prn_discharge_downtime),
 ]
 
 

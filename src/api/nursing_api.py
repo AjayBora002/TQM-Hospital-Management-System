@@ -50,6 +50,72 @@ def get_patient_mar():
         conn.close()
 
 
+def _check_prn_guards(conn, patient_id, medicine_name, min_interval_hours, max_daily_doses, indication):
+    """Validate PRN clinical indication, minimum interval, and 24h max-dose cap."""
+    if not (indication or "").strip():
+        return jsonify({"error": "PRN medication requires a clinical indication (e.g. Pain score, Fever > 101F).", "code": "PRN_INDICATION_REQUIRED"}), 400
+    min_hrs = float(min_interval_hours or 4.0)
+    max_doses = int(max_daily_doses or 4)
+    rows = conn.execute(
+        """SELECT administered_time FROM nursing_mar
+           WHERE patient_id = ? AND LOWER(medicine_name) = LOWER(?) AND is_prn = 1 AND status = 'Given'
+             AND administered_time IS NOT NULL
+           ORDER BY administered_time DESC""",
+        (patient_id, medicine_name),
+    ).fetchall()
+    now_dt = datetime.now()
+    last_24h = 0
+    for r in rows:
+        try:
+            adm_dt = datetime.strptime(r["administered_time"][:19], "%Y-%m-%d %H:%M:%S")
+        except Exception:
+            continue
+        diff_hrs = (now_dt - adm_dt).total_seconds() / 3600.0
+        if diff_hrs < 24.0:
+            last_24h += 1
+        if diff_hrs < min_hrs:
+            return jsonify({
+                "error": f"PRN minimum interval ({min_hrs}h) not met for {medicine_name}; last dose was {diff_hrs:.1f}h ago.",
+                "code": "PRN_INTERVAL_VIOLATION",
+            }), 409
+    if last_24h >= max_doses:
+        return jsonify({
+            "error": f"PRN 24h maximum ({max_doses} doses) reached for {medicine_name}.",
+            "code": "PRN_DAILY_MAX_REACHED",
+        }), 409
+    return None
+
+
+@nursing_bp.route("/nursing/mar/missing-doses", methods=["GET"])
+@require_any_permission("inpatient.bed.view", "inpatient.admission.view", "ot.view", "clinical.mar.administer")
+def get_missing_doses():
+    """Return overdue scheduled (non-PRN) MAR doses that have not been administered or held."""
+    now_dt = datetime.now()
+    now_str = now_dt.strftime("%Y-%m-%d %H:%M")
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT m.*, p.full_name AS patient_name, p.uhid
+               FROM nursing_mar m
+               JOIN patients p ON m.patient_id = p.patient_id
+               WHERE m.status = 'Scheduled' AND COALESCE(m.is_prn, 0) = 0 AND m.scheduled_time <= ?
+               ORDER BY m.scheduled_time ASC""",
+            (now_str,),
+        ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                sched_dt = datetime.strptime(d["scheduled_time"][:16], "%Y-%m-%d %H:%M")
+                d["overdue_minutes"] = max(0, int((now_dt - sched_dt).total_seconds() // 60))
+            except Exception:
+                d["overdue_minutes"] = 0
+            out.append(d)
+        return jsonify(out), 200
+    finally:
+        conn.close()
+
+
 @nursing_bp.route("/nursing/mar", methods=["POST"])
 @require_permission("clinical.mar.schedule")
 def schedule_mar_entry():
@@ -60,17 +126,27 @@ def schedule_mar_entry():
     route = data.get("route", "Oral")
     scheduled_time = data.get("scheduled_time", datetime.now().strftime("%Y-%m-%d %H:%M"))
     notes = data.get("notes", "")
+    is_prn = 1 if data.get("is_prn") else 0
+    prn_indication = (data.get("prn_indication") or "").strip()
+    prn_min_interval_hours = float(data.get("prn_min_interval_hours") or 4.0)
+    prn_max_daily_doses = int(data.get("prn_max_daily_doses") or 4)
 
     conn = get_connection()
     try:
+        if is_prn:
+            err = _check_prn_guards(conn, patient_id, medicine_name, prn_min_interval_hours, prn_max_daily_doses, prn_indication)
+            if err:
+                return err
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO nursing_mar (patient_id, medicine_name, dosage, route, scheduled_time, status, notes)
-            VALUES (?, ?, ?, ?, ?, 'Scheduled', ?)
-        """, (patient_id, medicine_name, dosage, route, scheduled_time, notes))
+            INSERT INTO nursing_mar (patient_id, medicine_name, dosage, route, scheduled_time, status, notes,
+                                     is_prn, prn_indication, prn_min_interval_hours, prn_max_daily_doses)
+            VALUES (?, ?, ?, ?, ?, 'Scheduled', ?, ?, ?, ?, ?)
+        """, (patient_id, medicine_name, dosage, route, scheduled_time, notes,
+              is_prn, prn_indication or None, prn_min_interval_hours, prn_max_daily_doses))
         mar_id = cursor.lastrowid
         conn.commit()
-        return jsonify({"message": "MAR dose scheduled", "mar_id": mar_id}), 201
+        return jsonify({"message": "MAR dose scheduled", "mar_id": mar_id, "is_prn": bool(is_prn)}), 201
     finally:
         conn.close()
 
@@ -88,15 +164,24 @@ def administer_medication(mar_id):
 
     conn = get_connection()
     try:
+        row = conn.execute("SELECT * FROM nursing_mar WHERE mar_id = ?", (mar_id,)).fetchone()
+        if not row:
+            return jsonify({"error": "MAR entry not found"}), 404
+        if row["is_prn"]:
+            ind = (data.get("prn_indication") or row["prn_indication"] or "").strip()
+            err = _check_prn_guards(
+                conn, row["patient_id"], row["medicine_name"],
+                row["prn_min_interval_hours"], row["prn_max_daily_doses"], ind,
+            )
+            if err:
+                return err
         cursor = conn.cursor()
         cursor.execute("""
             UPDATE nursing_mar 
             SET status = 'Given', administered_time = ?, administered_by = ?, vital_check = ?, notes = ?
             WHERE mar_id = ?
         """, (now_str, nurse_name, vital_check, notes, mar_id))
-        if cursor.rowcount == 0:
-            return jsonify({"error": "MAR entry not found"}), 404
-        log_audit(conn, "nursing_mar", mar_id, "UPDATE", f"Administered scheduled medication by {nurse_name}", nurse_name)
+        log_audit(conn, "nursing_mar", mar_id, "UPDATE", f"Administered {'PRN ' if row['is_prn'] else ''}medication by {nurse_name}", nurse_name)
         conn.commit()
         return jsonify({"message": "Medication administration recorded in MAR"}), 200
     finally:

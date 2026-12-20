@@ -513,6 +513,7 @@ def generate_discharge_summary_html(admission_id: int) -> str:
             <div><strong>Discharge Date:</strong> {adm.get('discharge_date', 'In Progress') or 'In Progress'}</div>
             <div><strong>Allergies:</strong> <span style="color:#d9534f; font-weight:bold;">{adm.get('allergies', 'None')}</span></div>
             <div><strong>Stay Status:</strong> {adm['status']}</div>
+            <div style="grid-column:span 2;"><strong>Doctor Sign-Off:</strong> {('<span style="color:#166534; font-weight:bold;">Approved by ' + str(adm.get('discharge_summary_approved_by')) + ' (' + str(adm.get('discharge_summary_approved_at')) + ')</span>') if adm.get('discharge_summary_approved') else '<span style="color:#92400E; font-weight:bold;">Draft — Pending Doctor Sign-Off</span>'}</div>
             <div><strong>Case Ref:</strong> ADM-{adm['admission_id']:05d}</div>
         </div>
 
