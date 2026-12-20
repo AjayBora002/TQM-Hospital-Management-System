@@ -183,6 +183,7 @@
                 <button type="button" class="subtab-btn active" data-subtab-group="nursing" data-subtab="patients" onclick="window.hmsSwitchSubtab('nursing','patients')">Ward patients</button>
                 <button type="button" class="subtab-btn" data-subtab-group="nursing" data-subtab="vitals" onclick="window.hmsSwitchSubtab('nursing','vitals')">Record vitals</button>
                 <button type="button" class="subtab-btn" data-subtab-group="nursing" data-subtab="orders" onclick="window.hmsSwitchSubtab('nursing','orders')">Doctor orders</button>
+                <button type="button" class="subtab-btn" data-subtab-group="nursing" data-subtab="mar" onclick="window.hmsSwitchSubtab('nursing','mar')">MAR &amp; Missing Doses <span id="nursing-missing-badge" class="badge badge-danger" style="display:none;margin-left:4px;">0</span></button>
             </div>
 
             <!-- Subtab 1: Ward Inpatients Table -->
@@ -268,6 +269,46 @@
                 </div>
                 <div style="padding: var(--space-4); max-height: 440px; overflow-y: auto;" id="nursing-orders-container">
                     <div class="skeleton-block skeleton-line"></div>
+                </div>
+            </div>
+
+            <!-- Subtab 4: MAR History, Missing Dose Alerts & PRN Management -->
+            <div class="subtab-panel" data-subtab-group="nursing" data-subtab="mar" hidden>
+                <div class="table-card" style="margin-bottom: var(--space-4);">
+                    <div class="table-header">
+                        <h3>Overdue / Missing Dose Alerts</h3>
+                        <span id="nursing-missing-count" class="badge badge-danger">0 Overdue</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead><tr><th>Patient</th><th>Medicine &amp; Dose</th><th>Scheduled Time</th><th>Overdue</th><th>Action</th></tr></thead>
+                            <tbody id="nursing-missing-doses-body"><tr><td colspan="5" class="empty-state-cell">Checking overdue MAR doses...</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="grid-2" style="gap: var(--space-4);">
+                    <div class="form-card">
+                        <h3>Schedule / Log PRN (As-Needed) Dose</h3>
+                        <form id="nursingPrnForm" onsubmit="window.hmsSubmitPrnMar(event)">
+                            <div class="form-group"><label>Patient ID *</label><input type="number" id="prn-patient-id" class="form-control" required min="1" placeholder="e.g. 1"></div>
+                            <div class="form-group"><label>Medicine *</label><input type="text" id="prn-medicine" class="form-control" required placeholder="e.g. Paracetamol 500mg"></div>
+                            <div class="form-row">
+                                <div class="form-group"><label>Dosage *</label><input type="text" id="prn-dosage" class="form-control" required placeholder="1 tab"></div>
+                                <div class="form-group"><label>Min Interval (hrs)</label><input type="number" id="prn-interval" class="form-control" value="4" min="1" max="24"></div>
+                            </div>
+                            <div class="form-group"><label>PRN Clinical Indication *</label><input type="text" id="prn-indication" class="form-control" required placeholder="e.g. Fever > 101F / Pain score 6/10"></div>
+                            <button type="submit" class="btn btn-primary" style="width:100%;">Schedule PRN Dose (With Safety Guard)</button>
+                        </form>
+                    </div>
+                    <div class="table-card">
+                        <div class="table-header"><h3>Medication History (MAR)</h3></div>
+                        <div class="table-responsive" style="max-height:320px; overflow-y:auto;">
+                            <table>
+                                <thead><tr><th>Patient #</th><th>Medicine</th><th>Type</th><th>Status</th><th>Time / Action</th></tr></thead>
+                                <tbody id="nursing-mar-history-body"><tr><td colspan="5" class="empty-state-cell">Loading MAR history...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>

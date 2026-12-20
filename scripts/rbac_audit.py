@@ -138,6 +138,12 @@ ONLY_ROLES = {
     "GET /finance/insurance-receivables": {"Cashier", "Finance Admin", "Insurance/TPA Desk", "Receptionist", "Demo Evaluator"},
     "GET /finance/insurance-receivables/export": {"Cashier", "Finance Admin", "Insurance/TPA Desk", "Receptionist", "Demo Evaluator"},
     "GET /coverages": {"Receptionist", "Cashier", "Insurance/TPA Desk"},
+    # missing-dose, discharge summary approval & IT downtime
+    "GET /nursing/mar/missing-doses": {"Nurse", "Ward Manager", "OT Manager", "Doctor", "Telemedicine Doctor", "Hospital Manager", "Quality Manager", "Demo Evaluator", "Dietitian", "Hospital Administrator", "Infection Control Nurse"},
+    "POST /admissions/*/approve-discharge-summary": {"Doctor", "Telemedicine Doctor"},
+    "GET /system/downtime": {"System Administrator", "Hospital Administrator", "Hospital Manager", "Compliance Officer", "Quality Manager", "Hospital Owner", "Demo Evaluator", "Finance Admin", "Vendor Support"},
+    "POST /system/downtime": {"System Administrator", "Hospital Administrator"},
+    "PUT /system/downtime/*/resolve": {"System Administrator", "Hospital Administrator"},
     # support services: one owner per domain
     "POST /support/ambulance-trips": {"Ambulance Dispatcher"},
     "POST /support/biomedical": {"Biomedical Engineer"},

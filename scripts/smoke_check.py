@@ -661,6 +661,58 @@ def main() -> int:
         f"exp={r_lt_exp.status_code} self_lab={r_col_blk.status_code} self_rad={r_rad_blk.status_code}",
     )
 
+    # ---- NURSE MISSING DOSE & PRN GUARD ----
+    hdr_nur2 = login("nurse", "nurse123")
+    r_miss_sched = client.post("/api/nursing/mar", json={
+        "patient_id": p_ins, "medicine_name": "Ceftriaxone 1g", "dosage": "1 vial",
+        "scheduled_time": "2020-01-01 08:00",
+    }, headers=hdr_nur2)
+    miss_id = (r_miss_sched.get_json() or {}).get("mar_id")
+    r_miss_list = client.get("/api/nursing/mar/missing-doses", headers=hdr_nur2)
+    miss_found = any(m.get("mar_id") == miss_id for m in (r_miss_list.get_json() or []))
+    r_miss_adm = client.put(f"/api/nursing/mar/{miss_id}/administer", json={}, headers=hdr_nur2)
+    r_miss_after = client.get("/api/nursing/mar/missing-doses", headers=hdr_nur2)
+    miss_cleared = not any(m.get("mar_id") == miss_id for m in (r_miss_after.get_json() or []))
+    r_prn_no_ind = client.post("/api/nursing/mar", json={
+        "patient_id": p_ins, "medicine_name": "Paracetamol PRN", "dosage": "500mg", "is_prn": True,
+    }, headers=hdr_nur2)
+    r_prn_ok = client.post("/api/nursing/mar", json={
+        "patient_id": p_ins, "medicine_name": "Paracetamol PRN", "dosage": "500mg",
+        "is_prn": True, "prn_indication": "Fever > 101F", "prn_min_interval_hours": 4,
+    }, headers=hdr_nur2)
+    prn_id = (r_prn_ok.get_json() or {}).get("mar_id")
+    r_prn_give = client.put(f"/api/nursing/mar/{prn_id}/administer", json={}, headers=hdr_nur2)
+    r_prn_early = client.post("/api/nursing/mar", json={
+        "patient_id": p_ins, "medicine_name": "Paracetamol PRN", "dosage": "500mg",
+        "is_prn": True, "prn_indication": "Fever", "prn_min_interval_hours": 4,
+    }, headers=hdr_nur2)
+    check(
+        "NurseMAR 1: Missing-dose alert + PRN indication & min-interval guard (400/409)",
+        r_miss_sched.status_code == 201 and miss_found and r_miss_adm.status_code == 200 and miss_cleared
+        and r_prn_no_ind.status_code == 400 and r_prn_ok.status_code == 201 and r_prn_give.status_code == 200 and r_prn_early.status_code == 409,
+        f"miss={miss_found}/{miss_cleared} prn={r_prn_no_ind.status_code}/{r_prn_ok.status_code}/{r_prn_give.status_code}/{r_prn_early.status_code}",
+    )
+
+    # ---- DISCHARGE SUMMARY DOCTOR SIGN-OFF & IT DOWNTIME ----
+    hdr_doc4 = login("doctor", "doc123")
+    r_ds_nur = client.post("/api/admissions/1/approve-discharge-summary", json={}, headers=hdr_nur2)
+    r_ds_doc = client.post("/api/admissions/1/approve-discharge-summary", json={"notes": "Stable for home care"}, headers=hdr_doc4)
+    r_ds_html = client.get("/api/admissions/1/discharge-summary", headers=hdr_doc4)
+    hdr_adm2 = login("admin", "admin123")
+    r_dt_new = client.post("/api/system/downtime", json={
+        "title": "UPS Battery Switchover", "downtime_type": "Planned Maintenance", "paper_backup_ref": "DT-2026-01",
+    }, headers=hdr_adm2)
+    dt_id = (r_dt_new.get_json() or {}).get("downtime_id")
+    r_dt_list = client.get("/api/system/downtime", headers=hdr_adm2)
+    dt_found = any(d.get("downtime_id") == dt_id and d.get("status") == "Active" for d in (r_dt_list.get_json() or []))
+    r_dt_res = client.put(f"/api/system/downtime/{dt_id}/resolve", json={"back_entry_count": 3}, headers=hdr_adm2)
+    check(
+        "OpsGov 1: Discharge summary Doctor sign-off (Nurse 403) + IT Downtime log/resolve",
+        r_ds_nur.status_code == 403 and r_ds_doc.status_code == 200 and b"Approved by" in r_ds_html.data
+        and r_dt_new.status_code == 201 and dt_found and r_dt_res.status_code == 200,
+        f"ds={r_ds_nur.status_code}/{r_ds_doc.status_code} dt={r_dt_new.status_code}/{dt_found}/{r_dt_res.status_code}",
+    )
+
     print(f"SMOKE_SUMMARY: failures={len(failures)}")
     return 1 if failures else 0
 

@@ -2871,6 +2871,8 @@ async function loadAdmissions() {
                 </td>
                 <td>
                     ${a.is_mlc ? `<span class="badge badge-danger" title="Medico-Legal Case">${escapeHtml(a.mlc_number || 'MLC')}</span>` : ''}
+                    ${a.discharge_summary_approved ? `<span class="badge badge-success" title="Approved by ${escapeHtml(a.discharge_summary_approved_by || 'Doctor')}">Summary Signed</span>` : (hasFinePerm('clinical.soap_note.edit') ? `<button class="btn btn-secondary btn-sm" onclick="window.hmsApproveDischargeSummary(${a.admission_id})">Approve Summary</button>` : '')}
+                    <a class="btn btn-secondary btn-sm" href="/api/admissions/${a.admission_id}/discharge-summary" target="_blank">Summary</a>
                     ${a.status === 'Admitted' ? `<button class="btn btn-warning btn-sm" onclick="openDischargeModal(${a.patient_id})" title="Discharge and clear bed"><svg class="inline-svg-ic" width="13" height="13"><use href="#ic-bed"/></svg> Discharge</button>` : '<span style="color:var(--text-muted); font-size:0.8rem;">Discharged</span>'}
                     ${!a.is_mlc && (hasFinePerm('clinical.mlc.register') || hasFinePerm('mrd.record.index')) ? `<button class="btn btn-secondary btn-sm" onclick="window.hmsFlagMlc && window.hmsFlagMlc(${a.admission_id})">MLC</button>` : ''}
                 </td>
@@ -4746,7 +4748,84 @@ window.hmsLoadBackups = async function() {
                 <td><button type="button" class="btn btn-sm btn-secondary" onclick="window.hmsVerifyBackup('${escapeHtml(b.filename)}')">Verify Integrity</button></td>
             </tr>
         `).join('');
+        window.hmsLoadDowntimeLogs && window.hmsLoadDowntimeLogs();
     } catch(e) {}
+};
+
+window.hmsApproveDischargeSummary = async function(admissionId) {
+    const res = await fetch(`/api/admissions/${admissionId}/approve-discharge-summary`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast(`Discharge summary signed off by ${data.approved_by || 'Doctor'}`);
+        if (typeof loadAdmissions === 'function') loadAdmissions();
+    } else {
+        showToast(data.error || 'Failed to approve discharge summary', true);
+    }
+};
+
+window.hmsLoadDowntimeLogs = async function() {
+    const tbody = document.getElementById('downtimeTableBody');
+    if (!tbody) return;
+    try {
+        const res = await fetch('/api/system/downtime');
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length) {
+            renderTableEmptyRow(tbody, 8, 'No IT downtime events logged', 'System has operated with zero recorded outages.');
+            return;
+        }
+        tbody.innerHTML = rows.map(d => `
+            <tr>
+                <td>#${d.downtime_id}</td>
+                <td><strong>${escapeHtml(d.title)}</strong></td>
+                <td>${escapeHtml(d.downtime_type)}</td>
+                <td>${escapeHtml(d.paper_backup_ref || '-')}</td>
+                <td>${escapeHtml(d.started_at)}</td>
+                <td><span class="badge ${d.status === 'Active' ? 'badge-danger' : 'badge-success'}">${escapeHtml(d.status)}</span></td>
+                <td>${Number(d.back_entry_count || 0)}</td>
+                <td>${d.status === 'Active' && hasFinePerm('admin.backups.manage') ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsResolveDowntime(${d.downtime_id})">Resolve &amp; Sync</button>` : escapeHtml(d.resolved_by || '-')}</td>
+            </tr>
+        `).join('');
+    } catch (e) {}
+};
+
+window.hmsStartDowntime = async function() {
+    const title = prompt('Enter IT Downtime / Contingency reason (e.g. UPS Maintenance / Network Outage):');
+    if (!title) return;
+    const paperRef = prompt('Paper backup register reference (optional, e.g. DT-REG-2026-01):') || '';
+    const res = await fetch('/api/system/downtime', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, downtime_type: 'Contingency / Maintenance', paper_backup_ref: paperRef })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('IT Downtime event logged');
+        window.hmsLoadDowntimeLogs();
+    } else {
+        showToast(data.error || 'Failed to log downtime', true);
+    }
+};
+
+window.hmsResolveDowntime = async function(downtimeId) {
+    const cnt = prompt('Number of paper back-entries reconciled after recovery:', '0');
+    if (cnt === null) return;
+    const res = await fetch(`/api/system/downtime/${downtimeId}/resolve`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ back_entry_count: Number(cnt || 0) })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('IT Downtime resolved & reconciled');
+        window.hmsLoadDowntimeLogs();
+    } else {
+        showToast(data.error || 'Failed to resolve downtime', true);
+    }
 };
 
 // ---------------- PHASE 2 INSTITUTIONAL MASTERS & PROFILE ----------------
@@ -5897,8 +5976,95 @@ async function loadNursingData() {
             }
         }
     } catch (_) {}
+    window.hmsLoadNursingMarAndMissing && window.hmsLoadNursingMarAndMissing();
 }
 window.loadNursingData = loadNursingData;
+
+window.hmsLoadNursingMarAndMissing = async function() {
+    try {
+        const [missRes, marRes] = await Promise.all([
+            fetch('/api/nursing/mar/missing-doses'),
+            fetch('/api/nursing/mar')
+        ]);
+        if (missRes.ok) {
+            const missed = await missRes.json();
+            const badge = document.getElementById('nursing-missing-badge');
+            const cnt = document.getElementById('nursing-missing-count');
+            const tbody = document.getElementById('nursing-missing-doses-body');
+            if (badge) {
+                badge.textContent = missed.length;
+                badge.style.display = missed.length ? 'inline-block' : 'none';
+            }
+            if (cnt) cnt.textContent = `${missed.length} Overdue`;
+            if (tbody) {
+                tbody.innerHTML = missed.length ? missed.map(m => `
+                    <tr>
+                        <td><strong>${escapeHtml(m.patient_name || ('#' + m.patient_id))}</strong> (${escapeHtml(m.uhid || '')})</td>
+                        <td>${escapeHtml(m.medicine_name)} (${escapeHtml(m.dosage)})</td>
+                        <td>${escapeHtml(m.scheduled_time)}</td>
+                        <td><span class="badge badge-danger">${Number(m.overdue_minutes || 0)} min</span></td>
+                        <td><button type="button" class="btn btn-sm btn-primary" onclick="window.hmsAdministerMar(${m.mar_id})">Administer</button></td>
+                    </tr>
+                `).join('') : '<tr><td colspan="5" class="empty-state-cell">No overdue scheduled doses right now.</td></tr>';
+            }
+        }
+        if (marRes.ok) {
+            const list = await marRes.json();
+            const tbody = document.getElementById('nursing-mar-history-body');
+            if (tbody) {
+                tbody.innerHTML = list.length ? list.slice(0, 20).map(m => `
+                    <tr>
+                        <td>#${m.patient_id}</td>
+                        <td><strong>${escapeHtml(m.medicine_name)}</strong> (${escapeHtml(m.dosage)})</td>
+                        <td>${m.is_prn ? `<span class="badge badge-warning" title="${escapeHtml(m.prn_indication || '')}">PRN</span>` : '<span class="badge badge-info">Scheduled</span>'}</td>
+                        <td><span class="badge ${m.status === 'Given' ? 'badge-success' : 'badge-warning'}">${escapeHtml(m.status)}</span></td>
+                        <td>${m.status === 'Scheduled' ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.hmsAdministerMar(${m.mar_id})">Give</button>` : escapeHtml(m.administered_time || m.scheduled_time || '-')}</td>
+                    </tr>
+                `).join('') : '<tr><td colspan="5" class="empty-state-cell">No MAR records found.</td></tr>';
+            }
+        }
+    } catch (_) {}
+};
+
+window.hmsAdministerMar = async function(marId) {
+    const res = await fetch(`/api/nursing/mar/${marId}/administer`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('MAR administration recorded');
+        window.hmsLoadNursingMarAndMissing();
+    } else {
+        showToast(data.error || 'Could not administer MAR dose', true);
+    }
+};
+
+window.hmsSubmitPrnMar = async function(e) {
+    e.preventDefault();
+    const payload = {
+        patient_id: Number(document.getElementById('prn-patient-id')?.value || 0),
+        medicine_name: document.getElementById('prn-medicine')?.value || '',
+        dosage: document.getElementById('prn-dosage')?.value || '',
+        is_prn: true,
+        prn_min_interval_hours: Number(document.getElementById('prn-interval')?.value || 4),
+        prn_indication: document.getElementById('prn-indication')?.value || ''
+    };
+    const res = await fetch('/api/nursing/mar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+        showToast('PRN dose scheduled (safety guards passed)');
+        document.getElementById('nursingPrnForm')?.reset();
+        window.hmsLoadNursingMarAndMissing();
+    } else {
+        showToast(data.error || 'PRN safety check failed', true);
+    }
+};
 
 window.hmsCompleteNursingOrder = async function(orderId) {
     const res = await fetch(`/api/clinical-orders/${orderId}/complete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });

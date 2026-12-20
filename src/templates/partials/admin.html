@@ -494,6 +494,23 @@
                     </div>
                 </div>
             </div>
+
+            <div class="table-card" style="margin-top: 20px;">
+                <div class="table-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <h3>IT Downtime &amp; Contingency Recovery Log (NABH IMS)</h3>
+                    <button type="button" class="btn btn-warning btn-sm" data-fine-perm="admin.backups.manage" onclick="window.hmsStartDowntime()">+ Log IT Downtime Event</button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr><th>ID</th><th>Event / Reason</th><th>Type</th><th>Paper Backup Ref</th><th>Started</th><th>Status</th><th>Back-Entries</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="downtimeTableBody">
+                            <tr><td colspan="8" class="empty-state-cell">Loading IT downtime log...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </section>
 
         <!-- ================= PATIENT PORTAL TAB ================= -->
